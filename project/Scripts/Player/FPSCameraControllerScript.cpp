@@ -1,6 +1,9 @@
 #include "Scripts/Player/FPSCameraControllerScript.h"
 #include "Scripts/Player/PlayerControllerScript.h"
+#include "Scripts/Player/PlayerHealthScript.h"
 #include "Scripts/Director/GamePhaseControllerScript.h"
+#include "Scripts/Director/DrawRouteCameraScript.h"
+#include "Scripts/Director/AreaClearCinematicScript.h"
 #include "Engine/Component/GameObject.h"
 #include "Engine/Component/ScriptRegistry.h"
 #include "Engine/Input/Input.h"
@@ -86,8 +89,10 @@ void FPSCameraControllerScript::UpdateFollow(const Vector3& targetPos, const Vec
     bool isMelting = false;
     bool isAutoMoving = false;
     if (targetObject_) {
+        if (auto* playerHealth = targetObject_->GetComponent<PlayerHealthScript>()) {
+            isMelting = playerHealth->IsMelting();
+        }
         if (auto* playerScript = targetObject_->GetComponent<PlayerControllerScript>()) {
-            isMelting = playerScript->IsMelting();
             isAutoMoving = playerScript->IsAutoMoving();
         }
     }
@@ -102,28 +107,30 @@ void FPSCameraControllerScript::UpdateFollow(const Vector3& targetPos, const Vec
     bool isClearing = false;
     bool isDrawRoute = false;
     bool isLevelUpChoosing = false;
+    if (auto* areaClear = AreaClearCinematicScript::GetInstance()) {
+        isClearing = areaClear->IsClearing();
+    }
     if (auto* phaseCtrl = GamePhaseControllerScript::GetInstance()) {
-        isClearing = phaseCtrl->IsAreaClearing();
         isDrawRoute = (phaseCtrl->GetCurrentPhase() == GamePhaseControllerScript::Phase::DrawRoute);
         isLevelUpChoosing = phaseCtrl->IsLevelUpChoosing();
     }
 
     if (isDrawRoute) {
         UpdateCursorLock(false);
-        // ルート手書きフェーズ中はGamePhaseControllerScriptが算出した自動パノラマ展望カメラ座標・回転をowner_へ同期
-        if (auto* phaseCtrl = GamePhaseControllerScript::GetInstance()) {
-            owner_->SetPosition(phaseCtrl->GetDrawCameraPosition());
-            owner_->SetRotate(phaseCtrl->GetDrawCameraRotation());
+        // ルート手書きフェーズ中は DrawRouteCameraScript が算出した展望／自由カメラ座標・回転を owner_ へ同期
+        if (auto* drawCam = DrawRouteCameraScript::GetInstance()) {
+            owner_->SetPosition(drawCam->GetCameraPosition());
+            owner_->SetRotate(drawCam->GetCameraRotation());
         }
         return;
     }
 
     if (isClearing) {
         UpdateCursorLock(false);
-        // エリアクリア演出中はGamePhaseControllerScriptが算出したシネマティックカメラ座標・回転をowner_へ確実に反映
-        if (auto* phaseCtrl = GamePhaseControllerScript::GetInstance()) {
-            owner_->SetPosition(phaseCtrl->GetAreaClearCameraPosition());
-            owner_->SetRotate(phaseCtrl->GetAreaClearCameraRotation());
+        // エリアクリア演出中は AreaClearCinematicScript が算出したシネマティックカメラ座標・回転を owner_ へ確実に反映
+        if (auto* areaClear = AreaClearCinematicScript::GetInstance()) {
+            owner_->SetPosition(areaClear->GetCameraPosition());
+            owner_->SetRotate(areaClear->GetCameraRotation());
         }
         return;
     }
@@ -274,10 +281,10 @@ void FPSCameraControllerScript::TriggerShake() {
 void FPSCameraControllerScript::OnInspectorGUI() {
 #ifdef _USEIMGUI
     constexpr ImVec4 kHeaderColor = { 0.3f, 0.8f, 1.0f, 1.0f };
-    ImGui::TextColored(kHeaderColor, "【FPSカメラ制御設定 (APEXスタイル)】");
+    ImGui::TextColored(kHeaderColor, "【FPSカメラ制御設定】");
     ImGui::Separator();
 
-    ImGui::Checkbox("ダイレクトエイム (APEXスタイル)##UseDirectAim", &useDirectAim_);
+    ImGui::Checkbox("ダイレクトエイム ##UseDirectAim", &useDirectAim_);
     ImGui::DragFloat("カメラ目線高さ(自機中心から)##CameraUpHeight", &cameraUpHeight_, 0.02f, -1.0f, 3.0f, "%.2f m");
     ImGui::SliderFloat("マウス感度##MouseSensitivity", &mouseSensitivity_, kMinMouseSensitivity, kMaxMouseSensitivity, "%.4f");
     ImGui::Checkbox("マウス視線連動##EnableMouseTrack", &enableMouseTracking_);

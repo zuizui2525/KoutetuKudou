@@ -1,5 +1,6 @@
 #include "Scripts/Player/ReticleControllerScript.h"
 #include "Scripts/Director/GamePhaseControllerScript.h"
+#include "Scripts/Director/AreaClearCinematicScript.h"
 #include "Engine/Graphics/Objects/2d/Line/Line2DObject.h"
 #include "Engine/Graphics/Objects/2d/Ring/Ring2DObject.h"
 #include "Engine/Debug/SceneHierarchy.h"
@@ -93,8 +94,8 @@ void ReticleControllerScript::OnUpdate() {
     if (!owner_) return;
 
     // エリアクリア演出中はレティクルを非表示化（三人称見送りシネマティックに集中）
-    if (auto* phaseCtrl = GamePhaseControllerScript::GetInstance()) {
-        if (phaseCtrl->IsAreaClearing()) {
+    if (auto* areaClear = AreaClearCinematicScript::GetInstance()) {
+        if (areaClear->IsClearing()) {
             owner_->SetVisible(false);
             return;
         }
@@ -129,8 +130,11 @@ void ReticleControllerScript::OnUpdate() {
 void ReticleControllerScript::Draw2D() {
     if (hitMarkerTimer_ <= 0) return;
 
+    if (auto* areaClear = AreaClearCinematicScript::GetInstance()) {
+        if (areaClear->IsClearing()) return;
+    }
     if (auto* phaseCtrl = GamePhaseControllerScript::GetInstance()) {
-        if (phaseCtrl->IsAreaClearing() || phaseCtrl->IsLevelUpChoosing()) return;
+        if (phaseCtrl->IsLevelUpChoosing()) return;
     }
 
     EnsureHitMarkerVisuals();

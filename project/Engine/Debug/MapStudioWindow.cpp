@@ -1,5 +1,8 @@
 #ifdef _USEIMGUI
 #include "Engine/Debug/MapStudioWindow.h"
+#include "Engine/Debug/EditorNotification.h"
+#include "Scripts/Stage/MapAssetSerializer.h"
+#include "Scripts/Stage/MapRendererScript.h"
 #include "Engine/Zuizui.h"
 #include "Engine/Base/BaseResource.h"
 #include "Engine/Base/Utils/DxUtils.h"
@@ -12,11 +15,9 @@
 #include "Engine/Graphics/Objects/Camera/Manager/CameraManager.h"
 #include "Engine/Input/Input.h"
 #include <imgui.h>
-#include <fstream>
-#include <sstream>
-#include <filesystem>
 #include <algorithm>
 #include <cmath>
+#include <filesystem>
 #include <windows.h>
 #include <commdlg.h>
 
@@ -37,7 +38,8 @@ namespace {
     constexpr float kNearZ = 1.0f;
     constexpr float kFarZ = 600.0f;
     constexpr float kHalfFactor = 0.5f;
-    constexpr float kControlBarHeight = 44.0f;
+    constexpr float kControlBarHeight = 76.0f;
+    constexpr float kFocusMaxCameraDistance = 55.0f;
     constexpr float kPreviewHoverScaleBoost = 1.03f;
     constexpr float kRaycastEpsilon = 1e-5f;
 
@@ -305,6 +307,8 @@ MapStudioWindow::~MapStudioWindow() {
     startLineBatchObject_.reset();
     goalLineBatchObject_.reset();
     hoverBorderBatchObject_.reset();
+    gimmickRenderer_.reset();
+    gimmickEditor_.reset();
 
     studioCamera_.reset();
 }
@@ -334,6 +338,23 @@ void MapStudioWindow::SetTopDownView() {
     cameraDistance_ = (std::max)(60.0f, totalH * 1.05f);
     cameraPitch_ = 1.54f; // ほぼ真上見下ろし (約88度)
     cameraYaw_ = 0.0f;
+
+    Matrix4x4 rot = Math::MakeRotateMatrix(cameraPitch_, cameraYaw_, 0.0f);
+    Vector3 forward = Math::TransformNormal({ 0.0f, 0.0f, 1.0f }, rot);
+    cameraPosition_ = cameraTarget_ - forward * cameraDistance_;
+    cameraRotation_ = { cameraPitch_, cameraYaw_, 0.0f };
+
+    if (studioCamera_) {
+        studioCamera_->SetPosition(cameraPosition_);
+        studioCamera_->SetRotation(cameraRotation_);
+        studioCamera_->Update();
+    }
+}
+
+void MapStudioWindow::FocusCameraOnLocalPos(const Vector3& localPos) {
+    cameraTarget_ = { localPos.x, 0.0f, localPos.z };
+    cameraDistance_ = (std::min)(cameraDistance_, kFocusMaxCameraDistance);
+    cameraDistance_ = std::clamp(cameraDistance_, kMinCameraDistance, kMaxCameraDistance);
 
     Matrix4x4 rot = Math::MakeRotateMatrix(cameraPitch_, cameraYaw_, 0.0f);
     Vector3 forward = Math::TransformNormal({ 0.0f, 0.0f, 1.0f }, rot);
@@ -452,7 +473,7 @@ void MapStudioWindow::UpdateCamera() {
     studioCamera_->Update();
 }
 
-bool MapStudioWindow::PerformGroundRaycast(const Vector2& mouseLocalPos, int& outGx, int& outGz) {
+bool MapStudioWindow::PerformGroundRaycastLocal(const Vector2& mouseLocalPos, Vector3& outLocalPos, int& outGx, int& outGz) {
     if (!studioCamera_ || viewportSize_.x <= 0.0f || viewportSize_.y <= 0.0f) return false;
 
     Vector3 rayStart{}, rayDir{};
@@ -480,11 +501,17 @@ bool MapStudioWindow::PerformGroundRaycast(const Vector2& mouseLocalPos, int& ou
     int gz = static_cast<int>(std::floor((hitPos.z - startZ) / tileSize));
 
     if (gx >= 0 && gx < mapGrid_.width && gz >= 0 && gz < mapGrid_.height) {
+        outLocalPos = hitPos;
         outGx = gx;
         outGz = gz;
         return true;
     }
     return false;
+}
+
+bool MapStudioWindow::PerformGroundRaycast(const Vector2& mouseLocalPos, int& outGx, int& outGz) {
+    Vector3 dummyLocal{};
+    return PerformGroundRaycastLocal(mouseLocalPos, dummyLocal, outGx, outGz);
 }
 
 bool MapStudioWindow::Initialize() {
@@ -565,6 +592,9 @@ bool MapStudioWindow::Initialize() {
 
     hoverBorderBatchObject_ = std::make_unique<CubeObject>();
     hoverBorderBatchObject_->Initialize(0);
+
+    gimmickRenderer_ = std::make_unique<MapStudioGimmickRenderer>();
+    gimmickEditor_ = std::make_unique<MapStudioGimmickEditor>();
 
     // 6. グリッド・境界線およびビルの初回メッシュ構築
     RebuildGridAndBorderMeshes();
@@ -763,8 +793,10 @@ void MapStudioWindow::RenderGridAndBorders(ID3D12GraphicsCommandList* cmdList) {
         drawer->Draw(goalLineBatchObject_.get(), goalLineVbView_, goalLineVertexCount_, "white", "", "Object3D");
     }
 
-    // 6. 接地ホバー枠 (ホバー中マスの四辺直方体Cubeハイライト)
-    if (isHoveredValid_ && hoveredGridX_ >= 0 && hoveredGridZ_ >= 0 && hoverBorderBatchObject_) {
+    // 6. 接地ホバー枠 (ビル編集ツール時のみホバー中マスの四辺直方体Cubeハイライト)
+    const StudioTool currentTool = gimmickEditor_ ? gimmickEditor_->GetActiveTool() : StudioTool::BuildingPlace;
+    const bool isBuildingMode = MapStudioGimmickEditor::IsBuildingTool(currentTool);
+    if (isBuildingMode && isHoveredValid_ && hoveredGridX_ >= 0 && hoveredGridZ_ >= 0 && hoverBorderBatchObject_) {
         const float tileSize = mapGrid_.tileSize;
         const float totalWidth = static_cast<float>(mapGrid_.width) * tileSize;
         const float totalHeight = static_cast<float>(mapGrid_.height) * tileSize;
@@ -791,7 +823,8 @@ void MapStudioWindow::RenderGridAndBorders(ID3D12GraphicsCommandList* cmdList) {
         if (engine && engine->GetDevice()) {
             UploadVertexBuffer(engine->GetDevice(), hoverVertices, hoverBorderVbResource_, hoverBorderVbView_, hoverBorderVertexCount_);
             if (hoverBorderVertexCount_ > 0) {
-                hoverBorderBatchObject_->GetMaterialData()->color = (activeTool_ == kTileBuilding) ? kHoverBorderBuildColor : kHoverBorderClearColor;
+                hoverBorderBatchObject_->GetMaterialData()->color =
+                    (currentTool == StudioTool::BuildingPlace) ? kHoverBorderBuildColor : kHoverBorderClearColor;
                 hoverBorderBatchObject_->SetPosition({ 0.0f, 0.0f, 0.0f });
                 hoverBorderBatchObject_->SetScale({ 1.0f, 1.0f, 1.0f });
                 hoverBorderBatchObject_->SetRotate({ 0.0f, 0.0f, 0.0f });
@@ -892,7 +925,7 @@ void MapStudioWindow::RenderPreview(ID3D12GraphicsCommandList* cmdList) {
 
     // (D) 配置済みビルの3Dバッチ描画 (全ビルを1回のDrawコールで確実に描画)
     auto drawer = Object3DDrawer::GetInstance();
-    if (drawer && previewBuildingCube_ && buildingVertexCount_ > 0) {
+    if (showBuildings_ && drawer && previewBuildingCube_ && buildingVertexCount_ > 0) {
         previewBuildingCube_->SetPosition({ 0.0f, 0.0f, 0.0f });
         previewBuildingCube_->SetScale({ 1.0f, 1.0f, 1.0f });
         previewBuildingCube_->SetRotate({ 0.0f, 0.0f, 0.0f });
@@ -901,8 +934,14 @@ void MapStudioWindow::RenderPreview(ID3D12GraphicsCommandList* cmdList) {
         drawer->Draw(previewBuildingCube_.get(), buildingVbView_, buildingVertexCount_, "white", "", "Object3D");
     }
 
-    // (E) 3D空間ホバープレビュー (立体的な半透明キューブ)
-    if (isHoveredValid_ && hoveredGridX_ >= 0 && hoveredGridZ_ >= 0 && previewHoverCube_) {
+    // (D2) 配置済みギミック（敵スポーン円・拘束トラップ檻・選択ハイライト・ホバーゴースト）の半透明3D描画
+    if (gimmickRenderer_) {
+        gimmickRenderer_->Render3D(mapGrid_, gimmickDisplayOptions_, selectedGimmick_, gimmickHoverPreview_);
+    }
+
+    // (E) 3D空間ホバープレビュー (ビル編集ツール時のみ立体的な半透明キューブ)
+    const StudioTool previewTool = gimmickEditor_ ? gimmickEditor_->GetActiveTool() : StudioTool::BuildingPlace;
+    if (MapStudioGimmickEditor::IsBuildingTool(previewTool) && isHoveredValid_ && hoveredGridX_ >= 0 && hoveredGridZ_ >= 0 && previewHoverCube_) {
         float hPosX = startX + (static_cast<float>(hoveredGridX_) + kHalfFactor) * tileSize;
         float hPosZ = startZ + (static_cast<float>(hoveredGridZ_) + kHalfFactor) * tileSize;
         float hPosY = buildingH * kHalfFactor;
@@ -910,7 +949,7 @@ void MapStudioWindow::RenderPreview(ID3D12GraphicsCommandList* cmdList) {
         previewHoverCube_->SetPosition({ hPosX, hPosY, hPosZ });
         previewHoverCube_->SetScale({ tileSize * kPreviewHoverScaleBoost, buildingH * kPreviewHoverScaleBoost, tileSize * kPreviewHoverScaleBoost });
         previewHoverCube_->SetRotate({ 0.0f, 0.0f, 0.0f });
-        previewHoverCube_->GetMaterialData()->color = (activeTool_ == kTileBuilding) ? kHoverBuildColor : kHoverClearColor;
+        previewHoverCube_->GetMaterialData()->color = (previewTool == StudioTool::BuildingPlace) ? kHoverBuildColor : kHoverClearColor;
         previewHoverCube_->Update();
         previewHoverCube_->Draw("white");
     }
@@ -942,6 +981,7 @@ void MapStudioWindow::Draw(bool* open, ID3D12GraphicsCommandList* cmdList) {
     // メインスタジオウィンドウ (エフェクトエディター配置)
     ImGui::SetNextWindowSize(ImVec2(1100, 750), ImGuiCond_FirstUseEver);
     if (ImGui::Begin("Map Studio (3Dマップエディター)###MapStudio", open, ImGuiWindowFlags_MenuBar)) {
+        HandleKeyboardShortcuts();
         DrawToolbar();
 
         float availableWidth = ImGui::GetContentRegionAvail().x;
@@ -1027,7 +1067,8 @@ void MapStudioWindow::DrawToolbar() {
 
     ImGui::SameLine();
     size_t buildingCount = mapGrid_.GetBuildingCount();
-    ImGui::TextDisabled(" | 配置ビル数: %zu 棟 (グリッド: %d x %d)", buildingCount, mapGrid_.width, mapGrid_.height);
+    ImGui::TextDisabled(" | ビル: %zu 棟 | 敵: %zu | トラップ: %zu (%d x %d)",
+        buildingCount, mapGrid_.enemySpawns.size(), mapGrid_.restraintTraps.size(), mapGrid_.width, mapGrid_.height);
 
     ImGui::Separator();
 }
@@ -1050,59 +1091,110 @@ void MapStudioWindow::DrawViewport() {
     // 1. 3D地面レイキャスト (カメラ操作中以外で判定)
     if (isViewportHovered_ && !isNavigating) {
         Vector2 mouseLocal = { io.MousePos.x - viewportScreenPos_.x, io.MousePos.y - viewportScreenPos_.y };
-        isHoveredValid_ = PerformGroundRaycast(mouseLocal, hoveredGridX_, hoveredGridZ_);
+        isHoveredValid_ = PerformGroundRaycastLocal(mouseLocal, hoveredLocalPos_, hoveredGridX_, hoveredGridZ_);
     } else {
         isHoveredValid_ = false;
     }
 
-    // 2. 左クリック/ドラッグによる 3D マス目へのビル配置または消去
-    if (isViewportHovered_ && !isNavigating) {
-        if (io.MouseDown[0] && isHoveredValid_) {
-            if (hoveredGridX_ != lastEditedGridX_ || hoveredGridZ_ != lastEditedGridZ_) {
-                if (activeTool_ == kTileBuilding) {
-                    PlaceBuilding(hoveredGridX_, hoveredGridZ_);
-                } else {
-                    RemoveBuilding(hoveredGridX_, hoveredGridZ_);
+    const StudioTool activeTool = gimmickEditor_ ? gimmickEditor_->GetActiveTool() : StudioTool::BuildingPlace;
+    const bool isBuildingTool = MapStudioGimmickEditor::IsBuildingTool(activeTool);
+
+    // 2. 左クリック/ドラッグによる編集操作（ビルツール / ギミックツール分岐）
+    if (isBuildingTool) {
+        gimmickHoverPreview_ = StudioGimmickHoverPreview{};
+        if (isViewportHovered_ && !isNavigating) {
+            if (io.MouseDown[0] && isHoveredValid_) {
+                if (hoveredGridX_ != lastEditedGridX_ || hoveredGridZ_ != lastEditedGridZ_) {
+                    if (activeTool == StudioTool::BuildingPlace) {
+                        PlaceBuilding(hoveredGridX_, hoveredGridZ_);
+                    } else {
+                        RemoveBuilding(hoveredGridX_, hoveredGridZ_);
+                    }
+                    lastEditedGridX_ = hoveredGridX_;
+                    lastEditedGridZ_ = hoveredGridZ_;
                 }
-                lastEditedGridX_ = hoveredGridX_;
-                lastEditedGridZ_ = hoveredGridZ_;
-            }
-        } else if (!io.MouseDown[0]) {
-            lastEditedGridX_ = -1;
-            lastEditedGridZ_ = -1;
-            if (!currentBatch_.empty()) {
-                UndoStep step;
-                step.actions = std::move(currentBatch_);
-                undoStack_.push_back(std::move(step));
-                if (undoStack_.size() > kMaxUndoHistory) {
-                    undoStack_.erase(undoStack_.begin());
+            } else if (!io.MouseDown[0]) {
+                lastEditedGridX_ = -1;
+                lastEditedGridZ_ = -1;
+                if (!currentBatch_.empty()) {
+                    UndoStep step;
+                    step.actions = std::move(currentBatch_);
+                    undoStack_.push_back(std::move(step));
+                    if (undoStack_.size() > kMaxUndoHistory) {
+                        undoStack_.erase(undoStack_.begin());
+                    }
+                    currentBatch_.clear();
+                    redoStack_.clear();
                 }
-                currentBatch_.clear();
-                redoStack_.clear();
             }
+        }
+    } else {
+        // ビル編集の未コミットバッチがあれば確定
+        lastEditedGridX_ = -1;
+        lastEditedGridZ_ = -1;
+        if (!currentBatch_.empty()) {
+            UndoStep step;
+            step.actions = std::move(currentBatch_);
+            undoStack_.push_back(std::move(step));
+            if (undoStack_.size() > kMaxUndoHistory) {
+                undoStack_.erase(undoStack_.begin());
+            }
+            currentBatch_.clear();
+            redoStack_.clear();
+        }
+
+        if (gimmickEditor_) {
+            StudioGimmickEditResult editResult{};
+            gimmickEditor_->HandleViewportInteraction(
+                mapGrid_,
+                selectedGimmick_,
+                gimmickHoverPreview_,
+                gimmickDisplayOptions_,
+                isViewportHovered_,
+                isNavigating,
+                isHoveredValid_,
+                hoveredLocalPos_,
+                editResult);
+            ApplyGimmickEditResult(editResult);
         }
     }
 
-    // 3. 画面内オーバーレイUI (デバッグカメラ操作ガイド・ステージ範囲情報・ホバー座標)
+    // 3. 画面内オーバーレイUI (ギミック2Dラベル・デバッグカメラ操作ガイド・ステージ範囲情報・ホバー座標)
     ImDrawList* drawList = ImGui::GetWindowDrawList();
     if (drawList && vpWidth > 0.0f && vpHeight > 0.0f) {
+        if (gimmickRenderer_ && studioCamera_) {
+            gimmickRenderer_->DrawViewportLabels(
+                drawList,
+                studioCamera_.get(),
+                viewportScreenPos_,
+                viewportSize_,
+                mapGrid_,
+                gimmickDisplayOptions_,
+                selectedGimmick_);
+        }
+
         // スタイル定数
         constexpr ImU32 kBannerBg = IM_COL32(16, 20, 28, 200);
         constexpr ImU32 kBannerBorder = IM_COL32(50, 70, 95, 220);
         constexpr ImU32 kTextColor = IM_COL32(230, 235, 245, 240);
         constexpr ImU32 kSubTextColor = IM_COL32(160, 190, 220, 230);
         constexpr ImU32 kHighlightColor = IM_COL32(80, 200, 255, 255);
-        constexpr ImU32 kStartLineBadgeColor = IM_COL32(50, 230, 100, 255);
-        constexpr ImU32 kGoalLineBadgeColor = IM_COL32(255, 210, 50, 255);
 
         // (A) 操作ガイドバナー (左上 1段目: Blender風操作ガイド)
+        std::string guideText = "中ドラッグ: Orbit | Shift+中: Pan | ホイール: Zoom | 右+WASD: 移動 | 左: ";
+        guideText += MapStudioGimmickEditor::GetToolGuideName(activeTool);
+        if (!isBuildingTool && gimmickEditor_) {
+            guideText += " [";
+            guideText += MapStudioGimmickEditor::GetSnapModeLabel(gimmickEditor_->GetSnapMode());
+            guideText += "]";
+        }
+        const ImVec2 guideSize = ImGui::CalcTextSize(guideText.c_str());
+        constexpr float kBannerPadX = 16.0f;
+        constexpr float kBanner1Height = 24.0f;
         ImVec2 banner1Min = ImVec2(viewportScreenPos_.x + 10.0f, viewportScreenPos_.y + 10.0f);
-        ImVec2 banner1Max = ImVec2(viewportScreenPos_.x + 670.0f, viewportScreenPos_.y + 34.0f);
+        ImVec2 banner1Max = ImVec2(banner1Min.x + guideSize.x + kBannerPadX, banner1Min.y + kBanner1Height);
         drawList->AddRectFilled(banner1Min, banner1Max, kBannerBg, 4.0f);
         drawList->AddRect(banner1Min, banner1Max, kBannerBorder, 4.0f);
-
-        std::string guideText = "中ドラッグ: 回転(Orbit) | Shift+中ドラッグ: 平行移動(Pan) | ホイール: ズーム | 右ドラッグ+WASD: 移動 | 左: ";
-        guideText += (activeTool_ == kTileBuilding) ? "ビル配置" : "空白消去";
         drawList->AddText(ImVec2(banner1Min.x + 8.0f, banner1Min.y + 4.0f), kTextColor, guideText.c_str());
 
         // (B) ステージ範囲・進行方向バナー (左上 2段目)
@@ -1118,26 +1210,37 @@ void MapStudioWindow::DrawViewport() {
         drawList->AddRect(banner2Min, banner2Max, kBannerBorder, 4.0f);
         drawList->AddText(ImVec2(banner2Min.x + 8.0f, banner2Min.y + 3.0f), kSubTextColor, stageInfoBuf);
 
-        // (C) ホバー中の3Dセル座標表示 (右上: 枠内・枠外を明確に判定表示)
+        // (C) ホバー中の3D座標表示 (右上: 枠内・枠外・ビル干渉を明確に表示)
         constexpr ImU32 kOutOfRangeBg = IM_COL32(35, 18, 20, 220);
         constexpr ImU32 kOutOfRangeBorder = IM_COL32(220, 80, 80, 255);
         constexpr ImU32 kOutOfRangeText = IM_COL32(255, 120, 120, 255);
 
         if (isHoveredValid_) {
-            float startX = -totalW * kHalfFactor;
-            float startZ = -totalH * kHalfFactor;
-            float worldX = startX + (static_cast<float>(hoveredGridX_) + kHalfFactor) * mapGrid_.tileSize;
-            float worldZ = startZ + (static_cast<float>(hoveredGridZ_) + kHalfFactor) * mapGrid_.tileSize;
+            char coordBuf[128];
+            bool isBlockedHighlight = false;
+            if (isBuildingTool) {
+                float startX = -totalW * kHalfFactor;
+                float startZ = -totalH * kHalfFactor;
+                float worldX = startX + (static_cast<float>(hoveredGridX_) + kHalfFactor) * mapGrid_.tileSize;
+                float worldZ = startZ + (static_cast<float>(hoveredGridZ_) + kHalfFactor) * mapGrid_.tileSize;
+                snprintf(coordBuf, sizeof(coordBuf), "3Dグリッド: [%d, %d] (X: %.1fm, Z: %.1fm) [枠内]",
+                         hoveredGridX_, hoveredGridZ_, worldX, worldZ);
+            } else if (gimmickEditor_) {
+                const Vector3 snappedPos = gimmickEditor_->SnapAndClampGroundPos(mapGrid_, hoveredLocalPos_);
+                isBlockedHighlight = gimmickEditor_->IsBlockedByBuilding(mapGrid_, snappedPos);
+                snprintf(coordBuf, sizeof(coordBuf), "ギミック座標: (X: %.2fm, Z: %.2fm) [%s]",
+                         snappedPos.x, snappedPos.z, isBlockedHighlight ? "ビル干渉/配置不可" : "配置可");
+            } else {
+                snprintf(coordBuf, sizeof(coordBuf), "ローカル座標: (X: %.2fm, Z: %.2fm)",
+                         hoveredLocalPos_.x, hoveredLocalPos_.z);
+            }
 
-            char coordBuf[96];
-            snprintf(coordBuf, sizeof(coordBuf), "3Dグリッド: [%d, %d] (X: %.1fm, Z: %.1fm) [枠内]",
-                     hoveredGridX_, hoveredGridZ_, worldX, worldZ);
             ImVec2 coordSize = ImGui::CalcTextSize(coordBuf);
             ImVec2 cMin = ImVec2(viewportScreenPos_.x + vpWidth - coordSize.x - 24.0f, viewportScreenPos_.y + 10.0f);
             ImVec2 cMax = ImVec2(viewportScreenPos_.x + vpWidth - 10.0f, viewportScreenPos_.y + 34.0f);
-            drawList->AddRectFilled(cMin, cMax, kBannerBg, 4.0f);
-            drawList->AddRect(cMin, cMax, kHighlightColor, 4.0f);
-            drawList->AddText(ImVec2(cMin.x + 8.0f, cMin.y + 4.0f), kHighlightColor, coordBuf);
+            drawList->AddRectFilled(cMin, cMax, isBlockedHighlight ? kOutOfRangeBg : kBannerBg, 4.0f);
+            drawList->AddRect(cMin, cMax, isBlockedHighlight ? kOutOfRangeBorder : kHighlightColor, 4.0f);
+            drawList->AddText(ImVec2(cMin.x + 8.0f, cMin.y + 4.0f), isBlockedHighlight ? kOutOfRangeText : kHighlightColor, coordBuf);
         } else if (isViewportHovered_ && !io.MouseDown[1]) {
             const char* outText = "枠外 (配置不可エリア)";
             ImVec2 outSize = ImGui::CalcTextSize(outText);
@@ -1151,15 +1254,24 @@ void MapStudioWindow::DrawViewport() {
 }
 
 void MapStudioWindow::DrawControlBar() {
+    constexpr float kBuildBtnWidth = 96.0f;
+    constexpr float kEraseBtnWidth = 104.0f;
+    constexpr float kRow1BtnHeight = 24.0f;
+    constexpr float kBgComboWidth = 128.0f;
+    constexpr ImVec4 kBuildActiveColor = { 0.20f, 0.65f, 0.30f, 1.0f };
+    constexpr ImVec4 kEraseActiveColor = { 0.75f, 0.25f, 0.25f, 1.0f };
+
     ImGui::Spacing();
 
-    // ツール切り替えボタン
-    const bool isBuilding = (activeTool_ == kTileBuilding);
+    const StudioTool activeTool = gimmickEditor_ ? gimmickEditor_->GetActiveTool() : StudioTool::BuildingPlace;
+
+    // 1段目: ビル編集ツール ＆ ビュー操作
+    const bool isBuilding = (activeTool == StudioTool::BuildingPlace);
     if (isBuilding) {
-        ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.2f, 0.65f, 0.3f, 1.0f));
+        ImGui::PushStyleColor(ImGuiCol_Button, kBuildActiveColor);
     }
-    if (ImGui::Button("■ ビル配置", ImVec2(100, 26))) {
-        activeTool_ = kTileBuilding;
+    if (ImGui::Button("■ ビル配置", ImVec2(kBuildBtnWidth, kRow1BtnHeight))) {
+        if (gimmickEditor_) gimmickEditor_->SetActiveTool(StudioTool::BuildingPlace);
     }
     if (isBuilding) {
         ImGui::PopStyleColor();
@@ -1167,12 +1279,12 @@ void MapStudioWindow::DrawControlBar() {
 
     ImGui::SameLine();
 
-    const bool isEmpty = (activeTool_ == kTileEmpty);
+    const bool isEmpty = (activeTool == StudioTool::BuildingErase);
     if (isEmpty) {
-        ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.75f, 0.25f, 0.25f, 1.0f));
+        ImGui::PushStyleColor(ImGuiCol_Button, kEraseActiveColor);
     }
-    if (ImGui::Button("□ 空白 (消去)", ImVec2(110, 26))) {
-        activeTool_ = kTileEmpty;
+    if (ImGui::Button("□ 空白(消去)", ImVec2(kEraseBtnWidth, kRow1BtnHeight))) {
+        if (gimmickEditor_) gimmickEditor_->SetActiveTool(StudioTool::BuildingErase);
     }
     if (isEmpty) {
         ImGui::PopStyleColor();
@@ -1183,16 +1295,21 @@ void MapStudioWindow::DrawControlBar() {
     ImGui::SameLine();
 
     // 背景色選択
-    ImGui::SetNextItemWidth(130.0f);
+    ImGui::SetNextItemWidth(kBgComboWidth);
     ImGui::Combo("##BgColor", &selectedBgColorIndex_, kBgColorNames, IM_ARRAYSIZE(kBgColorNames));
 
     ImGui::SameLine();
-    if (ImGui::Button("見下ろし視点")) {
+    if (ImGui::Button("見下ろし視点", ImVec2(0.0f, kRow1BtnHeight))) {
         SetTopDownView();
     }
     ImGui::SameLine();
-    if (ImGui::Button("カメラリセット")) {
+    if (ImGui::Button("カメラリセット", ImVec2(0.0f, kRow1BtnHeight))) {
         ResetCamera();
+    }
+
+    // 2段目: ステージギミック配置・編集ツール ＆ スナップ切替
+    if (gimmickEditor_) {
+        gimmickEditor_->DrawGimmickToolBar();
     }
 }
 
@@ -1209,12 +1326,12 @@ void MapStudioWindow::DrawStudioInspector() {
         float ts = mapGrid_.tileSize;
 
         if (ImGui::SliderInt("幅 (Xマス)##GridW", &w, 10, 60)) {
-            mapGrid_.Reset(w, h);
+            mapGrid_.ResetTiles(w, h);
             isBuildingMeshDirty_ = true;
             RebuildGridAndBorderMeshes();
         }
         if (ImGui::SliderInt("奥行き (Zマス)##GridH", &h, 10, 100)) {
-            mapGrid_.Reset(w, h);
+            mapGrid_.ResetTiles(w, h);
             isBuildingMeshDirty_ = true;
             RebuildGridAndBorderMeshes();
         }
@@ -1241,6 +1358,28 @@ void MapStudioWindow::DrawStudioInspector() {
             mapGrid_.buildingColor = { col[0], col[1], col[2], col[3] };
         }
         ImGui::Unindent(8.0f);
+    }
+
+    // ▼ 2.5 表示レイヤー切替 (ビル・ギミック・2Dラベル)
+    if (ImGui::CollapsingHeader("表示レイヤー (Display Layers)", ImGuiTreeNodeFlags_DefaultOpen)) {
+        constexpr float kLayerIndent = 8.0f;
+        ImGui::Indent(kLayerIndent);
+        ImGui::Checkbox("ビル表示##LayerShowBuildings", &showBuildings_);
+        ImGui::SameLine();
+        ImGui::Checkbox("2Dラベル##LayerShowLabels2D", &gimmickDisplayOptions_.showLabels2D);
+        ImGui::Checkbox("敵スポーン円##LayerShowEnemies", &gimmickDisplayOptions_.showEnemySpawns);
+        ImGui::SameLine();
+        ImGui::Checkbox("拘束トラップ檻##LayerShowTraps", &gimmickDisplayOptions_.showRestraintTraps);
+        ImGui::TextDisabled("配置済み: 敵 %zu 箇所 / トラップ %zu 箇所",
+            mapGrid_.enemySpawns.size(), mapGrid_.restraintTraps.size());
+        ImGui::Unindent(kLayerIndent);
+    }
+
+    // ▼ 2.6 ステージギミック詳細編集・プリセット・一覧
+    if (gimmickEditor_) {
+        StudioGimmickEditResult editResult{};
+        gimmickEditor_->DrawInspectorSection(mapGrid_, selectedGimmick_, editResult);
+        ApplyGimmickEditResult(editResult);
     }
 
     // ▼ 3. エリア選択プリセット
@@ -1284,7 +1423,7 @@ void MapStudioWindow::DrawStudioInspector() {
         }
 
         ImGui::Spacing();
-        if (ImGui::Button("全消去 (全ビル削除)...")) {
+        if (ImGui::Button("一括消去 (ビル / ギミック)...")) {
             showResetModal_ = true;
         }
         ImGui::Unindent(8.0f);
@@ -1292,30 +1431,51 @@ void MapStudioWindow::DrawStudioInspector() {
 
     // 全消去確認モーダル
     if (showResetModal_) {
-        ImGui::OpenPopup("全消去確認##StudioResetConfirm");
+        ImGui::OpenPopup("一括消去確認##StudioResetConfirm");
     }
-    if (ImGui::BeginPopupModal("全消去確認##StudioResetConfirm", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
-        ImGui::TextColored(ImVec4(1.0f, 0.4f, 0.4f, 1.0f), "【警告】配置されているすべてのビルを消去します。");
-        ImGui::Text("本当によろしいですか？");
+    if (ImGui::BeginPopupModal("一括消去確認##StudioResetConfirm", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
+        constexpr float kModalBtnWidth = 150.0f;
+        constexpr float kModalCancelWidth = 96.0f;
+        ImGui::TextColored(ImVec4(1.0f, 0.4f, 0.4f, 1.0f), "【警告】消去する対象を選択してください（Undoで元に戻せます）。");
         ImGui::Separator();
-        if (ImGui::Button("はい、全消去します", ImVec2(140, 0))) {
+        if (ImGui::Button("すべて消去 (ビル+ギミック)", ImVec2(kModalBtnWidth, 0.0f))) {
             MapGrid before = mapGrid_;
             mapGrid_.Reset(mapGrid_.width, mapGrid_.height);
+            selectedGimmick_.Clear();
+            if (gimmickEditor_) gimmickEditor_->ResetInteractionState();
             isBuildingMeshDirty_ = true;
             RebuildGridAndBorderMeshes();
-            UndoStep step;
-            step.isSnapshot = true;
-            step.snapshotBefore = std::move(before);
-            step.snapshotAfter = mapGrid_;
-            undoStack_.push_back(std::move(step));
-            redoStack_.clear();
+            PushSnapshotUndo(std::move(before));
             showResetModal_ = false;
-            statusMessage_ = "マップを全消去しました";
+            statusMessage_ = "ビルとギミックをすべて消去しました";
             isStatusSuccess_ = true;
             ImGui::CloseCurrentPopup();
         }
         ImGui::SameLine();
-        if (ImGui::Button("キャンセル", ImVec2(90, 0))) {
+        if (ImGui::Button("ビルのみ消去", ImVec2(kModalBtnWidth, 0.0f))) {
+            MapGrid before = mapGrid_;
+            mapGrid_.ResetTiles(mapGrid_.width, mapGrid_.height);
+            isBuildingMeshDirty_ = true;
+            RebuildGridAndBorderMeshes();
+            PushSnapshotUndo(std::move(before));
+            showResetModal_ = false;
+            statusMessage_ = "ビルのみ全消去しました（ギミックは保持）";
+            isStatusSuccess_ = true;
+            ImGui::CloseCurrentPopup();
+        }
+        if (ImGui::Button("ギミックのみ消去", ImVec2(kModalBtnWidth, 0.0f))) {
+            MapGrid before = mapGrid_;
+            mapGrid_.ClearGimmicks();
+            selectedGimmick_.Clear();
+            if (gimmickEditor_) gimmickEditor_->ResetInteractionState();
+            PushSnapshotUndo(std::move(before));
+            showResetModal_ = false;
+            statusMessage_ = "配置済みギミックをすべて消去しました";
+            isStatusSuccess_ = true;
+            ImGui::CloseCurrentPopup();
+        }
+        ImGui::SameLine();
+        if (ImGui::Button("キャンセル", ImVec2(kModalCancelWidth, 0.0f))) {
             showResetModal_ = false;
             ImGui::CloseCurrentPopup();
         }
@@ -1351,6 +1511,63 @@ void MapStudioWindow::RemoveBuilding(int x, int z) {
     isBuildingMeshDirty_ = true;
 }
 
+void MapStudioWindow::PushSnapshotUndo(MapGrid before) {
+    UndoStep step;
+    step.isSnapshot = true;
+    step.snapshotBefore = std::move(before);
+    step.snapshotAfter = mapGrid_;
+    undoStack_.push_back(std::move(step));
+    if (undoStack_.size() > kMaxUndoHistory) {
+        undoStack_.erase(undoStack_.begin());
+    }
+    redoStack_.clear();
+}
+
+void MapStudioWindow::ApplyGimmickEditResult(StudioGimmickEditResult& result) {
+    if (result.commitUndo) {
+        PushSnapshotUndo(std::move(result.undoBefore));
+    }
+    if (!result.statusMessage.empty()) {
+        statusMessage_ = std::move(result.statusMessage);
+        isStatusSuccess_ = result.isStatusSuccess;
+    }
+    if (result.requestCameraFocus) {
+        FocusCameraOnLocalPos(result.cameraFocusPos);
+    }
+}
+
+void MapStudioWindow::HandleKeyboardShortcuts() {
+    if (!ImGui::IsWindowFocused(ImGuiFocusedFlags_RootAndChildWindows)) {
+        return;
+    }
+    ImGuiIO& io = ImGui::GetIO();
+    if (io.WantTextInput) {
+        return;
+    }
+
+    const bool isCtrl = ImGui::IsKeyDown(ImGuiKey_LeftCtrl) || ImGui::IsKeyDown(ImGuiKey_RightCtrl);
+    const bool isShift = ImGui::IsKeyDown(ImGuiKey_LeftShift) || ImGui::IsKeyDown(ImGuiKey_RightShift);
+
+    if (isCtrl && ImGui::IsKeyPressed(ImGuiKey_Z, false)) {
+        if (isShift) {
+            ExecuteRedo();
+        } else {
+            ExecuteUndo();
+        }
+        return;
+    }
+    if (isCtrl && ImGui::IsKeyPressed(ImGuiKey_Y, false)) {
+        ExecuteRedo();
+        return;
+    }
+    if (ImGui::IsKeyPressed(ImGuiKey_Delete, false) && selectedGimmick_.IsValid() && gimmickEditor_) {
+        StudioGimmickEditResult editResult{};
+        if (gimmickEditor_->DeleteSelectedGimmick(mapGrid_, selectedGimmick_, editResult)) {
+            ApplyGimmickEditResult(editResult);
+        }
+    }
+}
+
 void MapStudioWindow::ExecuteUndo() {
     if (undoStack_.empty()) return;
     UndoStep step = std::move(undoStack_.back());
@@ -1364,10 +1581,16 @@ void MapStudioWindow::ExecuteUndo() {
         }
     }
 
+    MapStudioGimmickEditor::ValidateSelection(mapGrid_, selectedGimmick_);
+    if (gimmickEditor_) {
+        gimmickEditor_->ResetInteractionState();
+    }
+
     redoStack_.push_back(std::move(step));
     statusMessage_ = "元に戻しました (Undo)";
     isStatusSuccess_ = true;
     isBuildingMeshDirty_ = true;
+    RebuildGridAndBorderMeshes();
 }
 
 void MapStudioWindow::ExecuteRedo() {
@@ -1383,177 +1606,73 @@ void MapStudioWindow::ExecuteRedo() {
         }
     }
 
+    MapStudioGimmickEditor::ValidateSelection(mapGrid_, selectedGimmick_);
+    if (gimmickEditor_) {
+        gimmickEditor_->ResetInteractionState();
+    }
+
     undoStack_.push_back(std::move(step));
     statusMessage_ = "やり直しました (Redo)";
     isStatusSuccess_ = true;
     isBuildingMeshDirty_ = true;
+    RebuildGridAndBorderMeshes();
 }
 
 bool MapStudioWindow::SaveMapAsset(const std::string& filePath) {
-    std::string path = filePath.empty() ? ("resources/Maps/" + currentMapName_ + ".json") : filePath;
-    const std::string ext = ".json";
-    if (path.size() < ext.size() || path.substr(path.size() - ext.size()) != ext) {
-        path += ext;
-    }
-
-    std::filesystem::path p(path);
-    if (p.has_parent_path()) {
-        std::error_code ec;
-        std::filesystem::create_directories(p.parent_path(), ec);
-    }
-
-    std::ofstream ofs(path);
-    if (!ofs.is_open()) {
-        statusMessage_ = "保存失敗: " + path;
+    const std::string targetPath = filePath.empty() ? ("resources/Maps/" + currentMapName_ + ".json") : filePath;
+    std::string resolvedPath;
+    if (!MapAssetSerializer::SaveToFile(targetPath, mapGrid_, &resolvedPath)) {
+        statusMessage_ = "保存失敗: " + targetPath;
         isStatusSuccess_ = false;
         return false;
     }
 
-    auto bldgs = mapGrid_.GetBuildingCoords();
-    ofs << "{\n";
-    ofs << "  \"map\": {\n";
-    ofs << "    \"width\": " << mapGrid_.width << ",\n";
-    ofs << "    \"height\": " << mapGrid_.height << ",\n";
-    ofs << "    \"tileSize\": " << mapGrid_.tileSize << ",\n";
-    ofs << "    \"buildingHeight\": " << mapGrid_.buildingHeight << "\n";
-    ofs << "  },\n";
-    ofs << "  \"buildings\": [\n";
+    const size_t buildingCount = mapGrid_.GetBuildingCount();
+    const size_t reloadedAreas = MapRendererScript::ReloadMatchingMapAsset(resolvedPath);
 
-    for (size_t i = 0; i < bldgs.size(); ++i) {
-        if (i > 0) ofs << ",\n";
-        ofs << "    { \"x\": " << bldgs[i].x << ", \"z\": " << bldgs[i].z << " }";
+    statusMessage_ = "保存成功: " + resolvedPath
+        + " (ビル " + std::to_string(buildingCount) + " 棟 / 敵 "
+        + std::to_string(mapGrid_.enemySpawns.size()) + " / トラップ "
+        + std::to_string(mapGrid_.restraintTraps.size()) + ")";
+    if (reloadedAreas > 0) {
+        statusMessage_ += " [ホットリロード反映: " + std::to_string(reloadedAreas) + " エリア]";
+        EditorNotification::ShowSuccess("マップ保存＆ホットリロード完了 (" + currentMapName_ + ")");
     }
-
-    ofs << "\n  ]\n";
-    ofs << "}\n";
-    ofs.close();
-
-    statusMessage_ = "保存成功: " + path + " (" + std::to_string(bldgs.size()) + " 棟)";
     isStatusSuccess_ = true;
     return true;
 }
 
 bool MapStudioWindow::OpenMapAsset(const std::string& filePath) {
-    std::string path = filePath.empty() ? ("resources/Maps/" + currentMapName_ + ".json") : filePath;
-    const std::string ext = ".json";
-    if (path.size() < ext.size() || path.substr(path.size() - ext.size()) != ext) {
-        path += ext;
-    }
+    const std::string targetPath = filePath.empty() ? ("resources/Maps/" + currentMapName_ + ".json") : filePath;
 
-    std::ifstream ifs(path);
-    if (!ifs.is_open()) {
-        statusMessage_ = "読込失敗: ファイルがありません (" + path + ")";
+    MapGrid before = mapGrid_;
+    MapGrid loadedGrid;
+    std::string resolvedPath;
+    if (!MapAssetSerializer::LoadFromFile(targetPath, loadedGrid, resolvedPath)) {
+        statusMessage_ = "読込失敗: ファイルがありません (" + targetPath + ")";
         isStatusSuccess_ = false;
         return false;
     }
 
-    std::stringstream ss;
-    ss << ifs.rdbuf();
-    std::string jsonStr = ss.str();
-    ifs.close();
-
-    MapGrid before = mapGrid_;
-
-    auto extractVal = [](const std::string& block, const std::string& key, int def) -> int {
-        size_t p = block.find("\"" + key + "\":");
-        if (p == std::string::npos) return def;
-        size_t vs = p + key.length() + 3;
-        while (vs < block.length() && (block[vs] == ' ' || block[vs] == '\t')) ++vs;
-        try { return std::stoi(block.substr(vs)); } catch (...) { return def; }
-    };
-
-    auto extractFloatVal = [](const std::string& block, const std::string& key, float def) -> float {
-        size_t p = block.find("\"" + key + "\":");
-        if (p == std::string::npos) return def;
-        size_t vs = p + key.length() + 3;
-        while (vs < block.length() && (block[vs] == ' ' || block[vs] == '\t')) ++vs;
-        try { return std::stof(block.substr(vs)); } catch (...) { return def; }
-    };
-
-    int w = kDefaultGridWidth;
-    int h = kDefaultGridHeight;
-    float ts = kDefaultTileSize;
-    float bh = kDefaultBuildingHeight;
-
-    size_t mapPos = jsonStr.find("\"map\"");
-    if (mapPos != std::string::npos) {
-        size_t mapStart = jsonStr.find('{', mapPos);
-        size_t mapEnd = jsonStr.find('}', mapStart);
-        if (mapStart != std::string::npos && mapEnd != std::string::npos) {
-            std::string mb = jsonStr.substr(mapStart, mapEnd - mapStart + 1);
-            w = extractVal(mb, "width", kDefaultGridWidth);
-            h = extractVal(mb, "height", kDefaultGridHeight);
-            ts = extractFloatVal(mb, "tileSize", kDefaultTileSize);
-            bh = extractFloatVal(mb, "buildingHeight", kDefaultBuildingHeight);
-        }
+    mapGrid_ = std::move(loadedGrid);
+    selectedGimmick_.Clear();
+    if (gimmickEditor_) {
+        gimmickEditor_->ResetInteractionState();
     }
 
-    mapGrid_.tileSize = ts;
-    mapGrid_.buildingHeight = bh;
-    mapGrid_.Reset(w, h);
-
-    int loadedCount = 0;
-    // 1. "buildings" 配列の読み込み
-    size_t bPos = jsonStr.find("\"buildings\"");
-    if (bPos != std::string::npos) {
-        size_t arrStart = jsonStr.find('[', bPos);
-        size_t arrEnd = jsonStr.rfind(']');
-        if (arrStart != std::string::npos && arrEnd != std::string::npos && arrEnd > arrStart) {
-            size_t cur = arrStart + 1;
-            while (cur < arrEnd) {
-                size_t oStart = jsonStr.find('{', cur);
-                if (oStart == std::string::npos || oStart >= arrEnd) break;
-                size_t oEnd = jsonStr.find('}', oStart);
-                if (oEnd == std::string::npos || oEnd > arrEnd) break;
-
-                std::string block = jsonStr.substr(oStart, oEnd - oStart + 1);
-                int gx = extractVal(block, "x", -1);
-                int gz = extractVal(block, "z", -1);
-
-                if (gx >= 0 && gx < w && gz >= 0 && gz < h) {
-                    mapGrid_.SetTile(gx, gz, kTileBuilding);
-                    loadedCount++;
-                }
-                cur = oEnd + 1;
-            }
-        }
-    } else {
-        // 互換性: "tiles" 配列形式の読み込み（id == 1 または id == 2 のビル）
-        size_t tPos = jsonStr.find("\"tiles\"");
-        if (tPos != std::string::npos) {
-            size_t arrStart = jsonStr.find('[', tPos);
-            size_t arrEnd = jsonStr.rfind(']');
-            if (arrStart != std::string::npos && arrEnd != std::string::npos && arrEnd > arrStart) {
-                size_t cur = arrStart + 1;
-                while (cur < arrEnd) {
-                    size_t oStart = jsonStr.find('{', cur);
-                    if (oStart == std::string::npos || oStart >= arrEnd) break;
-                    size_t oEnd = jsonStr.find('}', oStart);
-                    if (oEnd == std::string::npos || oEnd > arrEnd) break;
-
-                    std::string block = jsonStr.substr(oStart, oEnd - oStart + 1);
-                    int gx = extractVal(block, "x", -1);
-                    int gz = extractVal(block, "z", -1);
-                    int id = extractVal(block, "id", 0);
-
-                    if (gx >= 0 && gx < w && gz >= 0 && gz < h && id > 0) {
-                        mapGrid_.SetTile(gx, gz, kTileBuilding);
-                        loadedCount++;
-                    }
-                    cur = oEnd + 1;
-                }
-            }
-        }
+    const std::string loadedStem = std::filesystem::path(resolvedPath).stem().string();
+    if (!loadedStem.empty()) {
+        currentMapName_ = loadedStem;
+        strcpy_s(mapNameBuffer_, sizeof(mapNameBuffer_), currentMapName_.c_str());
     }
 
-    UndoStep step;
-    step.isSnapshot = true;
-    step.snapshotBefore = std::move(before);
-    step.snapshotAfter = mapGrid_;
-    undoStack_.push_back(std::move(step));
-    redoStack_.clear();
+    PushSnapshotUndo(std::move(before));
 
-    statusMessage_ = "読込成功: " + path + " (" + std::to_string(loadedCount) + " 棟)";
+    const size_t buildingCount = mapGrid_.GetBuildingCount();
+    statusMessage_ = "読込成功: " + resolvedPath
+        + " (ビル " + std::to_string(buildingCount) + " 棟 / 敵 "
+        + std::to_string(mapGrid_.enemySpawns.size()) + " / トラップ "
+        + std::to_string(mapGrid_.restraintTraps.size()) + ")";
     isStatusSuccess_ = true;
     isBuildingMeshDirty_ = true;
     RebuildGridAndBorderMeshes();

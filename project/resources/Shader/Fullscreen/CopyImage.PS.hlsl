@@ -8,7 +8,9 @@ struct PixelShaderOutput {
 };
 
 PixelShaderOutput main(VertexShaderOutput input) {
+    static const float32_t kOpaqueAlpha = 1.0f;
     PixelShaderOutput output;
     output.color = gTexture.Sample(gSampler, input.texcoord);
+    output.color.a = kOpaqueAlpha;
     return output;
 }

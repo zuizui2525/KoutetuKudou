@@ -32,7 +32,27 @@
       },
       {
         "type": "ScriptComponent",
+        "script_name": "EnemyHealthScript",
+        "target_uuid": ""
+      },
+      {
+        "type": "ScriptComponent",
+        "script_name": "EnemyMovementScript",
+        "target_uuid": ""
+      },
+      {
+        "type": "ScriptComponent",
         "script_name": "EnemyAIScript",
+        "target_uuid": ""
+      },
+      {
+        "type": "ScriptComponent",
+        "script_name": "EnemyHudVisualScript",
+        "target_uuid": ""
+      },
+      {
+        "type": "ScriptComponent",
+        "script_name": "EnemyGhostScript",
         "target_uuid": ""
       }
     ]

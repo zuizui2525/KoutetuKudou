@@ -33,9 +33,19 @@ public:
     void UpdateEditor() override;
 
     /// <summary>
-    /// 3D描画処理（描画系コンポーネントを呼び出し）
+    /// 3D描画処理（不透明→半透明・パーティクルの順に全3Dコンポーネントを描画）
     /// </summary>
     virtual void Draw();
+
+    /// <summary>
+    /// 不透明3D描画パス（深度書き込み対象およびスクリプト系3Dコンポーネントを描画）
+    /// </summary>
+    virtual void DrawOpaque();
+
+    /// <summary>
+    /// 半透明・パーティクル3D描画パス（半透明メッシュおよびGPUパーティクルを描画）
+    /// </summary>
+    virtual void DrawTransparent();
 
     /// <summary>
     /// 2D描画処理（2D描画系コンポーネントを呼び出し）
@@ -194,8 +204,15 @@ public:
     const std::string& GetUUID() const { return uuid_; }
     void SetUUID(const std::string& uuid) { uuid_ = uuid; }
 
+    /// <summary>
+    /// シーンファイルへのシリアライズ対象外（ランタイム自動展開等）フラグの取得・設定
+    /// </summary>
+    bool IsTransient() const { return isTransient_; }
+    void SetTransient(bool transient) { isTransient_ = transient; }
+
 private:
     std::string uuid_{};
+    bool isTransient_ = false;
     Transform transform_{ {1.0f, 1.0f, 1.0f}, {0.0f, 0.0f, 0.0f}, {0.0f, 0.0f, 0.0f} };
     mutable Matrix4x4 matWorld_{};
     mutable bool isMatrixDirty_ = true;

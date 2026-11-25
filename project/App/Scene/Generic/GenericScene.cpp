@@ -133,15 +133,29 @@ void Scene::Initialize() {
         if (sceneName_ == "Game") {
             auto routeMgr = ScriptRegistry::GetInstance().CreateScript("RouteManagerScript");
             auto enemySpawn = ScriptRegistry::GetInstance().CreateScript("EnemySpawnManagerScript");
+            auto stageGimmickEditor = ScriptRegistry::GetInstance().CreateScript("StageGimmickEditorScript");
+            auto drawRouteCam = ScriptRegistry::GetInstance().CreateScript("DrawRouteCameraScript");
+            auto drawRouteHud = ScriptRegistry::GetInstance().CreateScript("DrawRouteHudScript");
+            auto countdownDir = ScriptRegistry::GetInstance().CreateScript("CountdownDirectorScript");
             auto phaseCtrl = ScriptRegistry::GetInstance().CreateScript("GamePhaseControllerScript");
+            auto upgradeHud = ScriptRegistry::GetInstance().CreateScript("UpgradeHudScript");
+            auto combatHud = ScriptRegistry::GetInstance().CreateScript("CombatHudScript");
             auto routeRenderer = ScriptRegistry::GetInstance().CreateScript("RouteRendererScript");
             auto stageMgr = ScriptRegistry::GetInstance().CreateScript("StageManagerScript");
+            auto areaClear = ScriptRegistry::GetInstance().CreateScript("AreaClearCinematicScript");
 
             if (routeMgr) director_->AddScript(std::move(routeMgr));
             if (enemySpawn) director_->AddScript(std::move(enemySpawn));
+            if (stageGimmickEditor) director_->AddScript(std::move(stageGimmickEditor));
+            if (drawRouteCam) director_->AddScript(std::move(drawRouteCam));
+            if (drawRouteHud) director_->AddScript(std::move(drawRouteHud));
+            if (countdownDir) director_->AddScript(std::move(countdownDir));
             if (phaseCtrl) director_->AddScript(std::move(phaseCtrl));
+            if (upgradeHud) director_->AddScript(std::move(upgradeHud));
+            if (combatHud) director_->AddScript(std::move(combatHud));
             if (routeRenderer) director_->AddScript(std::move(routeRenderer));
             if (stageMgr) director_->AddScript(std::move(stageMgr));
+            if (areaClear) director_->AddScript(std::move(areaClear));
         } else if (sceneName_ == "Title") {
             auto titleDir = ScriptRegistry::GetInstance().CreateScript("TitleDirectorScript");
             if (titleDir) director_->AddScript(std::move(titleDir));
@@ -233,19 +247,26 @@ void Scene::Update() {
 }
 
 void Scene::Draw() {
-    // 1. 全 GameObject の 3D 描画
+    // 1. 全 GameObject の不透明 3D 描画（深度バッファを先に確定）
     for (auto& obj : gameObjects_) {
         if (obj) {
-            obj->Draw();
+            obj->DrawOpaque();
         }
     }
 
-    // 2. シーン専属ディレクターの 3D 描画（3Dルート線等）
+    // 2. 全 GameObject の半透明 3D メッシュおよびパーティクル描画
+    for (auto& obj : gameObjects_) {
+        if (obj) {
+            obj->DrawTransparent();
+        }
+    }
+
+    // 3. シーン専属ディレクターの 3D 描画（3Dルート線・吸引ボルテックス・マズル硝煙等）
     if (director_) {
         director_->Draw();
     }
 
-    // 3. 3Dエフェクト・パーティクルの描画
+    // 4. 3Dエフェクト・パーティクルの描画（登録順固定のCPUパーティクル → 共有GPUパーティクル）
     if (auto* effectMgr = EffectManager::GetInstance()) {
         effectMgr->Draw();
     }

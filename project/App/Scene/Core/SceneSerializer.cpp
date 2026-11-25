@@ -213,15 +213,23 @@ std::string SceneSerializer::SerializeToString(
     const std::string& sceneName,
     const std::vector<GameObject*>& gameObjects) {
 
+    // ランタイム自動展開オブジェクト（IsTransient）や nullptr を事前に除外し、JSON末尾カンマ崩れを防止
+    std::vector<GameObject*> serializableObjects;
+    serializableObjects.reserve(gameObjects.size());
+    for (GameObject* go : gameObjects) {
+        if (go && !go->IsTransient()) {
+            serializableObjects.push_back(go);
+        }
+    }
+
     std::ostringstream ofs;
 
     ofs << "{\n";
     ofs << "  \"scene_name\": \"" << sceneName << "\",\n";
     ofs << "  \"game_objects\": [\n";
 
-    for (size_t i = 0; i < gameObjects.size(); ++i) {
-        GameObject* go = gameObjects[i];
-        if (!go) continue;
+    for (size_t i = 0; i < serializableObjects.size(); ++i) {
+        GameObject* go = serializableObjects[i];
 
         const auto& t = go->GetTransform();
         ofs << "    {\n";
@@ -476,7 +484,7 @@ std::string SceneSerializer::SerializeToString(
 
         ofs << "      ]\n";
         ofs << "    }";
-        if (i + 1 < gameObjects.size()) ofs << ",";
+        if (i + 1 < serializableObjects.size()) ofs << ",";
         ofs << "\n";
     }
 

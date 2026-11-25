@@ -109,6 +109,31 @@
           "script_name": "PlayerControllerScript",
           "target_uuid": "",
           "move_speed": 0.05
+        },
+        {
+          "type": "ScriptComponent",
+          "script_name": "PlayerGhostVacuumScript",
+          "target_uuid": ""
+        },
+        {
+          "type": "ScriptComponent",
+          "script_name": "PlayerHealthScript",
+          "target_uuid": ""
+        },
+        {
+          "type": "ScriptComponent",
+          "script_name": "PlayerUpgradeScript",
+          "target_uuid": ""
+        },
+        {
+          "type": "ScriptComponent",
+          "script_name": "PlayerWeaponScript",
+          "target_uuid": ""
+        },
+        {
+          "type": "ScriptComponent",
+          "script_name": "PlayerGunViewModelScript",
+          "target_uuid": ""
         }
       ]
     },

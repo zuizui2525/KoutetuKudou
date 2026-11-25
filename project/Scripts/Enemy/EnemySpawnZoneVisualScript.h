@@ -1,0 +1,69 @@
+#pragma once
+#include "Engine/Component/ScriptComponent.h"
+#include "Engine/Math/MathStructs.h"
+#include <cstdint>
+#include <memory>
+
+class EnemySpawnPointScript;
+class FlatRingObject;
+class CylinderObject;
+class TextRenderer2DComponent;
+
+/// <summary>
+/// 敵スポーン地点（EnemySpawnPointScript）の3Dハザードゾーン可視化
+/// （地面塗りつぶし円盤・外周リング・外向き拡散ソナー・湧き上がり浮上リング・警戒円柱）を担当するスクリプト
+/// </summary>
+class EnemySpawnZoneVisualScript : public ScriptComponent {
+public:
+    EnemySpawnZoneVisualScript();
+    ~EnemySpawnZoneVisualScript() override;
+
+    void Awake() override;
+    void Start() override;
+    void OnUpdate() override;
+    void Draw() override;
+    void OnInspectorGUI() override;
+
+    /// <summary>
+    /// トリガーリセット時にフェードアウト不透明度を完全表示状態へ戻します。
+    /// </summary>
+    void ResetFade() { triggerFadeAlpha_ = kFullVisibleAlpha; }
+
+    bool IsShowHazardZone() const { return showHazardZone_; }
+    void SetShowHazardZone(bool show) { showHazardZone_ = show; }
+
+    float GetCylinderHeight() const { return cylinderHeight_; }
+    void SetCylinderHeight(float h) { cylinderHeight_ = h; }
+
+private:
+    void ResolveReferences();
+    void EnsureVisuals();
+    void UpdateVisuals(bool isGamePlay);
+    void DrawVisuals(bool isGamePlay);
+    void UpdateText2D();
+
+private:
+    static constexpr uint32_t kRingDivideCount = 32;
+    static constexpr uint32_t kCylinderSubdivisions = 32;
+    static constexpr float kGroundRingElevation = 0.05f;
+    static constexpr float kDefaultCylinderHeight = 3.5f;
+    static constexpr float kFullVisibleAlpha = 1.0f;
+    static constexpr float kTriggerFadeOutSpeed = 0.025f;
+    static constexpr float kMinVisibleAlpha = 0.005f;
+    static constexpr float kWaveCycleMax = 1.0f;
+
+    EnemySpawnPointScript* spawnPoint_ = nullptr;
+    TextRenderer2DComponent* text2D_ = nullptr;
+
+    bool showHazardZone_ = true;
+    float cylinderHeight_ = kDefaultCylinderHeight;
+    float visualRotationAngle_ = 0.0f;
+    float waveAnimPhase_ = 0.0f;
+    float triggerFadeAlpha_ = kFullVisibleAlpha;
+
+    std::unique_ptr<FlatRingObject> groundDisc_;
+    std::unique_ptr<FlatRingObject> groundRing_;
+    std::unique_ptr<FlatRingObject> expandWaveRing_;
+    std::unique_ptr<FlatRingObject> risingAuraRing_;
+    std::unique_ptr<CylinderObject> warningCylinder_;
+};

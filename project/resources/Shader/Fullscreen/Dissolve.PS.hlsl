@@ -13,8 +13,11 @@ cbuffer DissolveParams : register(b0) {
 };
 
 float4 main(VertexShaderOutput input) : SV_TARGET {
+    static const float kOpaqueAlpha = 1.0f;
+
     // 元画像のカラーをサンプリング
     float4 originalColor = gTexture.Sample(gSampler, input.texcoord);
+    originalColor.a = kOpaqueAlpha;
     
     // ノイズテクスチャをサンプリング (R成分をノイズ値として使用)
     float noiseValue = gNoiseTexture.Sample(gSampler, input.texcoord).r;

@@ -36,6 +36,16 @@
     { "x": 0, "z": 27 }, { "x": 1, "z": 27 }, { "x": 2, "z": 27 }, { "x": 3, "z": 27 }, { "x": 4, "z": 27 }, { "x": 5, "z": 27 }, { "x": 6, "z": 27 }, { "x": 7, "z": 27 }, { "x": 8, "z": 27 }, { "x": 17, "z": 27 }, { "x": 18, "z": 27 }, { "x": 19, "z": 27 }, { "x": 20, "z": 27 }, { "x": 21, "z": 27 }, { "x": 22, "z": 27 }, { "x": 23, "z": 27 }, { "x": 24, "z": 27 }, { "x": 25, "z": 27 },
     { "x": 0, "z": 28 }, { "x": 1, "z": 28 }, { "x": 2, "z": 28 }, { "x": 3, "z": 28 }, { "x": 4, "z": 28 }, { "x": 5, "z": 28 }, { "x": 6, "z": 28 }, { "x": 7, "z": 28 }, { "x": 8, "z": 28 }, { "x": 17, "z": 28 }, { "x": 18, "z": 28 }, { "x": 19, "z": 28 }, { "x": 20, "z": 28 }, { "x": 21, "z": 28 }, { "x": 22, "z": 28 }, { "x": 23, "z": 28 }, { "x": 24, "z": 28 }, { "x": 25, "z": 28 },
     { "x": 0, "z": 29 }, { "x": 1, "z": 29 }, { "x": 2, "z": 29 }, { "x": 3, "z": 29 }, { "x": 4, "z": 29 }, { "x": 5, "z": 29 }, { "x": 6, "z": 29 }, { "x": 7, "z": 29 }, { "x": 8, "z": 29 }, { "x": 17, "z": 29 }, { "x": 18, "z": 29 }, { "x": 19, "z": 29 }, { "x": 20, "z": 29 }, { "x": 21, "z": 29 }, { "x": 22, "z": 29 }, { "x": 23, "z": 29 }, { "x": 24, "z": 29 }, { "x": 25, "z": 29 }
+  ],
+  "enemySpawns": [
+    { "x": 0, "y": 0, "z": -35, "prefab": "Enemy", "count": 2, "spawnRadius": 4, "spreadRadius": 4, "isBoss": false, "useCircleTrigger": true, "triggerMarginRadius": 0.5, "triggerLocalZ": -55, "enemyType": 0 },
+    { "x": -18, "y": 0, "z": -5, "prefab": "Enemy", "count": 3, "spawnRadius": 4, "spreadRadius": 3.5, "isBoss": false, "useCircleTrigger": true, "triggerMarginRadius": 0.5, "triggerLocalZ": -25, "enemyType": 0 },
+    { "x": 18, "y": 0, "z": -5, "prefab": "Enemy", "count": 3, "spawnRadius": 4, "spreadRadius": 3.5, "isBoss": false, "useCircleTrigger": true, "triggerMarginRadius": 0.5, "triggerLocalZ": -25, "enemyType": 0 },
+    { "x": 0, "y": 0, "z": 45, "prefab": "Enemy", "count": 3, "spawnRadius": 5, "spreadRadius": 5, "isBoss": false, "useCircleTrigger": true, "triggerMarginRadius": 0.5, "triggerLocalZ": 25, "enemyType": 0 }
+  ],
+  "restraintTraps": [
+    { "x": -24, "y": 0, "z": 2, "radius": 4.5, "triggerRush": true, "rushEnemyCount": 4, "autoCalcDuration": true, "durationPerEnemySec": 2, "restraintDurationSec": 8 },
+    { "x": 0, "y": 0, "z": 26, "radius": 4.8, "triggerRush": true, "rushEnemyCount": 5, "autoCalcDuration": true, "durationPerEnemySec": 2, "restraintDurationSec": 10 }
   ]
 }
 

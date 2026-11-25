@@ -84,9 +84,9 @@ public:
     /// シミュレーションされたGPUパーティクルをビルボードとして高速インスタンシング描画します。
     /// </summary>
     /// <param name="cmdList">DirectX 12 コマンドリスト</param>
-    /// <param name="textureKey">貼り付けるテクスチャ名 (例: "white", "circle")</param>
+    /// <param name="textureKey">貼り付けるテクスチャ名 (空文字の場合は設定済みテクスチャを使用)</param>
     /// <param name="blendMode">ブレンドモード (Normal / Add / Subtract / Multiply)</param>
-    void Draw(ID3D12GraphicsCommandList* cmdList, const std::string& textureKey = "white", ParticleBlendMode blendMode = ParticleBlendMode::Add);
+    void Draw(ID3D12GraphicsCommandList* cmdList, const std::string& textureKey = "", ParticleBlendMode blendMode = ParticleBlendMode::Add);
 
     /// <summary>
     /// エンジン終了時に全静的パイプラインリソースを安全に解放

@@ -15,8 +15,11 @@ float random(float2 co) {
 }
 
 float4 main(VertexShaderOutput input) : SV_TARGET {
+    static const float kOpaqueAlpha = 1.0f;
+
     // 元画像のカラーをサンプリング
     float4 originalColor = gTexture.Sample(gSampler, input.texcoord);
+    originalColor.a = kOpaqueAlpha;
 
     // 時間変化をシード値に乗算してノイズを毎フレーム不規則に動かす
     // 時間が0の時に乱数が固定化するのを防ぐため、(gTime + 1.0f) を掛け合わせます

@@ -21,6 +21,8 @@ PixelShaderOutput main(VertexShaderOutput input) {
     static const float32_t3 kSepiaColorScale = float32_t3(1.0f, 74.0f / 107.0f, 43.0f / 107.0f);
     
     output.color.rgb = grayValue * kSepiaColorScale;
+    static const float32_t kOpaqueAlpha = 1.0f;
+    output.color.a = kOpaqueAlpha;
     
     return output;
 }

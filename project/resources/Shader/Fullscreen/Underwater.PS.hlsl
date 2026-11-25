@@ -92,6 +92,8 @@ PixelShaderOutput main(VertexShaderOutput input) {
         baseColor.rgb = lerp(baseColor.rgb, fogColor, fogDensity);
     }
     
+    static const float32_t kOpaqueAlpha = 1.0f;
     output.color = baseColor;
+    output.color.a = kOpaqueAlpha;
     return output;
 }

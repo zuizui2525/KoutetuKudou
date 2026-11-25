@@ -193,7 +193,7 @@ void ParticleStudioWindow::RenderPreview(ID3D12GraphicsCommandList* cmdList) {
 
     // 3. プレビュー用パーティクルの Compute ディスパッチ & 描画
     previewParticle_->DispatchCompute(cmdList);
-    previewParticle_->Draw(cmdList, currentSetting_.textureKey);
+    previewParticle_->Draw(cmdList, currentSetting_.textureKey, previewParticle_->GetBlendMode());
 
     // 4. レンダーテクスチャをシェーダーリソース状態へ遷移
     previewRenderTexture_->PostDraw(cmdList);

@@ -17,6 +17,8 @@ PixelShaderOutput main(VertexShaderOutput input) {
     // 輝度の算出
     float32_t grayValue = dot(output.color.rgb, kLuminanceWeights);
     output.color.rgb = float32_t3(grayValue, grayValue, grayValue);
+    static const float32_t kOpaqueAlpha = 1.0f;
+    output.color.a = kOpaqueAlpha;
     
     return output;
 }

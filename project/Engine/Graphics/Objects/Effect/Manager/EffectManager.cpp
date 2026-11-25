@@ -18,6 +18,7 @@ EffectManager* EffectManager::GetInstance() {
 
 void EffectManager::Initialize() {
     effectMap_.clear();
+    effectDrawOrder_.clear();
     gpuParticle_ = std::make_unique<GPUParticleObject>();
     gpuParticle_->Initialize(GPUParticleObject::kDefaultMaxParticles);
     gpuParticle_->Reset(); // 初期状態では粒子を一切放出せず待機
@@ -30,6 +31,7 @@ void EffectManager::Finalize() {
         Log::Write(std::format(L" │   ├─ 【エフェクト解放完了】 名前:「{}」をメモリから解放しました。", ConvertString(pair.first)));
     }
     effectMap_.clear();
+    effectDrawOrder_.clear();
     gpuParticle_.reset();
     Log::Write(L" └─ 【エフェクトシステム終了処理完了】 すべてのエフェクトリソースの破棄が完了しました。");
 }
@@ -54,9 +56,10 @@ void EffectManager::UpdateMatrices() {
 }
 
 void EffectManager::Draw() {
-    for (auto& pair : effectMap_) {
-        if (pair.second) {
-            pair.second->Draw();
+    for (const auto& effectName : effectDrawOrder_) {
+        auto it = effectMap_.find(effectName);
+        if (it != effectMap_.end() && it->second) {
+            it->second->Draw();
         }
     }
     if (gpuParticle_) {
@@ -64,7 +67,7 @@ void EffectManager::Draw() {
             if (auto dxCommon = engine->GetDxCommon()) {
                 auto* cmdList = dxCommon->GetCommandList();
                 gpuParticle_->DispatchCompute(cmdList);
-                gpuParticle_->Draw(cmdList, "white", gpuParticle_->GetBlendMode());
+                gpuParticle_->Draw(cmdList, gpuParticle_->GetTextureKey(), gpuParticle_->GetBlendMode());
             }
         }
     }
@@ -90,6 +93,9 @@ void EffectManager::RegisterEffect(const EffectSetting& setting) {
     particle->Initialize();
     particle->SetEmitterMode(false); // 初期状態はOFF
     
+    if (effectMap_.find(setting.name) == effectMap_.end()) {
+        effectDrawOrder_.push_back(setting.name);
+    }
     effectMap_[setting.name] = std::move(particle);
 
     Log::Write(std::format(L" ├─ 【エフェクト登録完了】 名前:「{}」 | メッシュタイプ:「{}」 | テクスチャ:「{}」", 

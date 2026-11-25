@@ -2,6 +2,7 @@
 #include "../Settings/EffectSetting.h"
 #include "../Core/BaseParticleObject.h"
 #include <unordered_map>
+#include <vector>
 #include <memory>
 #include <string>
 
@@ -52,6 +53,7 @@ private:
     EffectManager& operator=(const EffectManager&) = delete;
 
     std::unordered_map<std::string, std::unique_ptr<BaseParticleObject>> effectMap_;
+    std::vector<std::string> effectDrawOrder_; // 描画順をビルド・実行環境によらず登録順で固定
     std::unique_ptr<GPUParticleObject> gpuParticle_;
     bool isWindowOpen_ = false;
     static inline bool showListWindow_ = true;

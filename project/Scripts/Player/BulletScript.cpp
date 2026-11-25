@@ -1,8 +1,9 @@
 #include "Scripts/Player/BulletScript.h"
-#include "Scripts/Player/PlayerControllerScript.h"
+#include "Scripts/Player/PlayerHealthScript.h"
 #include "Scripts/Player/ReticleControllerScript.h"
 #include "Scripts/Director/GamePhaseControllerScript.h"
 #include "Scripts/Enemy/EnemyAIScript.h"
+#include "Scripts/Enemy/EnemyHealthScript.h"
 #include "Scripts/Stage/MapRendererScript.h"
 #include "Engine/Component/GameObject.h"
 #include "Engine/Component/ScriptRegistry.h"
@@ -150,7 +151,7 @@ void BulletScript::OnUpdate() {
 ///      対象オブジェクトまたはその親オブジェクトから EnemyAIScript を取得して TakeDamage(damage_, isCritical) を呼出。
 /// 4. 敵弾（isPlayerBullet_ == false）の場合:
 ///    - 自機（Player）の BoxColliderComponent を検出。
-///    - 衝突時に PlayerControllerScript::TakeDamage(damage_) を呼出。
+///    - 衝突時に PlayerHealthScript::TakeDamage(damage_) を呼出。
 /// 5. 命中時は反動カメラシェイクを誘発し、自身の非表示フラグを設定してシーンから破棄（Destroy）。
 /// </summary>
 void BulletScript::CheckCollisions() {
@@ -206,7 +207,8 @@ void BulletScript::CheckCollisions() {
 
                     // 幽霊化（AiState::Ghost）または死亡済みの個体は通常弾がすり抜け、奥の敵を狙い撃てるようにする
                     EnemyAIScript* enemyAI = targetObj->GetComponent<EnemyAIScript>();
-                    if (enemyAI && (enemyAI->IsGhost() || enemyAI->IsDead())) {
+                    EnemyHealthScript* enemyHealth = targetObj->GetComponent<EnemyHealthScript>();
+                    if ((enemyAI && enemyAI->IsGhost()) || (enemyHealth && enemyHealth->IsDead())) {
                         continue;
                     }
 
@@ -215,8 +217,8 @@ void BulletScript::CheckCollisions() {
                         // 部位別判定（頭部ならヘッドショットクリティカル）
                         bool isCritical = (name.find(kHeadKeyword) != std::string::npos);
 
-                        if (enemyAI) {
-                            enemyAI->TakeDamage(damage_, isCritical);
+                        if (enemyHealth) {
+                            enemyHealth->TakeDamage(damage_, isCritical);
                         }
 
                         hitTargets_.push_back(targetObj.get());
@@ -257,10 +259,9 @@ void BulletScript::CheckCollisions() {
                 if (boxCol) {
                     AABB targetAABB = boxCol->GetWorldAABB();
                     if (IsCollision(targetAABB, bulletSphere)) {
-                        // プレイヤーコントローラーを取得してダメージ適用
-                        auto* playerScript = targetObj->GetComponent<PlayerControllerScript>();
-                        if (playerScript) {
-                            playerScript->TakeDamage(damage_);
+                        // プレイヤーHPスクリプトを取得してダメージ適用
+                        if (auto* playerHealth = targetObj->GetComponent<PlayerHealthScript>()) {
+                            playerHealth->TakeDamage(damage_);
                         }
 
                         // 命中フラグ設定と弾丸の破棄

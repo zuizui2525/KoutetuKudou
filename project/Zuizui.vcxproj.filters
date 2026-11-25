@@ -170,10 +170,43 @@
     <ClCompile Include="Scripts\Director\GameOverDirectorScript.cpp">
       <Filter>Scripts\Director</Filter>
     </ClCompile>
+    <ClCompile Include="Scripts\Director\DrawRouteCameraScript.cpp">
+      <Filter>Scripts\Director</Filter>
+    </ClCompile>
+    <ClCompile Include="Scripts\Director\DrawRouteHudScript.cpp">
+      <Filter>Scripts\Director</Filter>
+    </ClCompile>
+    <ClCompile Include="Scripts\Director\CountdownDirectorScript.cpp">
+      <Filter>Scripts\Director</Filter>
+    </ClCompile>
+    <ClCompile Include="Scripts\Director\CombatHudScript.cpp">
+      <Filter>Scripts\Director</Filter>
+    </ClCompile>
+    <ClCompile Include="Scripts\Director\UpgradeHudScript.cpp">
+      <Filter>Scripts\Director</Filter>
+    </ClCompile>
+    <ClCompile Include="Scripts\Director\AreaClearCinematicScript.cpp">
+      <Filter>Scripts\Director</Filter>
+    </ClCompile>
     <ClCompile Include="Scripts\Director\GamePhaseControllerScript.cpp">
       <Filter>Scripts\Director</Filter>
     </ClCompile>
     <ClCompile Include="Scripts\Player\PlayerControllerScript.cpp">
+      <Filter>Scripts\Player</Filter>
+    </ClCompile>
+    <ClCompile Include="Scripts\Player\PlayerGhostVacuumScript.cpp">
+      <Filter>Scripts\Player</Filter>
+    </ClCompile>
+    <ClCompile Include="Scripts\Player\PlayerHealthScript.cpp">
+      <Filter>Scripts\Player</Filter>
+    </ClCompile>
+    <ClCompile Include="Scripts\Player\PlayerUpgradeScript.cpp">
+      <Filter>Scripts\Player</Filter>
+    </ClCompile>
+    <ClCompile Include="Scripts\Player\PlayerWeaponScript.cpp">
+      <Filter>Scripts\Player</Filter>
+    </ClCompile>
+    <ClCompile Include="Scripts\Player\PlayerGunViewModelScript.cpp">
       <Filter>Scripts\Player</Filter>
     </ClCompile>
     <ClCompile Include="Scripts\Player\FPSCameraControllerScript.cpp">
@@ -188,10 +221,25 @@
     <ClCompile Include="Scripts\Enemy\EnemyAIScript.cpp">
       <Filter>Scripts\Enemy</Filter>
     </ClCompile>
+    <ClCompile Include="Scripts\Enemy\EnemyHealthScript.cpp">
+      <Filter>Scripts\Enemy</Filter>
+    </ClCompile>
+    <ClCompile Include="Scripts\Enemy\EnemyHudVisualScript.cpp">
+      <Filter>Scripts\Enemy</Filter>
+    </ClCompile>
+    <ClCompile Include="Scripts\Enemy\EnemyGhostScript.cpp">
+      <Filter>Scripts\Enemy</Filter>
+    </ClCompile>
+    <ClCompile Include="Scripts\Enemy\EnemyMovementScript.cpp">
+      <Filter>Scripts\Enemy</Filter>
+    </ClCompile>
     <ClCompile Include="Scripts\Enemy\EnemySpawnManagerScript.cpp">
       <Filter>Scripts\Enemy</Filter>
     </ClCompile>
     <ClCompile Include="Scripts\Enemy\EnemySpawnPointScript.cpp">
+      <Filter>Scripts\Enemy</Filter>
+    </ClCompile>
+    <ClCompile Include="Scripts\Enemy\EnemySpawnZoneVisualScript.cpp">
       <Filter>Scripts\Enemy</Filter>
     </ClCompile>
     <ClCompile Include="Scripts\Route\RouteManagerScript.cpp">
@@ -203,13 +251,34 @@
     <ClCompile Include="Scripts\Stage\StageManagerScript.cpp">
       <Filter>Scripts\Stage</Filter>
     </ClCompile>
+    <ClCompile Include="Scripts\Stage\StageGimmickEditorScript.cpp">
+      <Filter>Scripts\Stage</Filter>
+    </ClCompile>
     <ClCompile Include="Scripts\Stage\RestraintTrapScript.cpp">
+      <Filter>Scripts\Stage</Filter>
+    </ClCompile>
+    <ClCompile Include="Scripts\Stage\RestraintRushSpawnerScript.cpp">
       <Filter>Scripts\Stage</Filter>
     </ClCompile>
     <ClCompile Include="Scripts\Stage\MapRendererScript.cpp">
       <Filter>Scripts\Stage</Filter>
     </ClCompile>
+    <ClCompile Include="Scripts\Stage\MapAssetSerializer.cpp">
+      <Filter>Scripts\Stage</Filter>
+    </ClCompile>
+    <ClCompile Include="Scripts\Stage\MapCollisionService.cpp">
+      <Filter>Scripts\Stage</Filter>
+    </ClCompile>
+    <ClCompile Include="Scripts\Stage\MapBatchMesh.cpp">
+      <Filter>Scripts\Stage</Filter>
+    </ClCompile>
     <ClCompile Include="Engine\Debug\MapStudioWindow.cpp">
+      <Filter>Engine\Debug</Filter>
+    </ClCompile>
+    <ClCompile Include="Engine\Debug\MapStudioGimmickRenderer.cpp">
+      <Filter>Engine\Debug</Filter>
+    </ClCompile>
+    <ClCompile Include="Engine\Debug\MapStudioGimmickEditor.cpp">
       <Filter>Engine\Debug</Filter>
     </ClCompile>
     <ClCompile Include="Scripts\Stage\SkydomeScript.cpp">
@@ -442,10 +511,43 @@
     <ClInclude Include="Scripts\Director\GameOverDirectorScript.h">
       <Filter>Scripts\Director</Filter>
     </ClInclude>
+    <ClInclude Include="Scripts\Director\DrawRouteCameraScript.h">
+      <Filter>Scripts\Director</Filter>
+    </ClInclude>
+    <ClInclude Include="Scripts\Director\DrawRouteHudScript.h">
+      <Filter>Scripts\Director</Filter>
+    </ClInclude>
+    <ClInclude Include="Scripts\Director\CountdownDirectorScript.h">
+      <Filter>Scripts\Director</Filter>
+    </ClInclude>
+    <ClInclude Include="Scripts\Director\CombatHudScript.h">
+      <Filter>Scripts\Director</Filter>
+    </ClInclude>
+    <ClInclude Include="Scripts\Director\UpgradeHudScript.h">
+      <Filter>Scripts\Director</Filter>
+    </ClInclude>
+    <ClInclude Include="Scripts\Director\AreaClearCinematicScript.h">
+      <Filter>Scripts\Director</Filter>
+    </ClInclude>
     <ClInclude Include="Scripts\Director\GamePhaseControllerScript.h">
       <Filter>Scripts\Director</Filter>
     </ClInclude>
     <ClInclude Include="Scripts\Player\PlayerControllerScript.h">
+      <Filter>Scripts\Player</Filter>
+    </ClInclude>
+    <ClInclude Include="Scripts\Player\PlayerGhostVacuumScript.h">
+      <Filter>Scripts\Player</Filter>
+    </ClInclude>
+    <ClInclude Include="Scripts\Player\PlayerHealthScript.h">
+      <Filter>Scripts\Player</Filter>
+    </ClInclude>
+    <ClInclude Include="Scripts\Player\PlayerUpgradeScript.h">
+      <Filter>Scripts\Player</Filter>
+    </ClInclude>
+    <ClInclude Include="Scripts\Player\PlayerWeaponScript.h">
+      <Filter>Scripts\Player</Filter>
+    </ClInclude>
+    <ClInclude Include="Scripts\Player\PlayerGunViewModelScript.h">
       <Filter>Scripts\Player</Filter>
     </ClInclude>
     <ClInclude Include="Scripts\Player\FPSCameraControllerScript.h">
@@ -460,10 +562,25 @@
     <ClInclude Include="Scripts\Enemy\EnemyAIScript.h">
       <Filter>Scripts\Enemy</Filter>
     </ClInclude>
+    <ClInclude Include="Scripts\Enemy\EnemyHealthScript.h">
+      <Filter>Scripts\Enemy</Filter>
+    </ClInclude>
+    <ClInclude Include="Scripts\Enemy\EnemyHudVisualScript.h">
+      <Filter>Scripts\Enemy</Filter>
+    </ClInclude>
+    <ClInclude Include="Scripts\Enemy\EnemyGhostScript.h">
+      <Filter>Scripts\Enemy</Filter>
+    </ClInclude>
+    <ClInclude Include="Scripts\Enemy\EnemyMovementScript.h">
+      <Filter>Scripts\Enemy</Filter>
+    </ClInclude>
     <ClInclude Include="Scripts\Enemy\EnemySpawnManagerScript.h">
       <Filter>Scripts\Enemy</Filter>
     </ClInclude>
     <ClInclude Include="Scripts\Enemy\EnemySpawnPointScript.h">
+      <Filter>Scripts\Enemy</Filter>
+    </ClInclude>
+    <ClInclude Include="Scripts\Enemy\EnemySpawnZoneVisualScript.h">
       <Filter>Scripts\Enemy</Filter>
     </ClInclude>
     <ClInclude Include="Scripts\Route\RouteManagerScript.h">
@@ -475,16 +592,40 @@
     <ClInclude Include="Scripts\Stage\StageManagerScript.h">
       <Filter>Scripts\Stage</Filter>
     </ClInclude>
+    <ClInclude Include="Scripts\Stage\StageGimmickEditorScript.h">
+      <Filter>Scripts\Stage</Filter>
+    </ClInclude>
     <ClInclude Include="Scripts\Stage\RestraintTrapScript.h">
+      <Filter>Scripts\Stage</Filter>
+    </ClInclude>
+    <ClInclude Include="Scripts\Stage\RestraintRushSpawnerScript.h">
       <Filter>Scripts\Stage</Filter>
     </ClInclude>
     <ClInclude Include="Scripts\Stage\MapData.h">
       <Filter>Scripts\Stage</Filter>
     </ClInclude>
+    <ClInclude Include="Scripts\Stage\MapGimmickData.h">
+      <Filter>Scripts\Stage</Filter>
+    </ClInclude>
     <ClInclude Include="Scripts\Stage\MapRendererScript.h">
       <Filter>Scripts\Stage</Filter>
     </ClInclude>
+    <ClInclude Include="Scripts\Stage\MapAssetSerializer.h">
+      <Filter>Scripts\Stage</Filter>
+    </ClInclude>
+    <ClInclude Include="Scripts\Stage\MapCollisionService.h">
+      <Filter>Scripts\Stage</Filter>
+    </ClInclude>
+    <ClInclude Include="Scripts\Stage\MapBatchMesh.h">
+      <Filter>Scripts\Stage</Filter>
+    </ClInclude>
     <ClInclude Include="Engine\Debug\MapStudioWindow.h">
+      <Filter>Engine\Debug</Filter>
+    </ClInclude>
+    <ClInclude Include="Engine\Debug\MapStudioGimmickRenderer.h">
+      <Filter>Engine\Debug</Filter>
+    </ClInclude>
+    <ClInclude Include="Engine\Debug\MapStudioGimmickEditor.h">
       <Filter>Engine\Debug</Filter>
     </ClInclude>
     <ClInclude Include="Scripts\Stage\SkydomeScript.h">

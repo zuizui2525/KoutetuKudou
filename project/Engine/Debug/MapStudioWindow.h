@@ -3,6 +3,8 @@
 #include "Engine/Math/MathStructs.h"
 #include "Engine/Graphics/Texture/RenderTexture.h"
 #include "Engine/Graphics/Texture/TextureManager.h"
+#include "Engine/Debug/MapStudioGimmickRenderer.h"
+#include "Engine/Debug/MapStudioGimmickEditor.h"
 #include "Scripts/Stage/MapData.h"
 #include <d3d12.h>
 #include <wrl.h>
@@ -87,10 +89,15 @@ private:
     void UpdateCamera();
     void ResetCamera();
     void SetTopDownView();
+    void FocusCameraOnLocalPos(const Vector3& localPos);
     bool PerformGroundRaycast(const Vector2& mouseLocalPos, int& outGx, int& outGz);
+    bool PerformGroundRaycastLocal(const Vector2& mouseLocalPos, Vector3& outLocalPos, int& outGx, int& outGz);
 
     void PlaceBuilding(int x, int z);
     void RemoveBuilding(int x, int z);
+    void PushSnapshotUndo(MapGrid before);
+    void ApplyGimmickEditResult(StudioGimmickEditResult& result);
+    void HandleKeyboardShortcuts();
     void ExecuteUndo();
     void ExecuteRedo();
 
@@ -187,9 +194,6 @@ private:
     bool isViewportHovered_ = false;
     int selectedBgColorIndex_ = 0; // 0: ダークグレー, 1: ブラック, 2: ディープブルー
 
-    // 編集ツール (1: ビル配置, 0: 空白消去)
-    int activeTool_ = kTileBuilding;
-
     // マップデータ
     MapGrid mapGrid_;
     std::string currentMapName_ = "Stage1_Area0";
@@ -198,6 +202,7 @@ private:
     // ホバー状態
     int hoveredGridX_ = -1;
     int hoveredGridZ_ = -1;
+    Vector3 hoveredLocalPos_ = { 0.0f, 0.0f, 0.0f };
     bool isHoveredValid_ = false;
     int lastEditedGridX_ = -1;
     int lastEditedGridZ_ = -1;
@@ -224,5 +229,13 @@ private:
     std::string statusMessage_;
     bool isStatusSuccess_ = true;
     bool showResetModal_ = false;
+
+    // ギミック3D可視化・編集モジュール＆表示状態
+    std::unique_ptr<MapStudioGimmickRenderer> gimmickRenderer_;
+    std::unique_ptr<MapStudioGimmickEditor> gimmickEditor_;
+    StudioGimmickDisplayOptions gimmickDisplayOptions_{};
+    StudioGimmickSelection selectedGimmick_{};
+    StudioGimmickHoverPreview gimmickHoverPreview_{};
+    bool showBuildings_ = true;
 #endif
 };

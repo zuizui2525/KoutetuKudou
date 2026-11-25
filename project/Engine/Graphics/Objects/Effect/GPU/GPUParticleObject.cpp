@@ -4,6 +4,7 @@
 #include "Engine/Base/BaseResource.h"
 #include "Engine/Base/Utils/DxUtils.h"
 #include "Engine/Graphics/PSO/RootSignature/RootSignatureBuilder.h"
+#include "Engine/Graphics/PSO/BlendState/BlendStateBuilder.h"
 #include "Engine/Graphics/PSO/Shader/ShaderProgram.h"
 #include "Engine/Graphics/Objects/Camera/Manager/CameraManager.h"
 #include "Engine/Graphics/Objects/Camera/Base/BaseCamera.h"
@@ -257,50 +258,30 @@ bool GPUParticleObject::CreatePipelines(ID3D12Device* device) {
     depthDesc.StencilEnable = FALSE;
 
     // 各ブレンドモード用PSOの生成 (Normal, Add, Subtract, Multiply)
+    // BlendStateBuilder 経由で構築し、全モードでレンダーターゲットのα値を維持（上書き破壊を防止）
     for (size_t i = 0; i < static_cast<size_t>(ParticleBlendMode::Count); ++i) {
         auto mode = static_cast<ParticleBlendMode>(i);
-        D3D12_BLEND_DESC blendDesc{};
-        blendDesc.AlphaToCoverageEnable = FALSE;
-        blendDesc.IndependentBlendEnable = FALSE;
-        blendDesc.RenderTarget[0].BlendEnable = TRUE;
-        blendDesc.RenderTarget[0].RenderTargetWriteMask = D3D12_COLOR_WRITE_ENABLE_ALL;
+        BlendStateBuilder blendBuilder;
 
         switch (mode) {
         case ParticleBlendMode::Normal:
-            blendDesc.RenderTarget[0].SrcBlend = D3D12_BLEND_SRC_ALPHA;
-            blendDesc.RenderTarget[0].DestBlend = D3D12_BLEND_INV_SRC_ALPHA;
-            blendDesc.RenderTarget[0].BlendOp = D3D12_BLEND_OP_ADD;
-            blendDesc.RenderTarget[0].SrcBlendAlpha = D3D12_BLEND_ONE;
-            blendDesc.RenderTarget[0].DestBlendAlpha = D3D12_BLEND_ZERO;
-            blendDesc.RenderTarget[0].BlendOpAlpha = D3D12_BLEND_OP_ADD;
+            blendBuilder.SetBlendMode(kBlendModeNormal);
             break;
         case ParticleBlendMode::Add:
-            blendDesc.RenderTarget[0].SrcBlend = D3D12_BLEND_SRC_ALPHA;
-            blendDesc.RenderTarget[0].DestBlend = D3D12_BLEND_ONE;
-            blendDesc.RenderTarget[0].BlendOp = D3D12_BLEND_OP_ADD;
-            blendDesc.RenderTarget[0].SrcBlendAlpha = D3D12_BLEND_ONE;
-            blendDesc.RenderTarget[0].DestBlendAlpha = D3D12_BLEND_ZERO;
-            blendDesc.RenderTarget[0].BlendOpAlpha = D3D12_BLEND_OP_ADD;
+            blendBuilder.SetBlendMode(kBlendModeAdd);
             break;
         case ParticleBlendMode::Subtract:
-            blendDesc.RenderTarget[0].SrcBlend = D3D12_BLEND_SRC_ALPHA;
-            blendDesc.RenderTarget[0].DestBlend = D3D12_BLEND_ONE;
-            blendDesc.RenderTarget[0].BlendOp = D3D12_BLEND_OP_REV_SUBTRACT;
-            blendDesc.RenderTarget[0].SrcBlendAlpha = D3D12_BLEND_ONE;
-            blendDesc.RenderTarget[0].DestBlendAlpha = D3D12_BLEND_ZERO;
-            blendDesc.RenderTarget[0].BlendOpAlpha = D3D12_BLEND_OP_ADD;
+            blendBuilder.SetBlendMode(kBlendModeSubtract);
             break;
         case ParticleBlendMode::Multiply:
-            blendDesc.RenderTarget[0].SrcBlend = D3D12_BLEND_ZERO;
-            blendDesc.RenderTarget[0].DestBlend = D3D12_BLEND_SRC_COLOR;
-            blendDesc.RenderTarget[0].BlendOp = D3D12_BLEND_OP_ADD;
-            blendDesc.RenderTarget[0].SrcBlendAlpha = D3D12_BLEND_ONE;
-            blendDesc.RenderTarget[0].DestBlendAlpha = D3D12_BLEND_ZERO;
-            blendDesc.RenderTarget[0].BlendOpAlpha = D3D12_BLEND_OP_ADD;
+            blendBuilder.SetBlendMode(kBlendModeMultiply);
             break;
         default:
+            blendBuilder.SetBlendMode(kBlendModeAdd);
             break;
         }
+
+        const D3D12_BLEND_DESC& blendDesc = blendBuilder.Build();
 
         D3D12_GRAPHICS_PIPELINE_STATE_DESC psoDesc{};
         psoDesc.pRootSignature = sRenderRootSignature_.Get();
@@ -551,13 +532,17 @@ void GPUParticleObject::Draw(ID3D12GraphicsCommandList* cmdList, const std::stri
     // param 1: Descriptor Table (t0, VS: パーティクルバッファ)
     cmdList->SetGraphicsRootDescriptorTable(1, srvGpuHandle_);
     // param 2: Descriptor Table (t0, PS: テクスチャ)
-    const std::string& actualTextureKey = (!textureKey.empty() && textureKey != "white") ? textureKey : currentTextureKey_;
+    // GetGpuHandle を直接呼ぶことで未ロード時のオンデマンド読み込みおよび白フォールバックを Debug / Release で統一
+    static const std::string kFallbackWhiteTextureKey = "white";
+    const std::string& requestedTextureKey = !textureKey.empty() ? textureKey : currentTextureKey_;
+    const std::string& actualTextureKey = !requestedTextureKey.empty() ? requestedTextureKey : kFallbackWhiteTextureKey;
     auto textureMgr = TextureResource::GetTextureManager();
     D3D12_GPU_DESCRIPTOR_HANDLE texHandle{};
-    if (textureMgr && textureMgr->HasTexture(actualTextureKey)) {
+    if (textureMgr) {
         texHandle = textureMgr->GetGpuHandle(actualTextureKey);
-    } else if (textureMgr && textureMgr->HasTexture("white")) {
-        texHandle = textureMgr->GetGpuHandle("white");
+        if (texHandle.ptr == 0) {
+            texHandle = textureMgr->GetGpuHandle(kFallbackWhiteTextureKey);
+        }
     }
     if (texHandle.ptr != 0) {
         cmdList->SetGraphicsRootDescriptorTable(2, texHandle);

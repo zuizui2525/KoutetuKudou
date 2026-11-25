@@ -14,6 +14,9 @@ namespace {
 	constexpr const char* kSkyboxTexPath = "resources/Textures/skybox.dds";
 	constexpr const char* kLegacySkyboxKey = "skyboxTex";
 
+	constexpr const char* kCircleTexPath = "resources/Textures/circle.png";
+	constexpr const char* kLegacyCircleKey = "circle";
+
 	constexpr const char* kCubeModelPath = "resources/obj/cube/cube.obj";
 	constexpr const char* kLegacyCubeKey = "cube";
 
@@ -23,7 +26,7 @@ namespace {
 	constexpr const char* kGunModelPath = "resources/obj/gun/gun.obj";
 	constexpr const char* kLegacyGunKey = "gun";
 
-	constexpr int kEssentialTextureCount = 2;
+	constexpr int kEssentialTextureCount = 3;
 	constexpr int kEssentialModelCount = 3;
 }
 
@@ -45,12 +48,15 @@ void ResourceLoader::LoadTextures() {
 	TextureManager* texMgr = TextureResource::GetTextureManager();
 	if (!texMgr) return;
 
-	// エンジン基盤テクスチャ（フォールバック用とスカイボックス）のみ事前ロード
+	// エンジン基盤テクスチャ（フォールバック用・スカイボックス・標準パーティクル円形）を事前ロード
 	texMgr->LoadTexture(kWhiteTexPath, kWhiteTexPath);
 	texMgr->LoadTexture(kLegacyWhiteKey, kWhiteTexPath);
 
 	texMgr->LoadTexture(kSkyboxTexPath, kSkyboxTexPath);
 	texMgr->LoadTexture(kLegacySkyboxKey, kSkyboxTexPath);
+
+	texMgr->LoadTexture(kCircleTexPath, kCircleTexPath);
+	texMgr->LoadTexture(kLegacyCircleKey, kCircleTexPath);
 }
 
 void ResourceLoader::LoadModels() {

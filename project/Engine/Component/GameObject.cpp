@@ -44,6 +44,21 @@ namespace {
     // 3D適正座標判定用定数 (マジックナンバー排除)
     constexpr float kMax3DReasonableDistance = 50.0f; // これを超えるX/Y座標は2Dスクリーンピクセル座標の残留と判定
 
+    // 半透明メッシュ判定閾値 (CubeObjectの Object3D_Alpha 切替閾値と統一)
+    constexpr float kOpaqueAlphaThreshold = 0.99f;
+
+    bool IsParticleComponent(const IComponent* comp) {
+        return dynamic_cast<const GPUParticleComponent*>(comp) != nullptr ||
+               dynamic_cast<const ParticleEffectComponent*>(comp) != nullptr;
+    }
+
+    bool IsTransparentMeshComponent(const IComponent* comp) {
+        if (const auto* meshRenderer = dynamic_cast<const MeshRendererComponent*>(comp)) {
+            return meshRenderer->GetColor().w < kOpaqueAlphaThreshold;
+        }
+        return false;
+    }
+
     // スクリプト生成用定数・変数
     constexpr const char* kScriptsDirectory = "Scripts";
     constexpr size_t kScriptBufferLength = 64;
@@ -354,20 +369,44 @@ void GameObject::UpdateEditor() {
 }
 
 void GameObject::Draw() {
+    DrawOpaque();
+    DrawTransparent();
+}
+
+void GameObject::DrawOpaque() {
     if (!isVisible_) return;
 
     if (isMatrixDirty_) {
         UpdateMatrix();
     }
 
-    // 描画直前に必ず最新の行列に更新されていることを保証
+    // 不透明メッシュおよび通常3Dコンポーネントを描画（深度バッファを先に確定）
+    for (auto& comp : components_) {
+        if (!comp || !comp->IsActive()) continue;
+        if (IsParticleComponent(comp.get()) || IsTransparentMeshComponent(comp.get())) {
+            continue;
+        }
+        comp->Draw();
+    }
+}
+
+void GameObject::DrawTransparent() {
+    if (!isVisible_) return;
+
     if (isMatrixDirty_) {
         UpdateMatrix();
     }
 
-    // 全アクティブコンポーネントの3D描画
+    // 1. 半透明3Dメッシュ（幽霊化オブジェクト等）を不透明描画後に描画
     for (auto& comp : components_) {
-        if (comp && comp->IsActive()) {
+        if (comp && comp->IsActive() && IsTransparentMeshComponent(comp.get())) {
+            comp->Draw();
+        }
+    }
+
+    // 2. パーティクルコンポーネントを最後に描画
+    for (auto& comp : components_) {
+        if (comp && comp->IsActive() && IsParticleComponent(comp.get())) {
             comp->Draw();
         }
     }

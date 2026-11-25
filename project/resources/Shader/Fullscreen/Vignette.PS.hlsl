@@ -25,6 +25,8 @@ PixelShaderOutput main(VertexShaderOutput input) {
     vignette = saturate(pow(vignette, gVignette.exponent));
     // 係数として乗算
     output.color.rgb *= vignette;
+    static const float32_t kOpaqueAlpha = 1.0f;
+    output.color.a = kOpaqueAlpha;
 
     return output;
 }

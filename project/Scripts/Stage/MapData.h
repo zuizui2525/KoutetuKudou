@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Engine/Math/MathStructs.h"
+#include "Scripts/Stage/MapGimmickData.h"
 #include <string>
 #include <vector>
 #include <algorithm>
@@ -8,7 +9,7 @@
 
 /// <summary>
 /// マップエディターおよびマップレンダラーで共有する定数・データ構造体の定義。
-/// 「空白」と「ビル」のみに特化し、マジックナンバーを排除した設計です。
+/// ビル配置グリッドおよびステージギミック配置配列を統合管理し、マジックナンバーを排除した設計です。
 /// </summary>
 
 // ============================================================
@@ -62,7 +63,7 @@ struct BuildingCoord {
 };
 
 /// <summary>
-/// グリッド全体を表すマップデータ構造体（ビル配置特化型）
+/// グリッド全体および配置ギミック群を表すマップデータ構造体
 /// </summary>
 struct MapGrid {
     int width = kDefaultGridWidth;
@@ -74,17 +75,44 @@ struct MapGrid {
     // 2DタイルID配列 [z][x] (0: 空白, 1: ビル)
     std::vector<std::vector<int>> tiles;
 
+    // マップ中心基準のローカル座標で管理されるステージギミック配列
+    std::vector<EnemySpawnGimmickData> enemySpawns;
+    std::vector<RestraintTrapGimmickData> restraintTraps;
+
     MapGrid() : width(kDefaultGridWidth), height(kDefaultGridHeight), tileSize(kDefaultTileSize), buildingHeight(kDefaultBuildingHeight) {
         Reset(kDefaultGridWidth, kDefaultGridHeight);
     }
 
     /// <summary>
-    /// グリッドサイズを指定して初期化・全消去
+    /// グリッドサイズを指定してタイル配列のみ初期化（配置済みギミックは保持）
     /// </summary>
-    void Reset(int newWidth, int newHeight) {
+    void ResetTiles(int newWidth, int newHeight) {
         width = (std::max)(kMinGridDimension, (std::min)(kMaxGridDimension, newWidth));
         height = (std::max)(kMinGridDimension, (std::min)(kMaxGridDimension, newHeight));
         tiles.assign(static_cast<size_t>(height), std::vector<int>(static_cast<size_t>(width), kTileEmpty));
+    }
+
+    /// <summary>
+    /// 配置されているすべてのステージギミックを消去
+    /// </summary>
+    void ClearGimmicks() {
+        enemySpawns.clear();
+        restraintTraps.clear();
+    }
+
+    /// <summary>
+    /// グリッドサイズを指定してタイルおよびギミックを全消去・初期化
+    /// </summary>
+    void Reset(int newWidth, int newHeight) {
+        ResetTiles(newWidth, newHeight);
+        ClearGimmicks();
+    }
+
+    /// <summary>
+    /// 配置されているステージギミックの総数（敵スポーン＋拘束トラップ）を取得
+    /// </summary>
+    size_t GetGimmickCount() const {
+        return enemySpawns.size() + restraintTraps.size();
     }
 
     /// <summary>
