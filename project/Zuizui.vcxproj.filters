@@ -233,6 +233,9 @@
     <ClCompile Include="Scripts\Enemy\EnemyMovementScript.cpp">
       <Filter>Scripts\Enemy</Filter>
     </ClCompile>
+    <ClCompile Include="Scripts\Enemy\BombProjectileScript.cpp">
+      <Filter>Scripts\Enemy</Filter>
+    </ClCompile>
     <ClCompile Include="Scripts\Enemy\EnemySpawnManagerScript.cpp">
       <Filter>Scripts\Enemy</Filter>
     </ClCompile>
@@ -251,9 +254,6 @@
     <ClCompile Include="Scripts\Stage\StageManagerScript.cpp">
       <Filter>Scripts\Stage</Filter>
     </ClCompile>
-    <ClCompile Include="Scripts\Stage\StageGimmickEditorScript.cpp">
-      <Filter>Scripts\Stage</Filter>
-    </ClCompile>
     <ClCompile Include="Scripts\Stage\RestraintTrapScript.cpp">
       <Filter>Scripts\Stage</Filter>
     </ClCompile>
@@ -261,6 +261,9 @@
       <Filter>Scripts\Stage</Filter>
     </ClCompile>
     <ClCompile Include="Scripts\Stage\MapRendererScript.cpp">
+      <Filter>Scripts\Stage</Filter>
+    </ClCompile>
+    <ClCompile Include="Scripts\Stage\MapGimmickDeployer.cpp">
       <Filter>Scripts\Stage</Filter>
     </ClCompile>
     <ClCompile Include="Scripts\Stage\MapAssetSerializer.cpp">
@@ -275,10 +278,19 @@
     <ClCompile Include="Engine\Debug\MapStudioWindow.cpp">
       <Filter>Engine\Debug</Filter>
     </ClCompile>
+    <ClCompile Include="Engine\Debug\MapStudioCameraController.cpp">
+      <Filter>Engine\Debug</Filter>
+    </ClCompile>
+    <ClCompile Include="Engine\Debug\MapStudioPreviewRenderer.cpp">
+      <Filter>Engine\Debug</Filter>
+    </ClCompile>
     <ClCompile Include="Engine\Debug\MapStudioGimmickRenderer.cpp">
       <Filter>Engine\Debug</Filter>
     </ClCompile>
     <ClCompile Include="Engine\Debug\MapStudioGimmickEditor.cpp">
+      <Filter>Engine\Debug</Filter>
+    </ClCompile>
+    <ClCompile Include="Engine\Debug\MapStudioGimmickInspector.cpp">
       <Filter>Engine\Debug</Filter>
     </ClCompile>
     <ClCompile Include="Scripts\Stage\SkydomeScript.cpp">
@@ -574,6 +586,9 @@
     <ClInclude Include="Scripts\Enemy\EnemyMovementScript.h">
       <Filter>Scripts\Enemy</Filter>
     </ClInclude>
+    <ClInclude Include="Scripts\Enemy\BombProjectileScript.h">
+      <Filter>Scripts\Enemy</Filter>
+    </ClInclude>
     <ClInclude Include="Scripts\Enemy\EnemySpawnManagerScript.h">
       <Filter>Scripts\Enemy</Filter>
     </ClInclude>
@@ -592,9 +607,6 @@
     <ClInclude Include="Scripts\Stage\StageManagerScript.h">
       <Filter>Scripts\Stage</Filter>
     </ClInclude>
-    <ClInclude Include="Scripts\Stage\StageGimmickEditorScript.h">
-      <Filter>Scripts\Stage</Filter>
-    </ClInclude>
     <ClInclude Include="Scripts\Stage\RestraintTrapScript.h">
       <Filter>Scripts\Stage</Filter>
     </ClInclude>
@@ -610,6 +622,9 @@
     <ClInclude Include="Scripts\Stage\MapRendererScript.h">
       <Filter>Scripts\Stage</Filter>
     </ClInclude>
+    <ClInclude Include="Scripts\Stage\MapGimmickDeployer.h">
+      <Filter>Scripts\Stage</Filter>
+    </ClInclude>
     <ClInclude Include="Scripts\Stage\MapAssetSerializer.h">
       <Filter>Scripts\Stage</Filter>
     </ClInclude>
@@ -622,10 +637,19 @@
     <ClInclude Include="Engine\Debug\MapStudioWindow.h">
       <Filter>Engine\Debug</Filter>
     </ClInclude>
+    <ClInclude Include="Engine\Debug\MapStudioCameraController.h">
+      <Filter>Engine\Debug</Filter>
+    </ClInclude>
+    <ClInclude Include="Engine\Debug\MapStudioPreviewRenderer.h">
+      <Filter>Engine\Debug</Filter>
+    </ClInclude>
     <ClInclude Include="Engine\Debug\MapStudioGimmickRenderer.h">
       <Filter>Engine\Debug</Filter>
     </ClInclude>
     <ClInclude Include="Engine\Debug\MapStudioGimmickEditor.h">
+      <Filter>Engine\Debug</Filter>
+    </ClInclude>
+    <ClInclude Include="Engine\Debug\MapStudioGimmickInspector.h">
       <Filter>Engine\Debug</Filter>
     </ClInclude>
     <ClInclude Include="Scripts\Stage\SkydomeScript.h">

@@ -4,6 +4,7 @@
 #include "Scripts/Director/GamePhaseControllerScript.h"
 #include "Scripts/Enemy/EnemyAIScript.h"
 #include "Scripts/Enemy/EnemyHealthScript.h"
+#include "Scripts/Enemy/BombProjectileScript.h"
 #include "Scripts/Stage/MapRendererScript.h"
 #include "Engine/Component/GameObject.h"
 #include "Engine/Component/ScriptRegistry.h"
@@ -33,8 +34,17 @@ void BulletScript::Awake() {
     currentLifeTimer_ = 0;
     isDead_ = false;
     hasPreviousPos_ = false;
+    useSeparateCollisionRay_ = false;
+    initialCollisionSyncDist_ = 0.0f;
     pierceCount_ = 0;
     hitTargets_.clear();
+}
+
+void BulletScript::SetCollisionRay(const Vector3& origin, const Vector3& direction, float initialForwardSyncDist) {
+    useSeparateCollisionRay_ = true;
+    collisionPos_ = origin;
+    collisionDir_ = direction;
+    initialCollisionSyncDist_ = (std::max)(0.0f, initialForwardSyncDist);
 }
 
 void BulletScript::Start() {
@@ -83,10 +93,19 @@ void BulletScript::SetDirection(const Vector3& direction) {
 }
 
 namespace {
-    constexpr float kHitShakeIntensity = 0.05f;       // 通常ヒット時の反動シェイク振幅
-    constexpr float kHitShakeDuration = 0.10f;        // 通常ヒット持続時間
-    constexpr float kCriticalShakeIntensity = 0.12f;  // ヘッドショットクリティカル時の強力な反動シェイク振幅
-    constexpr float kCriticalShakeDuration = 0.18f;   // クリティカル持続時間
+    constexpr float kZero = 0.0f;
+    constexpr float kHalf = 0.5f;
+    constexpr float kOne = 1.0f;
+    constexpr float kAxisEpsilon = 1e-6f;
+    constexpr float kMinWallSweepStep = 0.15f;
+    constexpr float kWallSweepRadiusRatio = 0.5f;
+    constexpr float kPlayerWallCheckRadius = 0.06f;   // 建物遮蔽判定はレーザー実寸幅に合わせ、壁角での誤爆抜けを防止
+    constexpr float kWallHitShakeScale = 0.5f;
+
+    constexpr float kHitShakeIntensity = 0.03f;       // 通常ヒット時の控えめな反動シェイク振幅
+    constexpr float kHitShakeDuration = 0.07f;        // 通常ヒット持続時間
+    constexpr float kCriticalShakeIntensity = 0.08f;  // ヘッドショットクリティカル時の反動シェイク振幅
+    constexpr float kCriticalShakeDuration = 0.14f;   // クリティカル持続時間
     constexpr float kPlayerHurtShakeIntensity = 0.16f;// 自機被弾時の衝撃シェイク振幅
     constexpr float kPlayerHurtShakeDuration = 0.22f; // 被弾衝撃持続時間
 
@@ -96,6 +115,134 @@ namespace {
     const std::string kEnemyKeyword = "Enemy";
     const std::string kBossKeyword = "Boss";
     const std::string kPlayerKeyword = "Player";
+
+    // 線分 [segStart, segEnd] (t ∈ [0, 1]) と AABB のスラブ交差判定
+    bool IntersectSegmentAABB(
+        const Vector3& segStart,
+        const Vector3& segEnd,
+        const Vector3& boxMin,
+        const Vector3& boxMax,
+        float& outHitT) {
+        const Vector3 d = {
+            segEnd.x - segStart.x,
+            segEnd.y - segStart.y,
+            segEnd.z - segStart.z
+        };
+        float tMin = kZero;
+        float tMax = kOne;
+
+        auto testAxis = [&](float startVal, float deltaVal, float minB, float maxB) -> bool {
+            if (std::abs(deltaVal) < kAxisEpsilon) {
+                return (startVal >= minB && startVal <= maxB);
+            }
+            const float invD = kOne / deltaVal;
+            float t1 = (minB - startVal) * invD;
+            float t2 = (maxB - startVal) * invD;
+            if (t1 > t2) std::swap(t1, t2);
+            tMin = (std::max)(tMin, t1);
+            tMax = (std::min)(tMax, t2);
+            return tMin <= tMax;
+        };
+
+        if (!testAxis(segStart.x, d.x, boxMin.x, boxMax.x)) return false;
+        if (!testAxis(segStart.y, d.y, boxMin.y, boxMax.y)) return false;
+        if (!testAxis(segStart.z, d.z, boxMin.z, boxMax.z)) return false;
+
+        outHitT = tMin;
+        return true;
+    }
+
+    // 球体スイープ（Minkowski 拡張 AABB ＋ 線分交差）による連続衝突判定
+    bool IntersectSweptSphereAABB(
+        const Vector3& segStart,
+        const Vector3& segEnd,
+        float sphereRadius,
+        const AABB& targetAABB,
+        float& outHitT) {
+        const Vector3 expandedMin = {
+            targetAABB.min.x - sphereRadius,
+            targetAABB.min.y - sphereRadius,
+            targetAABB.min.z - sphereRadius
+        };
+        const Vector3 expandedMax = {
+            targetAABB.max.x + sphereRadius,
+            targetAABB.max.y + sphereRadius,
+            targetAABB.max.z + sphereRadius
+        };
+        return IntersectSegmentAABB(segStart, segEnd, expandedMin, expandedMax, outHitT);
+    }
+
+    // 建物遮蔽の線分スイープ判定（線分上で最初にビルへ当たるパラメータ t ∈ [0, 1] を返す）
+    bool FindBuildingHitT(
+        const Vector3& segStart,
+        const Vector3& segEnd,
+        float radius,
+        float& outHitT) {
+        const Vector3 d = {
+            segEnd.x - segStart.x,
+            segEnd.y - segStart.y,
+            segEnd.z - segStart.z
+        };
+        const float segLen = std::sqrt(d.x * d.x + d.y * d.y + d.z * d.z);
+        const float stepLen = (std::max)(kMinWallSweepStep, radius * kWallSweepRadiusRatio);
+        const int steps = (segLen > kAxisEpsilon) ? (std::max)(1, static_cast<int>(std::ceil(segLen / stepLen))) : 1;
+
+        for (int i = 0; i <= steps; ++i) {
+            const float t = static_cast<float>(i) / static_cast<float>(steps);
+            const Vector3 samplePos = {
+                segStart.x + d.x * t,
+                segStart.y + d.y * t,
+                segStart.z + d.z * t
+            };
+            if (MapRendererScript::IsInsideBuilding(samplePos, radius)) {
+                outHitT = t;
+                return true;
+            }
+        }
+        return false;
+    }
+
+    Vector3 LerpVec3(const Vector3& a, const Vector3& b, float t) {
+        return {
+            a.x + (b.x - a.x) * t,
+            a.y + (b.y - a.y) * t,
+            a.z + (b.z - a.z) * t
+        };
+    }
+
+    // 被弾スカッシュ演出中に敵の当たり判定が縦に縮むのを防ぐため、基準スケール以上の下限サイズを保証
+    AABB ComputeStableEnemyAABB(const BoxColliderComponent* boxCol, const EnemyHealthScript* enemyHealth) {
+        AABB aabb = boxCol->GetWorldAABB();
+        if (!enemyHealth || !enemyHealth->IsOriginalScaleSaved()) {
+            return aabb;
+        }
+        const Vector3 center = {
+            (aabb.min.x + aabb.max.x) * kHalf,
+            (aabb.min.y + aabb.max.y) * kHalf,
+            (aabb.min.z + aabb.max.z) * kHalf
+        };
+        const Vector3 curHalf = {
+            (aabb.max.x - aabb.min.x) * kHalf,
+            (aabb.max.y - aabb.min.y) * kHalf,
+            (aabb.max.z - aabb.min.z) * kHalf
+        };
+        const Vector3 baseScale = enemyHealth->GetOriginalScale();
+        const Vector3 colSize = boxCol->GetSize();
+        const Vector3 minHalf = {
+            std::abs(colSize.x * baseScale.x) * kHalf,
+            std::abs(colSize.y * baseScale.y) * kHalf,
+            std::abs(colSize.z * baseScale.z) * kHalf
+        };
+        const Vector3 finalHalf = {
+            (std::max)(curHalf.x, minHalf.x),
+            (std::max)(curHalf.y, minHalf.y),
+            (std::max)(curHalf.z, minHalf.z)
+        };
+        return {
+            { center.x - finalHalf.x, center.y - finalHalf.y, center.z - finalHalf.z },
+            { center.x + finalHalf.x, center.y + finalHalf.y, center.z + finalHalf.z }
+        };
+    }
 }
 
 void BulletScript::OnUpdate() {
@@ -119,64 +266,44 @@ void BulletScript::OnUpdate() {
         return;
     }
 
-    // 2. 弾の移動処理（射出方向速度 + 自機移動の慣性ベクトル）
-    Vector3 currentPos = owner_->GetPosition();
-    if (!hasPreviousPos_) {
-        previousPos_ = currentPos;
-        hasPreviousPos_ = true;
+    // 2. 弾の移動処理（見た目位置と当たり判定スイープ区間を更新）
+    const Vector3 currentPos = owner_->GetPosition();
+    const Vector3 visualSegmentStart = hasPreviousPos_ ? previousPos_ : currentPos;
+
+    const Vector3 nextPos = {
+        currentPos.x + direction_.x * speed_ + inheritedVelocity_.x,
+        currentPos.y + direction_.y * speed_ + inheritedVelocity_.y,
+        currentPos.z + direction_.z * speed_ + inheritedVelocity_.z
+    };
+    owner_->SetPosition(nextPos);
+
+    // 3. 連続衝突判定（自機弾はカメラ中央レティクル軸を厳密スイープし、見た目軌道とのパララックス抜けを排除）
+    if (useSeparateCollisionRay_) {
+        const Vector3 colStart = collisionPos_;
+        const float stepAdvance = speed_ + (!hasPreviousPos_ ? initialCollisionSyncDist_ : kZero);
+        const Vector3 colEnd = {
+            collisionPos_.x + collisionDir_.x * stepAdvance + inheritedVelocity_.x,
+            collisionPos_.y + collisionDir_.y * stepAdvance + inheritedVelocity_.y,
+            collisionPos_.z + collisionDir_.z * stepAdvance + inheritedVelocity_.z
+        };
+        CheckCollisions(colStart, colEnd);
+        collisionPos_ = colEnd;
+    } else {
+        CheckCollisions(visualSegmentStart, nextPos);
     }
 
-    currentPos.x += direction_.x * speed_ + inheritedVelocity_.x;
-    currentPos.y += direction_.y * speed_ + inheritedVelocity_.y;
-    currentPos.z += direction_.z * speed_ + inheritedVelocity_.z;
-    owner_->SetPosition(currentPos);
-
-    // 弾丸の軌跡（BulletTrail）は owner_ にアタッチされた GPUParticleComponent が
-    // 各弾丸の座標に追従して完全独立したGPUパーティクルシミュレーションおよび描画を実行します。
-    previousPos_ = currentPos;
-
-    // 3. 衝突判定の確認
-    CheckCollisions();
+    // 4. 次フレーム用に前回座標を確定更新
+    previousPos_ = nextPos;
+    hasPreviousPos_ = true;
 }
 
-/// <summary>
-/// 弾丸の球体コライダーとシーン上の各オブジェクトのAABB（軸平行境界ボックス）との幾何交差判定を実行します。
-/// 
-/// 【処理の流れ】
-/// 1. 自身の座標と半径から Sphere 構造体を構築。
-/// 2. シーン内のアクティブな GameObject を走査し、自身と同一または非表示のオブジェクトを除外。
-/// 3. 自機弾（isPlayerBullet_ == true）の場合:
-///    - 敵関連（Enemy, Boss, Head, Body）の BoxColliderComponent を検出。
-///    - IsCollision(AABB, Sphere) で衝突を検知した場合、部位が "Head" ならばクリティカル判定とし、
-///      対象オブジェクトまたはその親オブジェクトから EnemyAIScript を取得して TakeDamage(damage_, isCritical) を呼出。
-/// 4. 敵弾（isPlayerBullet_ == false）の場合:
-///    - 自機（Player）の BoxColliderComponent を検出。
-///    - 衝突時に PlayerHealthScript::TakeDamage(damage_) を呼出。
-/// 5. 命中時は反動カメラシェイクを誘発し、自身の非表示フラグを設定してシーンから破棄（Destroy）。
-/// </summary>
-void BulletScript::CheckCollisions() {
+void BulletScript::CheckCollisions(const Vector3& segmentStart, const Vector3& segmentEnd) {
     if (!owner_ || isDead_) return;
 
-    Vector3 bulletPos = owner_->GetPosition();
-
-    // 建物（ビル）との衝突遮蔽判定（壁に着弾して即座に消滅）
-    if (MapRendererScript::IsInsideBuilding(bulletPos, collisionRadius_)) {
-        isDead_ = true;
-        owner_->SetVisible(false);
-
-        // 建物着弾時も敵命中時と統一したシャープな小粒火花スパーク（kHitGpuSparkCount）を発生
-        if (auto* effectMgr = EffectManager::GetInstance()) {
-            effectMgr->PlayGPUEffect(bulletPos, kHitGpuSparkCount);
-        }
-
-        ShakeCamera(kHitShakeIntensity * 0.5f, kHitShakeDuration);
-        Destroy(owner_);
-        return;
-    }
-
-    Sphere bulletSphere;
-    bulletSphere.center = bulletPos;
-    bulletSphere.radius = collisionRadius_;
+    // 1. 建物（ビル）との線分スイープ遮蔽判定（自機弾はレーザー実寸幅で判定し、ビル角からのピーク射撃時の誤爆を防止）
+    float wallHitT = kOne;
+    const float wallCheckRadius = isPlayerBullet_ ? (std::min)(collisionRadius_, kPlayerWallCheckRadius) : collisionRadius_;
+    const bool hasWallHit = FindBuildingHitT(segmentStart, segmentEnd, wallCheckRadius, wallHitT);
 
     // シーン上の GameObject 群を取得して判定
     auto* scene = dynamic_cast<GenericScene*>(SceneManager::GetInstance()->GetCurrentScene());
@@ -184,96 +311,147 @@ void BulletScript::CheckCollisions() {
 
     const auto& gameObjects = scene->GetGameObjects();
 
-    for (const auto& targetObj : gameObjects) {
-        if (!targetObj || targetObj.get() == owner_ || !targetObj->IsVisible()) {
-            continue;
-        }
+    if (isPlayerBullet_) {
+        struct EnemyHitCandidate {
+            GameObject* targetObj = nullptr;
+            EnemyHealthScript* health = nullptr;
+            BombProjectileScript* bomb = nullptr;
+            bool isCritical = false;
+            float hitT = kOne;
+        };
+        std::vector<EnemyHitCandidate> candidates;
 
-        // 自機弾の場合：敵タグまたはEnemyAIScriptを持つオブジェクトを対象とする
-        if (isPlayerBullet_) {
+        for (const auto& targetObj : gameObjects) {
+            if (!targetObj || targetObj.get() == owner_ || !targetObj->IsVisible()) {
+                continue;
+            }
             auto* boxCol = targetObj->GetComponent<BoxColliderComponent>();
-            if (boxCol) {
-                const std::string& name = targetObj->GetName();
-                bool isEnemyPart = (name.find(kEnemyKeyword) != std::string::npos ||
-                                    name.find(kBossKeyword) != std::string::npos ||
-                                    name.find(kHeadKeyword) != std::string::npos ||
-                                    name.find(kBodyKeyword) != std::string::npos);
+            if (!boxCol) continue;
 
-                if (isEnemyPart) {
-                    // 貫通弾が同じ敵へ連続多段ヒットするのを防止
-                    if (std::find(hitTargets_.begin(), hitTargets_.end(), targetObj.get()) != hitTargets_.end()) {
-                        continue;
+            // 貫通弾が同じ敵・爆弾へ連続多段ヒットするのを防止
+            if (std::find(hitTargets_.begin(), hitTargets_.end(), targetObj.get()) != hitTargets_.end()) {
+                continue;
+            }
+
+            // 空中撃ち落とし対象（BombProjectileScript）の優先チェック
+            auto* bombScript = targetObj->GetComponent<BombProjectileScript>();
+            if (bombScript) {
+                if (!bombScript->IsTargetable()) {
+                    continue;
+                }
+                const AABB bombAABB = boxCol->GetWorldAABB();
+                float hitT = kOne;
+                if (IntersectSweptSphereAABB(segmentStart, segmentEnd, collisionRadius_, bombAABB, hitT)) {
+                    if (!hasWallHit || hitT <= wallHitT) {
+                        candidates.push_back({ targetObj.get(), nullptr, bombScript, true, hitT });
                     }
+                }
+                continue;
+            }
 
-                    // 幽霊化（AiState::Ghost）または死亡済みの個体は通常弾がすり抜け、奥の敵を狙い撃てるようにする
-                    EnemyAIScript* enemyAI = targetObj->GetComponent<EnemyAIScript>();
-                    EnemyHealthScript* enemyHealth = targetObj->GetComponent<EnemyHealthScript>();
-                    if ((enemyAI && enemyAI->IsGhost()) || (enemyHealth && enemyHealth->IsDead())) {
-                        continue;
-                    }
+            const std::string& name = targetObj->GetName();
+            const bool isEnemyPart = (name.find(kEnemyKeyword) != std::string::npos ||
+                                      name.find(kBossKeyword) != std::string::npos ||
+                                      name.find(kHeadKeyword) != std::string::npos ||
+                                      name.find(kBodyKeyword) != std::string::npos);
+            if (!isEnemyPart) continue;
 
-                    AABB targetAABB = boxCol->GetWorldAABB();
-                    if (IsCollision(targetAABB, bulletSphere)) {
-                        // 部位別判定（頭部ならヘッドショットクリティカル）
-                        bool isCritical = (name.find(kHeadKeyword) != std::string::npos);
+            // 幽霊化または死亡済みの個体はすり抜け、奥の敵を狙い撃てるようにする
+            EnemyAIScript* enemyAI = targetObj->GetComponent<EnemyAIScript>();
+            EnemyHealthScript* enemyHealth = targetObj->GetComponent<EnemyHealthScript>();
+            if ((enemyAI && enemyAI->IsGhost()) || (enemyHealth && enemyHealth->IsDead())) {
+                continue;
+            }
 
-                        if (enemyHealth) {
-                            enemyHealth->TakeDamage(damage_, isCritical);
-                        }
-
-                        hitTargets_.push_back(targetObj.get());
-
-                        // レティクル中央ヒットマーカー（×印）の瞬間点灯（クリティカル時は赤）
-                        ReticleControllerScript::TriggerHitMarker(isCritical);
-
-                        // 敵命中時の視界を塞がないシャープな小粒火花スパークのみ発生（Explosion爆発は撤廃して他の敵を見やすく維持）
-                        if (auto* effectMgr = EffectManager::GetInstance()) {
-                            uint32_t sparkCount = isCritical ? kCriticalHitGpuSparkCount : kHitGpuSparkCount;
-                            effectMgr->PlayGPUEffect(bulletPos, sparkCount);
-                        }
-
-                        float shakeIntensity = isCritical ? kCriticalShakeIntensity : kHitShakeIntensity;
-                        float shakeDuration = isCritical ? kCriticalShakeDuration : kHitShakeDuration;
-                        ShakeCamera(shakeIntensity, shakeDuration);
-
-                        // 貫通回数が残っている場合は弾丸を破棄せず奥の敵まで貫通継続
-                        if (pierceCount_ > 0) {
-                            pierceCount_--;
-                            continue;
-                        }
-
-                        // 命中フラグ設定と弾丸の破棄
-                        isDead_ = true;
-                        owner_->SetVisible(false);
-                        Destroy(owner_);
-                        break;
-                    }
+            const AABB stableAABB = ComputeStableEnemyAABB(boxCol, enemyHealth);
+            float hitT = kOne;
+            if (IntersectSweptSphereAABB(segmentStart, segmentEnd, collisionRadius_, stableAABB, hitT)) {
+                if (!hasWallHit || hitT <= wallHitT) {
+                    const bool isCritical = (name.find(kHeadKeyword) != std::string::npos);
+                    candidates.push_back({ targetObj.get(), enemyHealth, nullptr, isCritical, hitT });
                 }
             }
         }
-        // 敵弾の場合：プレイヤーを対象とする
-        else {
+
+        // 手前の対象（敵・爆弾）から正確な順番でダメージ・貫通処理を解決
+        std::sort(candidates.begin(), candidates.end(), [](const EnemyHitCandidate& lhs, const EnemyHitCandidate& rhs) {
+            return lhs.hitT < rhs.hitT;
+        });
+
+        for (const auto& hit : candidates) {
+            const Vector3 impactPos = LerpVec3(segmentStart, segmentEnd, hit.hitT);
+
+            if (hit.bomb) {
+                hit.bomb->TakeDamage(damage_);
+                hitTargets_.push_back(hit.targetObj);
+            } else {
+                if (hit.health) {
+                    hit.health->TakeDamage(damage_, hit.isCritical);
+                }
+                hitTargets_.push_back(hit.targetObj);
+                ReticleControllerScript::TriggerHitMarker(hit.isCritical);
+
+                if (auto* effectMgr = EffectManager::GetInstance()) {
+                    const uint32_t sparkCount = hit.isCritical ? kCriticalHitGpuSparkCount : kHitGpuSparkCount;
+                    effectMgr->PlayGPUEffect(impactPos, sparkCount);
+                }
+
+                const float shakeIntensity = hit.isCritical ? kCriticalShakeIntensity : kHitShakeIntensity;
+                const float shakeDuration = hit.isCritical ? kCriticalShakeDuration : kHitShakeDuration;
+                ShakeCamera(shakeIntensity, shakeDuration);
+            }
+
+            if (pierceCount_ > 0) {
+                pierceCount_--;
+                continue;
+            }
+
+            isDead_ = true;
+            owner_->SetVisible(false);
+            Destroy(owner_);
+            return;
+        }
+    } else {
+        // 敵弾の場合：プレイヤーに対する連続衝突判定
+        for (const auto& targetObj : gameObjects) {
+            if (!targetObj || targetObj.get() == owner_ || !targetObj->IsVisible()) {
+                continue;
+            }
             const std::string& name = targetObj->GetName();
             if (name == kPlayerKeyword || name.find(kPlayerKeyword) != std::string::npos) {
                 auto* boxCol = targetObj->GetComponent<BoxColliderComponent>();
-                if (boxCol) {
-                    AABB targetAABB = boxCol->GetWorldAABB();
-                    if (IsCollision(targetAABB, bulletSphere)) {
-                        // プレイヤーHPスクリプトを取得してダメージ適用
+                if (!boxCol) continue;
+
+                const AABB targetAABB = boxCol->GetWorldAABB();
+                float hitT = kOne;
+                if (IntersectSweptSphereAABB(segmentStart, segmentEnd, collisionRadius_, targetAABB, hitT)) {
+                    if (!hasWallHit || hitT <= wallHitT) {
                         if (auto* playerHealth = targetObj->GetComponent<PlayerHealthScript>()) {
                             playerHealth->TakeDamage(damage_);
                         }
-
-                        // 命中フラグ設定と弾丸の破棄
                         isDead_ = true;
                         owner_->SetVisible(false);
                         ShakeCamera(kPlayerHurtShakeIntensity, kPlayerHurtShakeDuration);
                         Destroy(owner_);
-                        break;
+                        return;
                     }
                 }
             }
         }
+    }
+
+    // 敵（またはプレイヤー）に消費されず建物へ衝突していた場合は着弾点へスパーク発生＆消滅
+    if (hasWallHit) {
+        const Vector3 wallImpactPos = LerpVec3(segmentStart, segmentEnd, wallHitT);
+        isDead_ = true;
+        owner_->SetVisible(false);
+
+        if (auto* effectMgr = EffectManager::GetInstance()) {
+            effectMgr->PlayGPUEffect(wallImpactPos, kHitGpuSparkCount);
+        }
+
+        ShakeCamera(kHitShakeIntensity * kWallHitShakeScale, kHitShakeDuration);
+        Destroy(owner_);
     }
 }
 

@@ -1,0 +1,60 @@
+{
+  "prefab_name": "HeavyEnemy",
+  "game_object": {
+    "name": "HeavyEnemy",
+    "visible": true,
+    "transform": {
+      "position": [0, 0.775, 0],
+      "rotation": [0, 0, 0],
+      "scale": [1.55, 1.55, 1.55]
+    },
+    "components": [
+      {
+        "type": "MeshRenderer",
+        "mesh_type": 0,
+        "texture_key": "white",
+        "model_key": "cube",
+        "env_map_key": "",
+        "color": [0.58, 0.08, 0.12, 1],
+        "lighting_mode": 1,
+        "shininess": 45,
+        "environment_coefficient": 0.15,
+        "offset_position": [0, 0, 0],
+        "offset_rotation": [0, 0, 0],
+        "offset_scale": [1, 1, 1]
+      },
+      {
+        "type": "BoxCollider",
+        "center": [0, 0, 0],
+        "size": [1, 1, 1],
+        "is_trigger": false,
+        "show_gizmo": true
+      },
+      {
+        "type": "ScriptComponent",
+        "script_name": "EnemyHealthScript",
+        "target_uuid": ""
+      },
+      {
+        "type": "ScriptComponent",
+        "script_name": "EnemyMovementScript",
+        "target_uuid": ""
+      },
+      {
+        "type": "ScriptComponent",
+        "script_name": "EnemyAIScript",
+        "target_uuid": ""
+      },
+      {
+        "type": "ScriptComponent",
+        "script_name": "EnemyHudVisualScript",
+        "target_uuid": ""
+      },
+      {
+        "type": "ScriptComponent",
+        "script_name": "EnemyGhostScript",
+        "target_uuid": ""
+      }
+    ]
+  }
+}

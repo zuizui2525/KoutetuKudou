@@ -153,9 +153,14 @@ SceneViewWindow::SceneViewWindow()
 #endif
 }
 
-void SceneViewWindow::Draw(bool* show, const char* windowIdSuffix) {
+void SceneViewWindow::ResetFrameState() {
     sIsSceneViewVisible_ = false;
     sIsSceneViewFocused_ = false;
+    sIsMouseOnSceneView_ = false;
+}
+
+void SceneViewWindow::Draw(bool* show, const char* windowIdSuffix) {
+    ResetFrameState();
 
     std::string windowTitle = "シーン (編集)###Scene View";
     if (windowIdSuffix && windowIdSuffix[0] != '\0') {
@@ -245,7 +250,7 @@ void SceneViewWindow::Draw(bool* show, const char* windowIdSuffix) {
             drawList->AddRect(imgPosMin, imgPosMax, borderColor, 0.0f, 0, kGameViewBorderThickness);
 
             // 画面左上に状態ステータスバッジ（赤: 一時停止中 / 青: 進行中）を描画
-            const char* statusText = isPaused ? " [|| 一時停止中 - 敵配置可能] " : " [> 進行中 - ゲーム動作中] ";
+            const char* statusText = isPaused ? " [|| 一時停止中 - シーン編集可能] " : " [> 進行中 - シーン編集可能] ";
             ImVec2 textSize = ImGui::CalcTextSize(statusText);
             ImVec2 badgeMin = ImVec2(imgPosMin.x + kBadgeMargin, imgPosMin.y + kBadgeMargin);
             ImVec2 badgeMax = ImVec2(badgeMin.x + textSize.x + kBadgePaddingX * 2.0f, badgeMin.y + textSize.y + kBadgePaddingY * 2.0f);
@@ -327,8 +332,8 @@ void SceneViewWindow::Draw(bool* show, const char* windowIdSuffix) {
             bool isCamOverlayHovered = (currentMousePos.x >= camBgMin.x && currentMousePos.x <= camBgMax.x &&
                                         currentMousePos.y >= camBgMin.y && currentMousePos.y <= camBgMax.y);
 
-            // 2. ギズモ操作バー（画面右上に配置、一時停止中のみ有効）
-            bool isGizmoEffective = isPaused;
+            // 2. ギズモ操作バー（画面右上に配置、再生・一時停止に関係なく編集可能）
+            const bool isGizmoEffective = showGizmo_;
             bool isGizmoOverlayHovered = false;
             if (isGizmoEffective) {
                 // 前回フレームの描画幅を記憶して右端マージンに合わせて右寄せ配置
@@ -386,9 +391,9 @@ void SceneViewWindow::Draw(bool* show, const char* windowIdSuffix) {
                 }
             }
 
-            // ゲーム停止中（ポーズ中）のみピッキングを実行（ゲーム中の誤クリックを防止）
+            // SceneView 上でのオブジェクトピッキング（ゲームの再生・一時停止に関係なく常に操作可能）
             BaseCamera* camera = CameraResource::GetCameraManager()->GetActiveCamera();
-            if (isPaused && camera && sIsMouseOnSceneView_) {
+            if (camera && sIsMouseOnSceneView_) {
                 // ギズモの操作子をホバー中・操作中、あるいはCtrlキー押下中、右クリック中、オーバーレイホバー中の場合はレイキャストを一切行わない（誤クリック防止）
                 auto input = InputResource::GetInput();
                 bool isCtrlPressed = input && (input->Press(DIK_LCONTROL) || input->Press(DIK_RCONTROL));

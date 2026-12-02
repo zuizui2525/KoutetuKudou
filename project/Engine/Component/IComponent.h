@@ -21,9 +21,14 @@ public:
     virtual void Update() {}
 
     /// <summary>
-    /// 3D描画処理
+    /// 3D描画処理（不透明パス）
     /// </summary>
     virtual void Draw() {}
+
+    /// <summary>
+    /// 半透明3D描画処理（全不透明オブジェクト描画後の半透明パス）
+    /// </summary>
+    virtual void DrawTransparent() {}
 
     /// <summary>
     /// 2D描画処理

@@ -23,6 +23,9 @@ namespace {
     const std::string kStructPrefix = "struct ";
     const std::string kObjectSuffix = "Object";
 
+    const Matrix4x4* sOverrideViewMatrix = nullptr;
+    const Matrix4x4* sOverrideProjMatrix = nullptr;
+
     std::string GetDefaultNameFromType(const std::type_info& typeInfo) {
         std::string rawName = typeInfo.name();
         
@@ -112,6 +115,16 @@ Vector3 Object3D::GetWorldPosition() const {
     return { matWorld_.m[3][0], matWorld_.m[3][1], matWorld_.m[3][2] };
 }
 
+void Object3D::SetCameraMatrixOverride(const Matrix4x4* viewMatrix, const Matrix4x4* projMatrix) {
+    sOverrideViewMatrix = viewMatrix;
+    sOverrideProjMatrix = projMatrix;
+}
+
+void Object3D::ClearCameraMatrixOverride() {
+    sOverrideViewMatrix = nullptr;
+    sOverrideProjMatrix = nullptr;
+}
+
 void Object3D::Update() {
     // ワールド行列の計算
     Matrix4x4 world = Math::MakeAffineMatrix(transform_.scale, transform_.rotate, transform_.translate);
@@ -122,20 +135,31 @@ void Object3D::Update() {
     }
     matWorld_ = world;
 
-    // WVP行列の計算
-    auto cameraMgr = CameraResource::GetCameraManager();
-    if (cameraMgr && wvpData_) {
-        Matrix4x4 wvp = Math::Multiply(Math::Multiply(world, cameraMgr->GetViewMatrix3D()), cameraMgr->GetProjectionMatrix3D());
+    // WVP行列の計算（独立ビューポート用のオーバーライド行列が指定されていれば優先使用）
+    if (wvpData_) {
+        const Matrix4x4* viewPtr = sOverrideViewMatrix;
+        const Matrix4x4* projPtr = sOverrideProjMatrix;
+        if (!viewPtr || !projPtr) {
+            auto cameraMgr = CameraResource::GetCameraManager();
+            if (cameraMgr) {
+                viewPtr = &cameraMgr->GetViewMatrix3D();
+                projPtr = &cameraMgr->GetProjectionMatrix3D();
+            }
+        }
 
-        Matrix4x4 worldForNormal = world;
-        worldForNormal.m[3][0] = 0.0f;
-        worldForNormal.m[3][1] = 0.0f;
-        worldForNormal.m[3][2] = 0.0f;
-        worldForNormal.m[3][3] = 1.0f;
+        if (viewPtr && projPtr) {
+            Matrix4x4 wvp = Math::Multiply(Math::Multiply(world, *viewPtr), *projPtr);
 
-        wvpData_->WVP = wvp;
-        wvpData_->world = world;
-        wvpData_->WorldInverseTranspose = Math::Transpose(Math::Inverse(worldForNormal));
+            Matrix4x4 worldForNormal = world;
+            worldForNormal.m[3][0] = 0.0f;
+            worldForNormal.m[3][1] = 0.0f;
+            worldForNormal.m[3][2] = 0.0f;
+            worldForNormal.m[3][3] = 1.0f;
+
+            wvpData_->WVP = wvp;
+            wvpData_->world = world;
+            wvpData_->WorldInverseTranspose = Math::Transpose(Math::Inverse(worldForNormal));
+        }
     }
 
     // UV変換行列の計算

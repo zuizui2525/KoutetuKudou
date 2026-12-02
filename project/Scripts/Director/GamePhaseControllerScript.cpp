@@ -15,6 +15,7 @@
 #include "Scripts/Player/ReticleControllerScript.h"
 #include "Scripts/Enemy/EnemySpawnManagerScript.h"
 #include "Scripts/Enemy/EnemyAIScript.h"
+#include "Scripts/Enemy/BombProjectileScript.h"
 #include "Scripts/Stage/MapRendererScript.h"
 #include "Scripts/Stage/RestraintTrapScript.h"
 #include "Engine/Component/GameObject.h"
@@ -503,6 +504,8 @@ void GamePhaseControllerScript::OnInspectorGUI() {
 void GamePhaseControllerScript::ClearAllEnemies() {
     auto* scene = dynamic_cast<GenericScene*>(SceneManager::GetInstance()->GetCurrentScene());
     if (!scene) return;
+
+    BombProjectileScript::ClearAllBombs();
 
     std::vector<GameObject*> toDestroy;
     for (const auto& obj : scene->GetGameObjects()) {

@@ -5,6 +5,7 @@
 #include "Scripts/Player/PlayerGunViewModelScript.h"
 #include "Scripts/Player/BulletScript.h"
 #include "Scripts/Enemy/EnemyAIScript.h"
+#include "Scripts/Enemy/BombProjectileScript.h"
 #include "Scripts/Director/GamePhaseControllerScript.h"
 #include "Scripts/Director/AreaClearCinematicScript.h"
 #include "Scripts/Stage/MapRendererScript.h"
@@ -47,9 +48,9 @@ namespace {
     const std::string kAimBodyKeyword  = "Body";
     const std::string kBulletPrefabName = "Bullet";
 
-    bool IntersectRayAABB(const Vector3& origin, const Vector3& dir,
-                          const Vector3& boxMin, const Vector3& boxMax,
-                          float maxDist, float& outHitDist) {
+    bool IntersectRayAABBInterval(const Vector3& origin, const Vector3& dir,
+                                  const Vector3& boxMin, const Vector3& boxMax,
+                                  float maxDist, float& outTMin, float& outTMax) {
         float tMin = kZero;
         float tMax = maxDist;
 
@@ -57,7 +58,7 @@ namespace {
             if (std::abs(d) < kEpsilon) {
                 return (orig >= minB && orig <= maxB);
             }
-            float invD = kOne / d;
+            const float invD = kOne / d;
             float t1 = (minB - orig) * invD;
             float t2 = (maxB - orig) * invD;
             if (t1 > t2) std::swap(t1, t2);
@@ -70,8 +71,12 @@ namespace {
         if (!testAxis(origin.y, dir.y, boxMin.y, boxMax.y)) return false;
         if (!testAxis(origin.z, dir.z, boxMin.z, boxMax.z)) return false;
 
-        outHitDist = (tMin > kZero) ? tMin : tMax;
-        return (outHitDist >= kZero && outHitDist <= maxDist);
+        if (tMax < kZero || tMin > maxDist) {
+            return false;
+        }
+        outTMin = (std::max)(kZero, tMin);
+        outTMax = (std::min)(maxDist, tMax);
+        return outTMin <= outTMax;
     }
 }
 
@@ -87,6 +92,7 @@ void PlayerWeaponScript::Awake() {
     bulletSpeed_ = kDefaultBulletSpeed;
     reloadTimer_ = 0;
     shotIntervalTimer_ = 0;
+    shotInputBufferTimer_ = 0;
     shootingSlowdownTimer_ = 0;
     isShooting_ = false;
 }
@@ -131,13 +137,17 @@ void PlayerWeaponScript::OnUpdate() {
     bool isAutoMoving = playerCtrl ? playerCtrl->IsAutoMoving() : false;
 
     if (!isAutoMoving) {
+        shotInputBufferTimer_ = 0;
         shootingSlowdownTimer_ = 0;
         isShooting_ = false;
     }
 
-    // 連射間隔タイマーおよび射撃中減速タイマーの更新
+    // 連射間隔タイマー・先行入力バッファおよび射撃中減速タイマーの更新
     if (shotIntervalTimer_ > 0) {
         shotIntervalTimer_--;
+    }
+    if (shotInputBufferTimer_ > 0) {
+        shotInputBufferTimer_--;
     }
     if (shootingSlowdownTimer_ > 0) {
         shootingSlowdownTimer_--;
@@ -163,6 +173,7 @@ void PlayerWeaponScript::StartReload() {
     if (reloadTimer_ > 0 || ammo_ >= maxAmmo_) return;
 
     reloadTimer_ = reloadDuration_;
+    shotInputBufferTimer_ = 0;
     shootingSlowdownTimer_ = 0;
     isShooting_ = false;
     if (auto* audio = Audio::GetInstance()) {
@@ -199,10 +210,18 @@ void PlayerWeaponScript::HandleShooting() {
 
     bool isTrigger = input->MouseTrigger(kShotMouseKey);
     bool isPress = input->MousePress(kShotMouseKey);
+    bool hasAmmoReady = infiniteAmmo_ || (reloadTimer_ <= 0 && ammo_ > 0);
 
-    if (isTrigger || isPress) {
-        bool canShoot = shotIntervalTimer_ <= 0 && (infiniteAmmo_ || (reloadTimer_ <= 0 && ammo_ > 0));
+    // ラピッドトリガー高速連打の取りこぼしを防ぐため、連射クールタイム中のクリックも短時間バッファ保持する
+    if (isTrigger && hasAmmoReady) {
+        shotInputBufferTimer_ = kShotInputBufferFrames;
+    }
+
+    bool wantsToShoot = isTrigger || isPress || (shotInputBufferTimer_ > 0);
+    if (wantsToShoot) {
+        bool canShoot = shotIntervalTimer_ <= 0 && hasAmmoReady;
         if (canShoot) {
+            shotInputBufferTimer_ = 0;
             Fire();
         }
         // 弾切れ時またはリロード中の空撃ち演出（単発クリックトリガー時のみ乾いた撃針クリック音を再生）
@@ -251,19 +270,28 @@ void PlayerWeaponScript::Fire() {
     }
 
     // 2. 弾丸のスポーン位置および射出方向の計算
-    // 銃が見えている場合は手持ち銃の銃口先端（PlayerGunViewModelScript）からレティクル目標（GetAimTargetPosition）へ射出
+    // 銃が見えている場合はリコイル影響のない安定銃口位置からレティクル目標へ射出。
+    // ただし目標が極至近距離の場合は、右手銃口オフセットによる斜め抜けを防ぐためカメラ中心軸から発射する。
     Vector3 bulletSpawnPos;
     Vector3 shootDir;
     PlayerGunViewModelScript* gunVm = GetGunViewModelScript();
-    bool isGunVisible = (gunVm != nullptr && gunVm->IsGunVisible());
+    const bool isGunVisible = (gunVm != nullptr && gunVm->IsGunVisible());
+    const Vector3 aimTarget = GetAimTargetPosition();
 
-    if (isGunVisible) {
-        bulletSpawnPos = gunVm->GetMuzzleWorldPosition();
-        Vector3 aimTarget = GetAimTargetPosition();
-        Vector3 diff = { aimTarget.x - bulletSpawnPos.x, aimTarget.y - bulletSpawnPos.y, aimTarget.z - bulletSpawnPos.z };
-        float distSq = diff.x * diff.x + diff.y * diff.y + diff.z * diff.z;
+    const Vector3 camToTarget = {
+        aimTarget.x - rayStart.x,
+        aimTarget.y - rayStart.y,
+        aimTarget.z - rayStart.z
+    };
+    const float camToTargetDistSq = camToTarget.x * camToTarget.x + camToTarget.y * camToTarget.y + camToTarget.z * camToTarget.z;
+    const bool useCloseRangeCameraOrigin = (camToTargetDistSq < kCloseRangeDirectRayDist * kCloseRangeDirectRayDist);
+
+    if (isGunVisible && !useCloseRangeCameraOrigin) {
+        bulletSpawnPos = gunVm->GetStableMuzzleWorldPosition();
+        const Vector3 diff = { aimTarget.x - bulletSpawnPos.x, aimTarget.y - bulletSpawnPos.y, aimTarget.z - bulletSpawnPos.z };
+        const float distSq = diff.x * diff.x + diff.y * diff.y + diff.z * diff.z;
         if (distSq > kEpsilon) {
-            float invDist = kOne / std::sqrt(distSq);
+            const float invDist = kOne / std::sqrt(distSq);
             shootDir = { diff.x * invDist, diff.y * invDist, diff.z * invDist };
         } else {
             shootDir = rayDir;
@@ -309,34 +337,56 @@ void PlayerWeaponScript::Fire() {
 
     int totalShots = (std::max)(1, multiShotCount);
     for (int shotIdx = 0; shotIdx < totalShots; ++shotIdx) {
-        Vector3 finalDir = shootDir;
+        Vector3 finalVisualDir = shootDir;
+        Vector3 finalCollisionDir = rayDir;
         if (totalShots > 1) {
             float centerOffset = static_cast<float>(shotIdx) - kHalf * static_cast<float>(totalShots - 1);
             float spreadAngle = centerOffset * kMultiShotSpreadRad;
             float sinA = std::sin(spreadAngle);
             float cosA = std::cos(spreadAngle);
-            finalDir = {
-                shootDir.x * cosA + spreadRight.x * sinA,
-                shootDir.y * cosA + spreadRight.y * sinA,
-                shootDir.z * cosA + spreadRight.z * sinA
+
+            auto applyHorizontalSpread = [&](const Vector3& baseDir) -> Vector3 {
+                Vector3 spreadDir = {
+                    baseDir.x * cosA + spreadRight.x * sinA,
+                    baseDir.y * cosA + spreadRight.y * sinA,
+                    baseDir.z * cosA + spreadRight.z * sinA
+                };
+                float len = std::sqrt(spreadDir.x * spreadDir.x + spreadDir.y * spreadDir.y + spreadDir.z * spreadDir.z);
+                if (len > kEpsilon) {
+                    spreadDir.x /= len;
+                    spreadDir.y /= len;
+                    spreadDir.z /= len;
+                }
+                return spreadDir;
             };
-            float len = std::sqrt(finalDir.x * finalDir.x + finalDir.y * finalDir.y + finalDir.z * finalDir.z);
-            if (len > kEpsilon) {
-                finalDir.x /= len;
-                finalDir.y /= len;
-                finalDir.z /= len;
-            }
+
+            finalVisualDir = applyHorizontalSpread(shootDir);
+            finalCollisionDir = applyHorizontalSpread(rayDir);
         }
+
+        // カメラ起点から銃口位置までの視線軸方向オフセットを算出し、初動フレームの判定進行を視覚レーザーと同期させる
+        Vector3 camToSpawn = {
+            bulletSpawnPos.x - rayStart.x,
+            bulletSpawnPos.y - rayStart.y,
+            bulletSpawnPos.z - rayStart.z
+        };
+        float muzzleForwardProjection = (std::max)(
+            kZero,
+            camToSpawn.x * finalCollisionDir.x + camToSpawn.y * finalCollisionDir.y + camToSpawn.z * finalCollisionDir.z);
 
         GameObject* bulletObj = ScriptComponent::Instantiate(kBulletPrefabName, bulletSpawnPos);
         if (bulletObj) {
             auto* bulletScript = bulletObj->GetComponent<BulletScript>();
             if (bulletScript) {
-                bulletScript->SetDirection(finalDir);
+                bulletScript->SetDirection(finalVisualDir);
                 bulletScript->SetSpeed(bulletSpeed_);
+                bulletScript->SetMaxLifeTime(kPlayerBulletMaxLifeTime);
                 bulletScript->SetDamage(bulletDamage);
                 bulletScript->SetPierceCount(bulletPierceCount);
-                bulletScript->SetInheritedVelocity(inheritedVel);
+                // 走行・カーブ中の横ドリフトでレティクル目標を外すのを防ぐため、自機レーザー弾へは慣性加算しない
+                bulletScript->SetInheritedVelocity(kZeroVec3);
+                // 当たり判定は常に画面中央レティクル軸で厳密CCDスイープし、銃口パララックスや連射距離変化による弾抜けを完全排除
+                bulletScript->SetCollisionRay(rayStart, finalCollisionDir, muzzleForwardProjection);
                 bulletScript->SetVisualScale(effectiveBulletScale);
                 bulletScript->SetCollisionRadius(bulletCollisionRadius_);
                 bulletScript->SetTrailColors(bulletSparkStartColor_, bulletSparkEndColor_);
@@ -404,6 +454,12 @@ Vector3 PlayerWeaponScript::GetAimTargetPosition() const {
     float closestDist = kMaxAimRaycastDist;
 
     // 1. シーン上の可視な敵コライダー（AABB）との最近接交差距離を計測
+    // 実AABBへの命中を最優先し、実AABB交差時は貫通中点 (tMin+tMax)*0.5 を狙うことで銃口からの斜め射出でも確実にヒットさせる
+    float exactClosestDist = kMaxAimRaycastDist;
+    bool hasExactEnemyHit = false;
+    float paddedClosestDist = kMaxAimRaycastDist;
+    bool hasPaddedEnemyHit = false;
+
     if (auto* scene = dynamic_cast<GenericScene*>(SceneManager::GetInstance()->GetCurrentScene())) {
         for (const auto& obj : scene->GetGameObjects()) {
             if (!obj || obj.get() == owner_ || !obj->IsVisible()) continue;
@@ -411,34 +467,57 @@ Vector3 PlayerWeaponScript::GetAimTargetPosition() const {
             if (!boxCol) continue;
 
             const std::string& objName = obj->GetName();
-            bool isEnemyTarget = (objName.find(kAimEnemyKeyword) != std::string::npos ||
-                                  objName.find(kAimBossKeyword)  != std::string::npos ||
-                                  objName.find(kAimHeadKeyword)  != std::string::npos ||
-                                  objName.find(kAimBodyKeyword)  != std::string::npos);
-            if (!isEnemyTarget) continue;
+            auto* bombScript = obj->GetComponent<BombProjectileScript>();
+            const bool isBombTarget = (bombScript != nullptr && bombScript->IsTargetable());
+            const bool isEnemyTarget = (objName.find(kAimEnemyKeyword) != std::string::npos ||
+                                        objName.find(kAimBossKeyword)  != std::string::npos ||
+                                        objName.find(kAimHeadKeyword)  != std::string::npos ||
+                                        objName.find(kAimBodyKeyword)  != std::string::npos);
+            if (!isEnemyTarget && !isBombTarget) continue;
 
-            // 幽霊化（AiState::Ghost）している個体はゼロイン距離計測から除外し、奥の生存敵へ正確に照準を合わせる
-            if (auto* enemyAI = obj->GetComponent<EnemyAIScript>()) {
-                if (enemyAI->IsGhost() || enemyAI->IsDead()) continue;
+            // 幽霊化（AiState::Ghost）または死亡済みの個体はゼロイン距離計測から除外
+            if (!isBombTarget) {
+                if (auto* enemyAI = obj->GetComponent<EnemyAIScript>()) {
+                    if (enemyAI->IsGhost() || enemyAI->IsDead()) continue;
+                }
             }
 
-            AABB aabb = boxCol->GetWorldAABB();
-            Vector3 paddedMin = { aabb.min.x - kAimRayEnemyPadding, aabb.min.y - kAimRayEnemyPadding, aabb.min.z - kAimRayEnemyPadding };
-            Vector3 paddedMax = { aabb.max.x + kAimRayEnemyPadding, aabb.max.y + kAimRayEnemyPadding, aabb.max.z + kAimRayEnemyPadding };
-
-            float hitDist = kZero;
-            if (IntersectRayAABB(rayStart, rayDir, paddedMin, paddedMax, closestDist, hitDist)) {
-                if (hitDist < closestDist) {
-                    closestDist = hitDist;
-                    hasRaycastHit = true;
+            const AABB aabb = boxCol->GetWorldAABB();
+            float tMin = kZero;
+            float tMax = kZero;
+            if (IntersectRayAABBInterval(rayStart, rayDir, aabb.min, aabb.max, exactClosestDist, tMin, tMax)) {
+                const float midDist = (tMin + tMax) * kHalf;
+                if (midDist < exactClosestDist) {
+                    exactClosestDist = midDist;
+                    hasExactEnemyHit = true;
+                }
+            } else if (!hasExactEnemyHit) {
+                constexpr float kBombAimPaddingBonus = 0.25f;
+                const float pad = isBombTarget ? (kAimRayEnemyPadding + kBombAimPaddingBonus) : kAimRayEnemyPadding;
+                const Vector3 paddedMin = { aabb.min.x - pad, aabb.min.y - pad, aabb.min.z - pad };
+                const Vector3 paddedMax = { aabb.max.x + pad, aabb.max.y + pad, aabb.max.z + pad };
+                if (IntersectRayAABBInterval(rayStart, rayDir, paddedMin, paddedMax, paddedClosestDist, tMin, tMax)) {
+                    const float midDist = (tMin + tMax) * kHalf;
+                    if (midDist < paddedClosestDist) {
+                        paddedClosestDist = midDist;
+                        hasPaddedEnemyHit = true;
+                    }
                 }
             }
         }
     }
 
+    if (hasExactEnemyHit) {
+        closestDist = exactClosestDist;
+        hasRaycastHit = true;
+    } else if (hasPaddedEnemyHit) {
+        closestDist = paddedClosestDist;
+        hasRaycastHit = true;
+    }
+
     // 2. 建物との最近接交差距離をレイマーチで計測（敵より手前に壁があれば壁までの距離へ収束）
     for (float d = kMinAimConvergenceDist; d < closestDist; d += kAimRayBuildingStep) {
-        Vector3 samplePos = {
+        const Vector3 samplePos = {
             rayStart.x + rayDir.x * d,
             rayStart.y + rayDir.y * d,
             rayStart.z + rayDir.z * d

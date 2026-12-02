@@ -93,7 +93,7 @@ private:
     static constexpr int kExtendedMagBonusAmmo = 20;            // 拡張マガジン1Lvあたりの最大装弾数加算
     static constexpr float kQuickReloadTimeFactor = 0.78f;      // クイックリロード1Lvあたりのリロード時間倍率 (-22%)
     static constexpr int kMinReloadDurationFrames = 21;         // リロード時間の下限フレーム数 (約0.35秒)
-    static constexpr int kMinShotIntervalFrames = 2;            // 連射間隔の下限フレーム数
+    static constexpr int kMinShotIntervalFrames = 1;            // 連射間隔の下限フレーム数（ラピッドファイア最大強化で毎フレーム連射）
     static constexpr float kRapidFireBulletSpeedBoost = 1.15f;  // ラピッドファイア1Lvあたりの弾速上昇倍率
     static constexpr int kArmorRepairMaxHpBonus = 3;            // アーマー＆リペア1Lvあたりの最大HP加算
     static constexpr int kArmorRepairHealAmount = 5;            // アーマー＆リペア取得時のHP回復量

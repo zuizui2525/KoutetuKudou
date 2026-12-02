@@ -38,6 +38,7 @@ public:
 private:
     void ResolveReferences();
     void EnsureVisuals();
+    bool ShouldFadeOutOnPlay() const;
     void UpdateVisuals(bool isGamePlay);
     void DrawVisuals(bool isGamePlay);
     void UpdateText2D();
@@ -48,6 +49,8 @@ private:
     static constexpr float kGroundRingElevation = 0.05f;
     static constexpr float kDefaultCylinderHeight = 3.5f;
     static constexpr float kFullVisibleAlpha = 1.0f;
+    static constexpr float kTriggeredRemoteAlphaRatio = 0.85f;
+    static constexpr float kRemoteZonePassMarginZ = 4.0f;
     static constexpr float kTriggerFadeOutSpeed = 0.025f;
     static constexpr float kMinVisibleAlpha = 0.005f;
     static constexpr float kWaveCycleMax = 1.0f;

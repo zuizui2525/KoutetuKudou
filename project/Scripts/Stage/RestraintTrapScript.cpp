@@ -1,6 +1,7 @@
 #include "Scripts/Stage/RestraintTrapScript.h"
 #include "Scripts/Stage/RestraintRushSpawnerScript.h"
 #include "Scripts/Director/GamePhaseControllerScript.h"
+#include "Scripts/Director/DrawRouteHudScript.h"
 #include "Scripts/Player/PlayerControllerScript.h"
 #include "Engine/Component/GameObject.h"
 #include "Engine/Component/ScriptRegistry.h"
@@ -31,7 +32,27 @@ namespace {
     constexpr float kPulseCycleMax = 1.0f;
     constexpr float kActivePulseMultiplier = 2.2f;
     constexpr float kCageHalfRatio = 0.5f;
+    constexpr float kHalf = 0.5f;
+    constexpr float kHoverPulseFrequency = 4.0f;
+    constexpr float kHoverWhiteBlendDisc = 0.45f;
+    constexpr float kHoverWhiteBlendRing = 0.72f;
+    constexpr float kHoverWhiteBlendCage = 0.52f;
+    constexpr float kHoverAlphaBoost = 1.55f;
+    constexpr float kHoverCageAlphaBoost = 2.15f;
+    constexpr float kHoverRingPulseScaleAmp = 0.07f;
+    constexpr float kHoverCageHeightMul = 2.80f;
+    constexpr float kHoverLockRingLiftY = 1.80f;
+    constexpr float kMaxHoverAlpha = 0.96f;
     constexpr const char* kPlayerObjectName = "Player";
+
+    Vector4 BlendTrapTowardWhite(const Vector4& color, float whiteRatio, float alphaMul) {
+        return {
+            color.x + (kOne - color.x) * whiteRatio,
+            color.y + (kOne - color.y) * whiteRatio,
+            color.z + (kOne - color.z) * whiteRatio,
+            (std::min)(kMaxHoverAlpha, color.w * alphaMul)
+        };
+    }
 }
 
 RestraintTrapScript::RestraintTrapScript()
@@ -297,6 +318,26 @@ void RestraintTrapScript::UpdateAndDrawVisuals(bool isPlayPhase) {
     cageColor.w *= fadeMul;
     lockRingColor.w *= fadeMul;
 
+    // DrawRoute 中の2Dミニマップ／3D上空IFFタグ ホバー連動強調
+    bool isHoveredOnHud = false;
+    if (!isPlayPhase) {
+        if (auto* drawHud = DrawRouteHudScript::GetInstance()) {
+            isHoveredOnHud = (drawHud->GetHoveredTrap() == this);
+        }
+    }
+    const float hoverPulse = isHoveredOnHud
+        ? (kHalf + kHalf * std::sin(floatingBobTimer_ * kHoverPulseFrequency))
+        : kZero;
+    const float hoverRingScale = isHoveredOnHud ? (kOne + kHoverRingPulseScaleAmp * hoverPulse) : kOne;
+
+    if (isHoveredOnHud) {
+        discColor = BlendTrapTowardWhite(discColor, kHoverWhiteBlendDisc, kHoverAlphaBoost);
+        ringColor = BlendTrapTowardWhite(ringColor, kHoverWhiteBlendRing, kHoverAlphaBoost);
+        pulseColor = BlendTrapTowardWhite(pulseColor, kHoverWhiteBlendRing, kHoverAlphaBoost);
+        cageColor = BlendTrapTowardWhite(cageColor, kHoverWhiteBlendCage, kHoverCageAlphaBoost);
+        lockRingColor = BlendTrapTowardWhite(lockRingColor, kHoverWhiteBlendRing, kHoverAlphaBoost);
+    }
+
     float bobWave = std::sin(floatingBobTimer_);
 
     if (groundDisc_) {
@@ -311,7 +352,7 @@ void RestraintTrapScript::UpdateAndDrawVisuals(bool isPlayPhase) {
     if (outerRing_) {
         outerRing_->SetPosition({ pos.x, kTrapRingElevation, pos.z });
         outerRing_->SetRotate({ kHalfPi, kZero, kZero });
-        outerRing_->SetScale({ trapRadius_, trapRadius_, kOne });
+        outerRing_->SetScale({ trapRadius_ * hoverRingScale, trapRadius_ * hoverRingScale, kOne });
         outerRing_->SetColor(ringColor);
         outerRing_->Update();
         outerRing_->Draw(kWhiteTexKey, "", kAlphaPsoKey);
@@ -322,7 +363,7 @@ void RestraintTrapScript::UpdateAndDrawVisuals(bool isPlayPhase) {
         if (pulseScale > kMinVisibleScale) {
             innerPulseRing_->SetPosition({ pos.x, kTrapPulseRingElevation, pos.z });
             innerPulseRing_->SetRotate({ kHalfPi, kZero, kZero });
-            innerPulseRing_->SetScale({ pulseScale, pulseScale, kOne });
+            innerPulseRing_->SetScale({ pulseScale * hoverRingScale, pulseScale * hoverRingScale, kOne });
             Vector4 dynamicPulseColor = pulseColor;
             dynamicPulseColor.w *= (kPulseCycleMax - visualPulseTimer_);
             innerPulseRing_->SetColor(dynamicPulseColor);
@@ -333,10 +374,13 @@ void RestraintTrapScript::UpdateAndDrawVisuals(bool isPlayPhase) {
 
     if (floatingLockRing_) {
         float lockBaseY = useActiveTheme ? kFloatingRingActiveBaseY : kFloatingRingPreviewBaseY;
+        if (isHoveredOnHud) {
+            lockBaseY += kHoverLockRingLiftY;
+        }
         float lockY = lockBaseY + bobWave * kFloatingRingBobAmpY;
         floatingLockRing_->SetPosition({ pos.x, lockY, pos.z });
         floatingLockRing_->SetRotate({ kHalfPi, kZero, kZero });
-        floatingLockRing_->SetScale({ trapRadius_, trapRadius_, kOne });
+        floatingLockRing_->SetScale({ trapRadius_ * hoverRingScale, trapRadius_ * hoverRingScale, kOne });
         floatingLockRing_->SetColor(lockRingColor);
         floatingLockRing_->Update();
         floatingLockRing_->Draw(kWhiteTexKey, "", kAlphaPsoKey);
@@ -346,6 +390,9 @@ void RestraintTrapScript::UpdateAndDrawVisuals(bool isPlayPhase) {
         float cageHeight = useActiveTheme
             ? (kCageActiveHeight + bobWave * kCagePreviewBobAmp)
             : (kCagePreviewHeight + bobWave * kCagePreviewBobAmp);
+        if (isHoveredOnHud) {
+            cageHeight *= kHoverCageHeightMul;
+        }
         energyCage_->SetPosition({ pos.x, cageHeight * kCageHalfRatio + kTrapDiscElevation, pos.z });
         energyCage_->SetScale({ trapRadius_, cageHeight, trapRadius_ });
         energyCage_->SetRotate({ kZero, cageRotationAngle_, kZero });

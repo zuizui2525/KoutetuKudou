@@ -19,23 +19,8 @@ void CylinderObject::Update() {
         needsUpdate_ = false;
     }
 
-    Matrix4x4 world = Math::MakeAffineMatrix(transform_.scale, transform_.rotate, transform_.translate);
-    Matrix4x4 wvp = Math::Multiply(Math::Multiply(world, CameraResource::GetCameraManager()->GetViewMatrix3D()), CameraResource::GetCameraManager()->GetProjectionMatrix3D());
-
-    Matrix4x4 worldForNormal = world;
-    worldForNormal.m[3][0] = 0.0f;
-    worldForNormal.m[3][1] = 0.0f;
-    worldForNormal.m[3][2] = 0.0f;
-    worldForNormal.m[3][3] = 1.0f;
-
-    wvpData_->WVP = wvp;
-    wvpData_->world = world;
-    wvpData_->WorldInverseTranspose = Math::Transpose(Math::Inverse(worldForNormal));
-
-    Matrix4x4 uv = Math::MakeScaleMatrix(uvTransform_.scale);
-    uv = Math::Multiply(uv, Math::MakeRotateZMatrix(uvTransform_.rotate.z));
-    uv = Math::Multiply(uv, Math::MakeTranslateMatrix(uvTransform_.translate));
-    materialData_->uvtransform = uv;
+    // 基底の Object3D::Update() を使用し、親子行列および独立ビューポート用カメラオーバーライドへ対応
+    Object3D::Update();
 }
 
 void CylinderObject::Draw(const std::string& textureKey, const std::string& envMapKey, const std::string& psoKey) {

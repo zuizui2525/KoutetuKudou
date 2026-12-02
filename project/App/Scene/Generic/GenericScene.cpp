@@ -133,7 +133,6 @@ void Scene::Initialize() {
         if (sceneName_ == "Game") {
             auto routeMgr = ScriptRegistry::GetInstance().CreateScript("RouteManagerScript");
             auto enemySpawn = ScriptRegistry::GetInstance().CreateScript("EnemySpawnManagerScript");
-            auto stageGimmickEditor = ScriptRegistry::GetInstance().CreateScript("StageGimmickEditorScript");
             auto drawRouteCam = ScriptRegistry::GetInstance().CreateScript("DrawRouteCameraScript");
             auto drawRouteHud = ScriptRegistry::GetInstance().CreateScript("DrawRouteHudScript");
             auto countdownDir = ScriptRegistry::GetInstance().CreateScript("CountdownDirectorScript");
@@ -146,7 +145,6 @@ void Scene::Initialize() {
 
             if (routeMgr) director_->AddScript(std::move(routeMgr));
             if (enemySpawn) director_->AddScript(std::move(enemySpawn));
-            if (stageGimmickEditor) director_->AddScript(std::move(stageGimmickEditor));
             if (drawRouteCam) director_->AddScript(std::move(drawRouteCam));
             if (drawRouteHud) director_->AddScript(std::move(drawRouteHud));
             if (countdownDir) director_->AddScript(std::move(countdownDir));
@@ -231,6 +229,7 @@ void Scene::Update() {
                 dxCommon->FlushGPU();
             }
         }
+        GameObject::ScopedBatchGpuFlushGuard batchFlushGuard;
         for (auto* deadObj : pendingDestroyObjects_) {
             if (!deadObj) continue;
             SceneHierarchy::GetInstance()->Unregister(deadObj);

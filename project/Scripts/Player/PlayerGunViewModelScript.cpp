@@ -506,6 +506,53 @@ Vector3 PlayerGunViewModelScript::GetMuzzleWorldPosition() const {
     return Math::Transform(gunWorldMatrix, gunMuzzleOffset_);
 }
 
+Vector3 PlayerGunViewModelScript::GetStableMuzzleWorldPosition() const {
+    auto* cameraMgr = CameraResource::GetCameraManager();
+    BaseCamera* camera = cameraMgr ? cameraMgr->GetActiveCamera() : nullptr;
+    if (!camera) {
+        if (owner_) {
+            Vector3 pos = owner_->GetPosition();
+            return { pos.x, pos.y + kDefaultPlayerMuzzleHeight, pos.z };
+        }
+        return { kZeroSize, kZeroSize, kZeroSize };
+    }
+
+    const Vector3 camPos = camera->GetPosition();
+    const Vector3 camRot = camera->GetRotation();
+
+    const Matrix4x4 rotMat = Math::MakeRotateMatrix(camRot.x, camRot.y, camRot.z);
+    const Vector3 camRight   = { rotMat.m[0][0], rotMat.m[0][1], rotMat.m[0][2] };
+    const Vector3 camUp      = { rotMat.m[1][0], rotMat.m[1][1], rotMat.m[1][2] };
+    const Vector3 camForward = { rotMat.m[2][0], rotMat.m[2][1], rotMat.m[2][2] };
+
+    const Vector3 gunWorldPos = {
+        camPos.x + camRight.x * gunOffset_.x + camUp.x * gunOffset_.y + camForward.x * gunOffset_.z,
+        camPos.y + camRight.y * gunOffset_.x + camUp.y * gunOffset_.y + camForward.y * gunOffset_.z,
+        camPos.z + camRight.z * gunOffset_.x + camUp.z * gunOffset_.y + camForward.z * gunOffset_.z
+    };
+
+    const float clientW = static_cast<float>(WindowApp::kClientWidth);
+    const float clientH = static_cast<float>(WindowApp::kClientHeight);
+
+    const PlayerControllerScript* playerCtrl = owner_ ? owner_->GetComponent<PlayerControllerScript>() : nullptr;
+    Vector3 rayStart = camPos;
+    Vector3 rayDir = playerCtrl ? playerCtrl->GetDirection() : kDefaultForwardDir;
+    camera->CreateRay(Vector2{ clientW * kHalf, clientH * kHalf }, clientW, clientH, rayStart, rayDir);
+
+    const float hLen = std::sqrt(rayDir.x * rayDir.x + rayDir.z * rayDir.z);
+    const float bulletYaw = std::atan2(rayDir.x, rayDir.z);
+    const float bulletPitch = -std::atan2(rayDir.y, hLen > kEpsilon ? hLen : kEpsilon);
+
+    const Vector3 gunWorldRot = {
+        bulletPitch + gunRotation_.x,
+        bulletYaw + gunRotation_.y,
+        camRot.z + gunRotation_.z
+    };
+
+    const Matrix4x4 gunWorldMatrix = Math::MakeAffineMatrix(gunScale_, gunWorldRot, gunWorldPos);
+    return Math::Transform(gunWorldMatrix, gunMuzzleOffset_);
+}
+
 void PlayerGunViewModelScript::Draw() {
     if (!owner_) return;
 

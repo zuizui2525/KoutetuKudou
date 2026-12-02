@@ -7,10 +7,12 @@
 
 class GameObject;
 class MapBatchMesh;
+class MapGimmickDeployer;
 
 /// <summary>
 /// マップアセット（JSON）を統括し、空間衝突クエリ（MapCollisionService）・
-/// 静的バッチ描画（MapBatchMesh）・コース外枠境界コライダーを連携させるスクリプトコンポーネント
+/// 静的バッチ描画（MapBatchMesh）・コース外枠境界コライダー・ランタイムギミック展開（MapGimmickDeployer）を
+/// 連携させるスクリプトコンポーネント
 /// </summary>
 class MapRendererScript : public ScriptComponent {
 public:
@@ -49,7 +51,7 @@ public:
 
     void SetSpawnGimmicks(bool enable) { spawnGimmicks_ = enable; }
     bool IsSpawnGimmicks() const { return spawnGimmicks_; }
-    size_t GetSpawnedGimmickCount() const { return spawnedGimmickUuids_.size(); }
+    size_t GetSpawnedGimmickCount() const;
 
     /// <summary>
     /// 指定されたマップJSONファイルパスに一致する全ロード済み MapRendererScript をホットリロードします。
@@ -75,6 +77,16 @@ public:
     /// </summary>
     static Vector3 GetBuildingPushout(const Vector3& worldPos, float radius);
 
+    /// <summary>
+    /// 全ロード済みエリアのビル群に対し、2点間のXZ水平直通視線（ビル遮蔽なし）があるかを判定します。
+    /// </summary>
+    static bool HasLineOfSightXZ(const Vector3& fromWorld, const Vector3& toWorld, float radius = 0.0f);
+
+    /// <summary>
+    /// ビルグリッド上の最短BFS経路に基づき、fromWorld から toWorld へ壁を迂回するための次ウェイポイント座標を取得します。
+    /// </summary>
+    static bool TryGetNextNavigationWaypoint(const Vector3& fromWorld, const Vector3& toWorld, Vector3& outNextWorld);
+
 private:
     void RegisterInstance();
     void UnregisterInstance();
@@ -84,7 +96,6 @@ private:
     void ClearBoundaryColliders();
     void RebuildGimmicksFromMapGrid();
     void ClearSpawnedGimmicks();
-    void NotifySpawnManagerRefresh() const;
 
 private:
     static constexpr size_t kMaxPathBufferLength = 256;
@@ -101,8 +112,8 @@ private:
 
     MapGrid mapGrid_;
     std::unique_ptr<MapBatchMesh> batchMesh_;
+    std::unique_ptr<MapGimmickDeployer> gimmickDeployer_;
     std::vector<GameObject*> boundaryColliders_;
-    std::vector<std::string> spawnedGimmickUuids_;
 
     static inline MapRendererScript* sInstance_ = nullptr;
     static inline std::vector<MapRendererScript*> sInstances_;

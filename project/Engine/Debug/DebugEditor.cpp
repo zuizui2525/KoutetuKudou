@@ -1408,6 +1408,11 @@ void DebugEditor::Initialize() {
 }
 
 void DebugEditor::Draw(ID3D12GraphicsCommandList* commandList) {
+    // 非表示ワークスペース切替時の残留フラグを防ぐため、毎フレーム冒頭でビュー状態をリセット
+    SceneViewWindow::ResetFrameState();
+    GameViewWindow::ResetFrameState();
+    isGameViewVisible_ = false;
+
     // 描画開始時に可視性フラグを初期化
     HWND hwnd = Zuizui::GetInstance()->GetWindow()->GetHWND();
 

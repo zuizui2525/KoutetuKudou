@@ -27,6 +27,15 @@ public:
     const Vector3& GetDirection() const { return direction_; }
 
     /// <summary>
+    /// 自機弾の当たり判定専用レイ（カメラ中心レティクル軸）を設定します。
+    /// 見た目は銃口から目標へ飛ぶレーザーを維持しつつ、CCD当たり判定をレティクル中心軸と100%一致させます。
+    /// </summary>
+    /// <param name="origin">カメラ起点座標</param>
+    /// <param name="direction">正規化されたレティクル視線方向</param>
+    /// <param name="initialForwardSyncDist">初動フレームで銃口前方へ同期させる進行距離</param>
+    void SetCollisionRay(const Vector3& origin, const Vector3& direction, float initialForwardSyncDist = 0.0f);
+
+    /// <summary>
     /// 自機等の移動から受け継ぐ慣性速度ベクトルを設定します。
     /// これにより、走行戦闘中に視点を左右に動かしても自機前進による横ドリフトを相殺し、
     /// レティクル中央軸に沿って100%まっすぐ直進させます。
@@ -102,15 +111,15 @@ public:
 
 private:
     /// <summary>
-    /// 球体コライダーとシーン内対象オブジェクト（AABB）の交差判定を行い、
-    /// 命中時にダメージ適用、カメラシェイク、自身の破棄を処理します。
+    /// 前フレーム位置から現在位置までの移動線分に対する連続衝突判定（Swept Sphere vs AABB CCD）および
+    /// 建物遮蔽スイープを実行し、最近接ヒット順にダメージ適用・貫通・自身の破棄を処理します。
     /// </summary>
-    void CheckCollisions();
+    void CheckCollisions(const Vector3& segmentStart, const Vector3& segmentEnd);
 
 private:
     // マジックナンバー排除のためのデフォルト定数
-    static constexpr float kDefaultSpeed = 0.5f;
-    static constexpr int kDefaultMaxLifeTime = 60;
+    static constexpr float kDefaultSpeed = 0.80f;
+    static constexpr int kDefaultMaxLifeTime = 120;
     static constexpr float kDefaultCollisionRadius = 0.30f; // 見た目より広めの快適な当たり判定半径 (m)
     static constexpr Vector3 kDefaultVisualScale = { 0.055f, 0.055f, 5.2f }; // VALORANT風ロングレーザートレーサー（太さ5.5cm、長さ5.2m）
     static constexpr int kDefaultDamage = 1;
@@ -147,6 +156,10 @@ private:
     Vector4 trailEndColor_ = kDefaultBulletSparkEnd;
     Vector3 previousPos_ = { 0.0f, 0.0f, 0.0f };
     bool hasPreviousPos_ = false;
+    bool useSeparateCollisionRay_ = false;
+    Vector3 collisionPos_ = { 0.0f, 0.0f, 0.0f };
+    Vector3 collisionDir_ = { 0.0f, 0.0f, 1.0f };
+    float initialCollisionSyncDist_ = 0.0f;
     float collisionRadius_ = kDefaultCollisionRadius;
     int damage_ = kDefaultDamage;
     int pierceCount_ = 0;

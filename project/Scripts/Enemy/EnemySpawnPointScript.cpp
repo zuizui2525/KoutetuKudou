@@ -1,6 +1,8 @@
 #include "Scripts/Enemy/EnemySpawnPointScript.h"
 #include "Scripts/Enemy/EnemySpawnZoneVisualScript.h"
 #include "Scripts/Enemy/EnemyMovementScript.h"
+#include "Scripts/Enemy/EnemyHealthScript.h"
+#include "Scripts/Enemy/EnemyAIScript.h"
 #include "Engine/Component/GameObject.h"
 #include "Engine/Component/ScriptRegistry.h"
 #include "Engine/Component/PrefabManager.h"
@@ -17,6 +19,7 @@ REGISTER_SCRIPT(EnemySpawnPointScript)
 
 namespace {
     constexpr float kZero = 0.0f;
+    constexpr float kHalf = 0.5f;
     constexpr float kDouble = 2.0f;
 
     // 敵種類別カラーパレット（3Dゾーン＆2Dミニマップ共用）
@@ -47,6 +50,13 @@ namespace {
     constexpr Vector4 kHeavyRingPlayColor = { 0.95f, 0.15f, 0.20f, 0.85f };
     constexpr Vector4 kHeavyDiscPlayColor = { 0.95f, 0.15f, 0.20f, 0.35f };
     constexpr Vector4 kHeavyTextColor = { 1.0f, 0.45f, 0.45f, 1.0f };
+
+    constexpr Vector4 kBomberRingEditorColor = { 1.0f, 0.94f, 0.10f, 0.92f };
+    constexpr Vector4 kBomberCylinderEditorColor = { 1.0f, 0.90f, 0.10f, 0.32f };
+    constexpr Vector4 kBomberDiscEditorColor = { 1.0f, 0.92f, 0.12f, 0.46f };
+    constexpr Vector4 kBomberRingPlayColor = { 1.0f, 0.94f, 0.10f, 0.92f };
+    constexpr Vector4 kBomberDiscPlayColor = { 1.0f, 0.92f, 0.12f, 0.38f };
+    constexpr Vector4 kBomberTextColor = { 1.0f, 0.98f, 0.42f, 1.0f };
 
     constexpr Vector4 kBossRingEditorColor = { 0.88f, 0.10f, 0.95f, 0.90f };
     constexpr Vector4 kBossCylinderEditorColor = { 0.82f, 0.05f, 0.90f, 0.35f };
@@ -107,6 +117,9 @@ EnemySpawnPointScript::HazardZoneColorTheme EnemySpawnPointScript::GetVisualColo
     }
     if (prefabName_.find("Heavy") != std::string::npos || prefabName_.find("Tank") != std::string::npos) {
         return { kHeavyRingEditorColor, kHeavyCylinderEditorColor, kHeavyDiscEditorColor, kHeavyRingPlayColor, kHeavyDiscPlayColor, kHeavyTextColor };
+    }
+    if (prefabName_.find("Bomber") != std::string::npos || prefabName_.find("Bomb") != std::string::npos) {
+        return { kBomberRingEditorColor, kBomberCylinderEditorColor, kBomberDiscEditorColor, kBomberRingPlayColor, kBomberDiscPlayColor, kBomberTextColor };
     }
     return { kNormalRingEditorColor, kNormalCylinderEditorColor, kNormalDiscEditorColor, kNormalRingPlayColor, kNormalDiscPlayColor, kNormalTextColor };
 }
@@ -200,8 +213,61 @@ std::vector<GameObject*> EnemySpawnPointScript::SpawnEnemies() {
 
         auto enemyGo = PrefabManager::GetInstance().Instantiate(prefabName_, spawnPos, baseRot);
         if (enemyGo) {
+            const bool isHeavyPrefab = (prefabName_ == kHeavySpawnPrefabName || prefabName_.find("Heavy") != std::string::npos);
+            const bool isFastPrefab = (prefabName_ == kFastSpawnPrefabName || prefabName_.find("Fast") != std::string::npos);
+            const bool isShooterPrefab = (prefabName_ == kShooterSpawnPrefabName || prefabName_.find("Shooter") != std::string::npos);
+            const bool isBomberPrefab = (prefabName_ == kBomberSpawnPrefabName || prefabName_.find("Bomber") != std::string::npos);
             if (!isBoss_) {
-                if (auto* movement = enemyGo->GetComponent<EnemyMovementScript>()) {
+                if (isHeavyPrefab) {
+                    Vector3 heavyPos = enemyGo->GetPosition();
+                    heavyPos.y = EnemyHealthScript::kHeavyEnemyBaseScale * kHalf;
+                    enemyGo->SetPosition(heavyPos);
+                    if (auto* health = enemyGo->GetComponent<EnemyHealthScript>()) {
+                        health->SetHeavy(true);
+                    }
+                    if (auto* movement = enemyGo->GetComponent<EnemyMovementScript>()) {
+                        movement->SetEnemyType(EnemyMovementScript::EnemyType::HeavyPursuer);
+                    }
+                    if (auto* ai = enemyGo->GetComponent<EnemyAIScript>()) {
+                        ai->ConfigureForHeavy();
+                    }
+                } else if (isFastPrefab) {
+                    Vector3 fastPos = enemyGo->GetPosition();
+                    fastPos.y = EnemyHealthScript::kFastEnemyBaseScale;
+                    enemyGo->SetPosition(fastPos);
+                    if (auto* health = enemyGo->GetComponent<EnemyHealthScript>()) {
+                        health->SetFast(true);
+                    }
+                    if (auto* movement = enemyGo->GetComponent<EnemyMovementScript>()) {
+                        movement->SetEnemyType(EnemyMovementScript::EnemyType::FlyBy);
+                    }
+                    if (auto* ai = enemyGo->GetComponent<EnemyAIScript>()) {
+                        ai->ConfigureForFast();
+                    }
+                } else if (isShooterPrefab) {
+                    if (auto* health = enemyGo->GetComponent<EnemyHealthScript>()) {
+                        health->SetShooter(true);
+                    }
+                    if (auto* movement = enemyGo->GetComponent<EnemyMovementScript>()) {
+                        movement->SetEnemyType(EnemyMovementScript::EnemyType::Ambush);
+                    }
+                    if (auto* ai = enemyGo->GetComponent<EnemyAIScript>()) {
+                        ai->ConfigureForShooter();
+                    }
+                } else if (isBomberPrefab) {
+                    Vector3 bomberPos = enemyGo->GetPosition();
+                    bomberPos.y = EnemyHealthScript::kBomberEnemyBaseScale;
+                    enemyGo->SetPosition(bomberPos);
+                    if (auto* health = enemyGo->GetComponent<EnemyHealthScript>()) {
+                        health->SetBomber(true);
+                    }
+                    if (auto* movement = enemyGo->GetComponent<EnemyMovementScript>()) {
+                        movement->SetEnemyType(EnemyMovementScript::EnemyType::Bomber);
+                    }
+                    if (auto* ai = enemyGo->GetComponent<EnemyAIScript>()) {
+                        ai->ConfigureForBomber();
+                    }
+                } else if (auto* movement = enemyGo->GetComponent<EnemyMovementScript>()) {
                     const int clampedType = std::clamp(enemyType_, kEnemyArchetypeMin, kEnemyArchetypeMax);
                     movement->SetEnemyType(static_cast<EnemyMovementScript::EnemyType>(clampedType));
                 }
@@ -245,6 +311,7 @@ void EnemySpawnPointScript::OnInspectorGUI() {
         "FastEnemy (俊足/突撃敵 - 水色)",
         "Shooter (遠距離/射撃敵 - 緑)",
         "HeavyEnemy (大型/重装敵 - 赤)",
+        "BomberEnemy (遠距離爆弾投擲敵 - 黄橙)",
         "BossEnemy (ボス敵 - 紫)"
     };
     const char* prefabNames[] = {
@@ -252,6 +319,7 @@ void EnemySpawnPointScript::OnInspectorGUI() {
         "FastEnemy",
         "Shooter",
         "HeavyEnemy",
+        "BomberEnemy",
         "BossEnemy"
     };
     constexpr int kOptionCount = static_cast<int>(sizeof(displayNames) / sizeof(displayNames[0]));
@@ -267,13 +335,25 @@ void EnemySpawnPointScript::OnInspectorGUI() {
     if (ImGui::Combo("敵タイプ/プレハブ##PrefabSelect", &currentIdx, displayNames, kOptionCount)) {
         prefabName_ = prefabNames[currentIdx];
         SetBoss(currentIdx == (kOptionCount - 1));
+        if (prefabName_ == kHeavySpawnPrefabName) {
+            SetEnemyType(kEnemyArchetypeHeavyPursuer);
+        } else if (prefabName_ == kFastSpawnPrefabName) {
+            SetEnemyType(kEnemyArchetypeFlyBy);
+        } else if (prefabName_ == kShooterSpawnPrefabName) {
+            SetEnemyType(kEnemyArchetypeAmbush);
+        } else if (prefabName_ == kBomberSpawnPrefabName) {
+            SetEnemyType(kEnemyArchetypeBomber);
+        }
     }
 
     if (!isBoss_) {
         constexpr const char* kArchetypeLabels[] = {
             "0: ParallelChaser (並走強襲)",
             "1: Ambush (待ち伏せ)",
-            "2: FlyBy (突撃すれ違い)"
+            "2: FlyBy (突撃すれ違い)",
+            "3: RushSurround (包囲ラッシュ)",
+            "4: HeavyPursuer (大型重装追跡)",
+            "5: Bomber (遠距離爆弾投擲)"
         };
         constexpr int kArchetypeCount = static_cast<int>(sizeof(kArchetypeLabels) / sizeof(kArchetypeLabels[0]));
         int archetypeIdx = std::clamp(enemyType_, kEnemyArchetypeMin, kEnemyArchetypeMax);

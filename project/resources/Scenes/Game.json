@@ -6,8 +6,8 @@
       "name": "MainCamera",
       "visible": true,
       "transform": {
-        "position": [0, 1.8, 0],
-        "rotation": [-0, 0, 0],
+        "position": [50.684, 44.6133, -14.5851],
+        "rotation": [0.480057, -0.707315, 0],
         "scale": [1, 1, 1]
       },
       "components": [
@@ -75,9 +75,9 @@
       "name": "Player",
       "visible": true,
       "transform": {
-        "position": [0, 0, 0],
+        "position": [0, 0.72, 0],
         "rotation": [0, 0, 0],
-        "scale": [1, 1, 1]
+        "scale": [0.72, 0.72, 0.72]
       },
       "components": [
         {

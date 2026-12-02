@@ -12,6 +12,9 @@ public:
     GameViewWindow();
     ~GameViewWindow() = default;
 
+    /// @brief フレーム開始時に可視性・フォーカス・ホバー状態をリセット（非表示ワークスペース時の残留を防止）
+    static void ResetFrameState();
+
     void Draw(bool* show, bool* isVisible, const char* windowIdSuffix = nullptr);
 
     // ポップ演出（再生・一時停止マーク等）の発火

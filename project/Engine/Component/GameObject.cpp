@@ -247,13 +247,32 @@ namespace {
         }
     }
 
+    int sBatchGpuFlushDepth = 0;
+
     void SyncGPUForDeletion() {
+        if (sBatchGpuFlushDepth > 0) {
+            return;
+        }
         if (auto engine = EngineResource::GetEngine()) {
             if (auto dxCommon = engine->GetDxCommon()) {
                 dxCommon->FlushGPU();
             }
         }
     }
+}
+
+GameObject::ScopedBatchGpuFlushGuard::ScopedBatchGpuFlushGuard() {
+    ++sBatchGpuFlushDepth;
+}
+
+GameObject::ScopedBatchGpuFlushGuard::~ScopedBatchGpuFlushGuard() {
+    if (sBatchGpuFlushDepth > 0) {
+        --sBatchGpuFlushDepth;
+    }
+}
+
+bool GameObject::IsBatchGpuFlushed() {
+    return sBatchGpuFlushDepth > 0;
 }
 
 GameObject::GameObject(const std::string& name) {
@@ -404,7 +423,14 @@ void GameObject::DrawTransparent() {
         }
     }
 
-    // 2. パーティクルコンポーネントを最後に描画
+    // 2. スクリプト等の半透明3Dエフェクト（チャージリング等）を全不透明描画後に描画
+    for (auto& comp : components_) {
+        if (comp && comp->IsActive() && !IsParticleComponent(comp.get())) {
+            comp->DrawTransparent();
+        }
+    }
+
+    // 3. パーティクルコンポーネントを最後に描画
     for (auto& comp : components_) {
         if (comp && comp->IsActive() && IsParticleComponent(comp.get())) {
             comp->Draw();

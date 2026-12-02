@@ -13,6 +13,10 @@
 // ============================================================
 
 inline constexpr const char* kDefaultSpawnPrefabName = "Enemy";
+inline constexpr const char* kFastSpawnPrefabName = "FastEnemy";
+inline constexpr const char* kShooterSpawnPrefabName = "Shooter";
+inline constexpr const char* kHeavySpawnPrefabName = "HeavyEnemy";
+inline constexpr const char* kBomberSpawnPrefabName = "BomberEnemy";
 inline constexpr const char* kBossSpawnPrefabName = "BossEnemy";
 inline constexpr int kDefaultSpawnEnemyCount = 1;
 inline constexpr int kMinSpawnEnemyCount = 1;
@@ -31,8 +35,11 @@ inline constexpr float kDefaultSpawnTriggerAhead = 25.0f;
 inline constexpr int kEnemyArchetypeParallelChaser = 0;
 inline constexpr int kEnemyArchetypeAmbush = 1;
 inline constexpr int kEnemyArchetypeFlyBy = 2;
+inline constexpr int kEnemyArchetypeRushSurround = 3;
+inline constexpr int kEnemyArchetypeHeavyPursuer = 4;
+inline constexpr int kEnemyArchetypeBomber = 5;
 inline constexpr int kEnemyArchetypeMin = 0;
-inline constexpr int kEnemyArchetypeMax = 2;
+inline constexpr int kEnemyArchetypeMax = 5;
 
 // ============================================================
 // 拘束停止円トラップギミック定数

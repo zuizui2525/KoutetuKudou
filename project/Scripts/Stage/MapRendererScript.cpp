@@ -1,24 +1,17 @@
 #include "Scripts/Stage/MapRendererScript.h"
 #include "Scripts/Stage/MapCollisionService.h"
 #include "Scripts/Stage/MapBatchMesh.h"
-#include "Scripts/Stage/RestraintTrapScript.h"
-#include "Scripts/Stage/RestraintRushSpawnerScript.h"
-#include "Scripts/Enemy/EnemySpawnManagerScript.h"
-#include "Scripts/Enemy/EnemySpawnPointScript.h"
-#include "Scripts/Enemy/EnemySpawnZoneVisualScript.h"
+#include "Scripts/Stage/MapGimmickDeployer.h"
 #include "Scripts/Director/GamePhaseControllerScript.h"
 #include "Engine/Component/GameObject.h"
 #include "Engine/Component/Components/BoxColliderComponent.h"
 #include "Engine/Component/ScriptRegistry.h"
 #include "Engine/Debug/DebugEditor.h"
 #include "App/Scene/Core/SceneManager.h"
-#include "App/Scene/Core/Scene.h"
-#include "App/Scene/Core/SceneDirector.h"
 #include "App/Scene/Generic/GenericScene.h"
 #include <algorithm>
 #include <cctype>
 #include <cmath>
-#include <cstdio>
 #include <cstring>
 #include <filesystem>
 #ifdef _USEIMGUI
@@ -28,9 +21,6 @@
 namespace {
     constexpr float kZero = 0.0f;
     constexpr float kHalfFactor = 0.5f;
-    constexpr int kAreaDisplayOffset = 1;
-    constexpr size_t kDisplayIndexOffset = 1;
-    constexpr size_t kGimmickNameBufSize = 96;
     constexpr float kBoundaryWallThickness = 2.0f;
     constexpr float kBoundaryWallHeightBoost = 2.0f;
     constexpr float kFullWidthButton = -1.0f;
@@ -72,7 +62,8 @@ REGISTER_SCRIPT(MapRendererScript);
 
 MapRendererScript::MapRendererScript()
     : ScriptComponent("MapRendererScript")
-    , batchMesh_(std::make_unique<MapBatchMesh>()) {
+    , batchMesh_(std::make_unique<MapBatchMesh>())
+    , gimmickDeployer_(std::make_unique<MapGimmickDeployer>()) {
 }
 
 MapRendererScript::~MapRendererScript() {
@@ -81,7 +72,13 @@ MapRendererScript::~MapRendererScript() {
         batchMesh_->Release();
     }
     boundaryColliders_.clear();
-    spawnedGimmickUuids_.clear();
+    if (gimmickDeployer_) {
+        gimmickDeployer_->ResetTracking();
+    }
+}
+
+size_t MapRendererScript::GetSpawnedGimmickCount() const {
+    return gimmickDeployer_ ? gimmickDeployer_->GetDeployedCount() : 0;
 }
 
 void MapRendererScript::RegisterInstance() {
@@ -284,133 +281,17 @@ void MapRendererScript::ClearBoundaryColliders() {
 }
 
 void MapRendererScript::RebuildGimmicksFromMapGrid() {
-    ClearSpawnedGimmicks();
-    if (!spawnGimmicks_ || !owner_) return;
-
-    auto* scene = dynamic_cast<GenericScene*>(SceneManager::GetInstance()->GetCurrentScene());
-    if (!scene) return;
-
-    const Vector3 basePos = owner_->GetPosition();
-    const int areaIndex = ResolveAreaIndex();
-
-    bool showZones = true;
-    if (auto* director = scene->GetDirector()) {
-        if (auto* spawnMgr = director->GetScript<EnemySpawnManagerScript>()) {
-            showZones = spawnMgr->IsAllHazardZonesVisible();
-        }
+    if (!gimmickDeployer_) return;
+    if (!spawnGimmicks_ || !owner_) {
+        gimmickDeployer_->ClearDeployed();
+        return;
     }
-
-    char nameBuf[kGimmickNameBufSize];
-
-    // 1. 敵スポーン地点の自動展開
-    for (size_t i = 0; i < mapGrid_.enemySpawns.size(); ++i) {
-        const auto& spData = mapGrid_.enemySpawns[i];
-        const Vector3 worldPos = {
-            basePos.x + spData.localPos.x,
-            basePos.y + spData.localPos.y,
-            basePos.z + spData.localPos.z
-        };
-
-        snprintf(nameBuf, sizeof(nameBuf), "MapSpawn_Area%d_%s_%02zu",
-            areaIndex + kAreaDisplayOffset,
-            spData.isBoss ? "Boss" : "Enemy",
-            i + kDisplayIndexOffset);
-
-        auto spawnObj = std::make_unique<GameObject>(nameBuf);
-        spawnObj->SetTransient(true);
-        spawnObj->SetPosition(worldPos);
-
-        auto* spScript = spawnObj->AddComponent<EnemySpawnPointScript>();
-        auto* visualScript = spawnObj->AddComponent<EnemySpawnZoneVisualScript>();
-        if (spScript) {
-            spScript->SetBoss(spData.isBoss);
-            spScript->SetPrefabName(spData.prefabName.empty() ? kDefaultSpawnPrefabName : spData.prefabName);
-            spScript->SetTargetArea(areaIndex);
-            spScript->SetCount(spData.isBoss ? kMinSpawnEnemyCount : spData.count);
-            spScript->SetSpawnRadius(spData.spawnRadius);
-            spScript->SetSpreadRadius(spData.spreadRadius);
-            spScript->SetUseCircleRadiusTrigger(spData.useCircleTrigger);
-            spScript->SetTriggerMarginRadius(spData.triggerMarginRadius);
-            spScript->SetTriggerZ((std::max)(kZero, basePos.z + spData.triggerLocalZ));
-            spScript->SetEnemyType(spData.enemyType);
-        }
-        if (visualScript) {
-            visualScript->SetShowHazardZone(showZones);
-        }
-
-        spawnedGimmickUuids_.push_back(spawnObj->GetUUID());
-        scene->AddGameObject(std::move(spawnObj));
-    }
-
-    // 2. 拘束停止円・ラッシュトラップの自動展開
-    for (size_t i = 0; i < mapGrid_.restraintTraps.size(); ++i) {
-        const auto& trapData = mapGrid_.restraintTraps[i];
-        const Vector3 worldPos = {
-            basePos.x + trapData.localPos.x,
-            basePos.y + trapData.localPos.y,
-            basePos.z + trapData.localPos.z
-        };
-
-        snprintf(nameBuf, sizeof(nameBuf), "MapTrap_Area%d_%02zu",
-            areaIndex + kAreaDisplayOffset,
-            i + kDisplayIndexOffset);
-
-        auto trapObj = std::make_unique<GameObject>(nameBuf);
-        trapObj->SetTransient(true);
-        trapObj->SetPosition(worldPos);
-
-        if (auto* rushSpawner = trapObj->AddComponent<RestraintRushSpawnerScript>()) {
-            rushSpawner->SetRushEnabled(trapData.triggerRush);
-            rushSpawner->SetRushEnemyCount(trapData.rushEnemyCount);
-        }
-        if (auto* trapScript = trapObj->AddComponent<RestraintTrapScript>()) {
-            trapScript->SetTargetArea(areaIndex);
-            trapScript->SetTrapRadius(trapData.trapRadius);
-            trapScript->SetTriggerRushOnActivate(trapData.triggerRush);
-            trapScript->SetRushEnemyCount(trapData.rushEnemyCount);
-            trapScript->SetAutoCalcDurationByEnemyCount(trapData.autoCalcDuration);
-            trapScript->SetDurationPerEnemySec(trapData.durationPerEnemySec);
-            if (!trapData.triggerRush || !trapData.autoCalcDuration) {
-                trapScript->SetRestraintDurationSec(trapData.restraintDurationSec);
-            }
-        }
-
-        spawnedGimmickUuids_.push_back(trapObj->GetUUID());
-        scene->AddGameObject(std::move(trapObj));
-    }
-
-    NotifySpawnManagerRefresh();
+    gimmickDeployer_->DeployFromMapGrid(mapGrid_, owner_->GetPosition(), ResolveAreaIndex());
 }
 
 void MapRendererScript::ClearSpawnedGimmicks() {
-    if (spawnedGimmickUuids_.empty()) return;
-
-    auto* scene = dynamic_cast<GenericScene*>(SceneManager::GetInstance()->GetCurrentScene());
-    if (scene) {
-        // UUID 照合で現存オブジェクトのみを収集し、手動削除済みオブジェクトへのダングリング参照を完全防止
-        std::vector<GameObject*> toDestroy;
-        for (const auto& obj : scene->GetGameObjects()) {
-            if (!obj) continue;
-            const std::string& uuid = obj->GetUUID();
-            if (std::find(spawnedGimmickUuids_.begin(), spawnedGimmickUuids_.end(), uuid) != spawnedGimmickUuids_.end()) {
-                toDestroy.push_back(obj.get());
-            }
-        }
-        for (auto* obj : toDestroy) {
-            scene->DestroyGameObject(obj);
-        }
-    }
-
-    spawnedGimmickUuids_.clear();
-    NotifySpawnManagerRefresh();
-}
-
-void MapRendererScript::NotifySpawnManagerRefresh() const {
-    auto* scene = dynamic_cast<Scene*>(SceneManager::GetInstance()->GetCurrentScene());
-    if (scene && scene->GetDirector()) {
-        if (auto* spawnMgr = scene->GetDirector()->GetScript<EnemySpawnManagerScript>()) {
-            spawnMgr->RefreshSpawnPoints();
-        }
+    if (gimmickDeployer_) {
+        gimmickDeployer_->ClearDeployed();
     }
 }
 
@@ -452,6 +333,51 @@ Vector3 MapRendererScript::GetBuildingPushout(const Vector3& worldPos, float rad
         totalPushout.z += gridPush.z;
     }
     return totalPushout;
+}
+
+bool MapRendererScript::HasLineOfSightXZ(const Vector3& fromWorld, const Vector3& toWorld, float radius) {
+    for (auto* renderer : sInstances_) {
+        if (!renderer || !renderer->isMapLoaded_) continue;
+        auto* owner = renderer->GetOwner();
+        Vector3 basePos = owner ? owner->GetPosition() : kZeroVec3;
+        if (!MapCollisionService::HasDirectLineOfSight(renderer->mapGrid_, basePos, fromWorld, toWorld, radius)) {
+            return false;
+        }
+    }
+    return true;
+}
+
+bool MapRendererScript::TryGetNextNavigationWaypoint(const Vector3& fromWorld, const Vector3& toWorld, Vector3& outNextWorld) {
+    MapRendererScript* bestRenderer = nullptr;
+    float bestDistZ = kZero;
+
+    for (auto* renderer : sInstances_) {
+        if (!renderer || !renderer->isMapLoaded_) continue;
+        auto* owner = renderer->GetOwner();
+        Vector3 basePos = owner ? owner->GetPosition() : kZeroVec3;
+        const Vector3 worldMin = MapCollisionService::ComputeWorldMin(renderer->mapGrid_, basePos);
+        const Vector3 worldMax = MapCollisionService::ComputeWorldMax(renderer->mapGrid_, basePos);
+
+        // fromWorld を直接包含するエリアがあれば最優先で採用
+        if (fromWorld.z >= worldMin.z && fromWorld.z <= worldMax.z) {
+            bestRenderer = renderer;
+            break;
+        }
+
+        const float distZ = std::abs(fromWorld.z - basePos.z);
+        if (!bestRenderer || distZ < bestDistZ) {
+            bestRenderer = renderer;
+            bestDistZ = distZ;
+        }
+    }
+
+    if (!bestRenderer) {
+        return false;
+    }
+
+    auto* owner = bestRenderer->GetOwner();
+    Vector3 basePos = owner ? owner->GetPosition() : kZeroVec3;
+    return MapCollisionService::ComputeNextPathWaypoint(bestRenderer->mapGrid_, basePos, fromWorld, toWorld, outNextWorld);
 }
 
 void MapRendererScript::OnInspectorGUI() {
@@ -505,7 +431,7 @@ void MapRendererScript::OnInspectorGUI() {
         ImGui::Text("結合バッチ頂点数: %u (Drawコール: 1回)", vertCount);
         ImGui::Text("外枠コライダー数: %zu 個 (軽量化済み)", boundaryColliders_.size());
         ImGui::Text("展開済みギミック: 敵 %zu / トラップ %zu (計 %zu 個)",
-            mapGrid_.enemySpawns.size(), mapGrid_.restraintTraps.size(), spawnedGimmickUuids_.size());
+            mapGrid_.enemySpawns.size(), mapGrid_.restraintTraps.size(), GetSpawnedGimmickCount());
     } else {
         ImGui::TextColored(kStatusErrColor, "状態: 未ロード");
     }

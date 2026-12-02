@@ -45,6 +45,25 @@ Object3DDrawer* Object3DDrawer::GetInstance() {
     return &instance;
 }
 
+void Object3DDrawer::SetBufferOverrides(
+    D3D12_GPU_VIRTUAL_ADDRESS cameraAddr,
+    D3D12_GPU_VIRTUAL_ADDRESS dirLightAddr,
+    D3D12_GPU_VIRTUAL_ADDRESS pointLightAddr,
+    D3D12_GPU_VIRTUAL_ADDRESS spotLightAddr
+) {
+    overrideCameraAddr_ = cameraAddr;
+    overrideDirLightAddr_ = dirLightAddr;
+    overridePointLightAddr_ = pointLightAddr;
+    overrideSpotLightAddr_ = spotLightAddr;
+}
+
+void Object3DDrawer::ClearBufferOverrides() {
+    overrideCameraAddr_ = 0;
+    overrideDirLightAddr_ = 0;
+    overridePointLightAddr_ = 0;
+    overrideSpotLightAddr_ = 0;
+}
+
 bool Object3DDrawer::PrepareDraw(
     Object3D* object,
     const D3D12_VERTEX_BUFFER_VIEW& vbView,
@@ -88,16 +107,32 @@ bool Object3DDrawer::PrepareDraw(
     outCommandList->SetGraphicsRootConstantBufferView(kRootParamIndexMaterial, object->GetMaterialResource()->GetGPUVirtualAddress());
 
     auto cameraMgr = CameraResource::GetCameraManager();
-    if (cameraMgr) {
-        outCommandList->SetGraphicsRootConstantBufferView(kRootParamIndexCamera, cameraMgr->GetGPUVirtualAddress());
+    const D3D12_GPU_VIRTUAL_ADDRESS cameraAddr = (overrideCameraAddr_ != 0)
+        ? overrideCameraAddr_
+        : (cameraMgr ? cameraMgr->GetGPUVirtualAddress() : 0);
+    if (cameraAddr != 0) {
+        outCommandList->SetGraphicsRootConstantBufferView(kRootParamIndexCamera, cameraAddr);
     }
 
     // ライティング定数バッファ設定
     auto lightMgr = LightResource::GetLightManager();
-    if (lightMgr) {
-        outCommandList->SetGraphicsRootConstantBufferView(kRootParamIndexDirLight, lightMgr->GetDirectionalLightGroupAddress());
-        outCommandList->SetGraphicsRootConstantBufferView(kRootParamIndexPointLight, lightMgr->GetPointLightGroupAddress());
-        outCommandList->SetGraphicsRootConstantBufferView(kRootParamIndexSpotLight, lightMgr->GetSpotLightGroupAddress());
+    const D3D12_GPU_VIRTUAL_ADDRESS dirLightAddr = (overrideDirLightAddr_ != 0)
+        ? overrideDirLightAddr_
+        : (lightMgr ? lightMgr->GetDirectionalLightGroupAddress() : 0);
+    const D3D12_GPU_VIRTUAL_ADDRESS pointLightAddr = (overridePointLightAddr_ != 0)
+        ? overridePointLightAddr_
+        : (lightMgr ? lightMgr->GetPointLightGroupAddress() : 0);
+    const D3D12_GPU_VIRTUAL_ADDRESS spotLightAddr = (overrideSpotLightAddr_ != 0)
+        ? overrideSpotLightAddr_
+        : (lightMgr ? lightMgr->GetSpotLightGroupAddress() : 0);
+    if (dirLightAddr != 0) {
+        outCommandList->SetGraphicsRootConstantBufferView(kRootParamIndexDirLight, dirLightAddr);
+    }
+    if (pointLightAddr != 0) {
+        outCommandList->SetGraphicsRootConstantBufferView(kRootParamIndexPointLight, pointLightAddr);
+    }
+    if (spotLightAddr != 0) {
+        outCommandList->SetGraphicsRootConstantBufferView(kRootParamIndexSpotLight, spotLightAddr);
     }
 
     // テクスチャ設定
@@ -253,16 +288,32 @@ bool Object3DDrawer::PrepareDrawHandle(
     outCommandList->SetGraphicsRootConstantBufferView(kRootParamIndexMaterial, object->GetMaterialResource()->GetGPUVirtualAddress());
 
     auto cameraMgr = CameraResource::GetCameraManager();
-    if (cameraMgr) {
-        outCommandList->SetGraphicsRootConstantBufferView(kRootParamIndexCamera, cameraMgr->GetGPUVirtualAddress());
+    const D3D12_GPU_VIRTUAL_ADDRESS cameraAddr = (overrideCameraAddr_ != 0)
+        ? overrideCameraAddr_
+        : (cameraMgr ? cameraMgr->GetGPUVirtualAddress() : 0);
+    if (cameraAddr != 0) {
+        outCommandList->SetGraphicsRootConstantBufferView(kRootParamIndexCamera, cameraAddr);
     }
 
     // ライティング定数バッファ設定
     auto lightMgr = LightResource::GetLightManager();
-    if (lightMgr) {
-        outCommandList->SetGraphicsRootConstantBufferView(kRootParamIndexDirLight, lightMgr->GetDirectionalLightGroupAddress());
-        outCommandList->SetGraphicsRootConstantBufferView(kRootParamIndexPointLight, lightMgr->GetPointLightGroupAddress());
-        outCommandList->SetGraphicsRootConstantBufferView(kRootParamIndexSpotLight, lightMgr->GetSpotLightGroupAddress());
+    const D3D12_GPU_VIRTUAL_ADDRESS dirLightAddr = (overrideDirLightAddr_ != 0)
+        ? overrideDirLightAddr_
+        : (lightMgr ? lightMgr->GetDirectionalLightGroupAddress() : 0);
+    const D3D12_GPU_VIRTUAL_ADDRESS pointLightAddr = (overridePointLightAddr_ != 0)
+        ? overridePointLightAddr_
+        : (lightMgr ? lightMgr->GetPointLightGroupAddress() : 0);
+    const D3D12_GPU_VIRTUAL_ADDRESS spotLightAddr = (overrideSpotLightAddr_ != 0)
+        ? overrideSpotLightAddr_
+        : (lightMgr ? lightMgr->GetSpotLightGroupAddress() : 0);
+    if (dirLightAddr != 0) {
+        outCommandList->SetGraphicsRootConstantBufferView(kRootParamIndexDirLight, dirLightAddr);
+    }
+    if (pointLightAddr != 0) {
+        outCommandList->SetGraphicsRootConstantBufferView(kRootParamIndexPointLight, pointLightAddr);
+    }
+    if (spotLightAddr != 0) {
+        outCommandList->SetGraphicsRootConstantBufferView(kRootParamIndexSpotLight, spotLightAddr);
     }
 
     // 指定されたテクスチャハンドルを設定

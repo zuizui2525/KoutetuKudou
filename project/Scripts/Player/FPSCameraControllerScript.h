@@ -22,15 +22,15 @@ public:
     void TriggerShake();
 
     /// <summary>
-    /// 追従対象（自機）の現在座標およびレール進行方向接線ベクトルに基づき、
-    /// マウス連動視線トラッキング、視線スムージング、カメラ座標・回転を更新します。
+    /// 追従対象（自機）の現在座標および進行方向ベクトルに基づき、
+    /// ルートカーブに影響されない独立ワールドエイム視点および死亡シネマティックカメラを更新します。
     /// </summary>
     /// <param name="targetPos">自機の3Dワールド座標</param>
-    /// <param name="tangent">自機の走行進行方向ベクトル</param>
+    /// <param name="tangent">自機の走行進行方向ベクトル（初期向き・死亡正面演出用）</param>
     void UpdateFollow(const Vector3& targetPos, const Vector3& tangent);
 
-    float GetCameraYawOffset() const { return cameraYawOffset_; }
-    float GetCameraPitchOffset() const { return cameraPitchOffset_; }
+    float GetCameraYawOffset() const { return worldAimYaw_; }
+    float GetCameraPitchOffset() const { return worldAimPitch_; }
     float GetMouseSensitivity() const { return mouseSensitivity_; }
     void SetMouseSensitivity(float sens) { mouseSensitivity_ = sens; }
 
@@ -61,12 +61,13 @@ private:
 
     // メンバ変数
     float cameraUpHeight_ = kCameraUpHeight;
-    float cameraYawOffset_ = 0.0f;
-    float cameraPitchOffset_ = 0.0f;
+    float worldAimYaw_ = 0.0f;       // ルート接線から独立したワールド空間Yaw (rad)
+    float worldAimPitch_ = 0.0f;     // ルート接線から独立したワールド空間Pitch (rad)
+    float playStartBaseYaw_ = 0.0f;  // 走行開始時の基準Yaw（画面端追従モード用）
+    bool hasInitializedWorldAim_ = false;
     float mouseSensitivity_ = kDefaultMouseSensitivity;
     bool useDirectAim_ = true; // APEXスタイル: マウス移動量によるダイレクトエイム
     int shakeTimer_ = 0;
-    Vector3 prevLookTangent_ = { 0.0f, 0.0f, 1.0f };
     bool enableLean_ = false;
     bool enableMouseTracking_ = true;
 

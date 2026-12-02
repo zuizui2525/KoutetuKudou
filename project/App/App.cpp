@@ -167,6 +167,10 @@ void App::Run() {
     }
 #endif
 
+    // --- エディター・ゲーム共通の入力とログ更新（再生状態・ワークスペースに関係なく毎フレーム実行） ---
+    input_->Update();
+    Log::Update(deltaTime);
+
     bool isPaused = false;
     bool isGameViewVisible = false;
 
@@ -279,10 +283,7 @@ void App::Run() {
 #endif
 
 
-    // --- 更新 ---
-
-    input_->Update();
-    
+    // --- シーン遷移・更新 ---
     // シーン遷移予約がある場合は、即座にシーン切り替えを実行する
     bool sceneChanged = SceneManager::GetInstance()->ProcessPendingSceneChange();
     if (sceneChanged) {
@@ -315,14 +316,13 @@ void App::Run() {
 
     if (!hasMainViewport) {
         // 【GameView も SceneView も存在しないページ (Map Studio, Particle Studio 等)】
-        // ユーザー要望: ゲームのウィンドウとシーンのウィンドウがないページの時はゲームのアップデートを動かさない
-        // ゲームロジック、敵・プレイヤーの行動、物理、エフェクト等の更新をスキップしつつ、カメラとライトの定数バッファを確実に同期
+        // ゲームのウィンドウとシーンのウィンドウがないページではゲーム進行を停止し、
+        // カメラとライトの定数バッファ同期のみ行う（エディタ各ウィンドウ自体は再生/停止に関係なく常時稼働）
         cameraMgr_->Update();
         lightMgr_->Update();
     } else if (!isPaused) {
         // 【GameView または SceneView があり、再生中 (!isPaused)】
         lightMgr_->Update();
-        Log::Update(deltaTime);
         EffectManager::GetInstance()->Update();
         SceneManager::GetInstance()->Update();
 

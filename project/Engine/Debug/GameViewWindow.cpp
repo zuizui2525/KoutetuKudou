@@ -22,10 +22,15 @@ namespace {
 
 GameViewWindow::GameViewWindow() = default;
 
-void GameViewWindow::Draw(bool* show, bool* isVisible, const char* windowIdSuffix) {
-    *isVisible = false;
+void GameViewWindow::ResetFrameState() {
     sIsGameViewVisible_ = false;
     sIsGameViewFocused_ = false;
+    sIsMouseOnGameView_ = false;
+}
+
+void GameViewWindow::Draw(bool* show, bool* isVisible, const char* windowIdSuffix) {
+    *isVisible = false;
+    ResetFrameState();
     
     std::string windowTitle = "ゲーム画面###Game View";
     if (windowIdSuffix && windowIdSuffix[0] != '\0') {

@@ -5,6 +5,7 @@
 #include "Scripts/Director/DrawRouteCameraScript.h"
 #include "Scripts/Director/AreaClearCinematicScript.h"
 #include "Engine/Component/GameObject.h"
+#include "Engine/Component/Components/CameraComponent.h"
 #include "Engine/Component/ScriptRegistry.h"
 #include "Engine/Input/Input.h"
 #include "Engine/Base/BaseResource.h"
@@ -30,10 +31,11 @@ FPSCameraControllerScript::~FPSCameraControllerScript() {
 }
 
 void FPSCameraControllerScript::Awake() {
-    cameraYawOffset_ = 0.0f;
-    cameraPitchOffset_ = 0.0f;
+    worldAimYaw_ = 0.0f;
+    worldAimPitch_ = 0.0f;
+    playStartBaseYaw_ = 0.0f;
+    hasInitializedWorldAim_ = false;
     shakeTimer_ = 0;
-    prevLookTangent_ = { 0.0f, 0.0f, 1.0f };
     deathCinematicProgress_ = 0.0f;
 }
 
@@ -70,17 +72,46 @@ void FPSCameraControllerScript::OnUpdate() {
 }
 
 namespace {
+    constexpr float kZero = 0.0f;
+    constexpr float kOne = 1.0f;
     constexpr float kEpsilon = 0.0001f;
-    constexpr float kRandCenterOffset = 0.5f;     // 乱数の中心化オフセット
+    constexpr float kDeathCinematicEpsilon = 0.001f;
+    constexpr float kRandCenterOffset = 0.5f;      // 乱数の中心化オフセット
     constexpr float kPi = 3.1415926535f;
     constexpr float kTwoPi = 6.283185307f;
     constexpr float kNormalizedCenterScale = 0.5f; // 画面半分スケール係数
+    constexpr float kInspectorHeightDragSpeed = 0.02f;
+    constexpr float kInspectorMinHeight = -1.0f;
+    constexpr float kInspectorMaxHeight = 3.0f;
+
+    float NormalizeAngleRad(float angle) {
+        while (angle > kPi) angle -= kTwoPi;
+        while (angle < -kPi) angle += kTwoPi;
+        return angle;
+    }
+
+    float ComputeHorizontalYaw(const Vector3& dir) {
+        const float horizLenSq = dir.x * dir.x + dir.z * dir.z;
+        if (horizLenSq <= kEpsilon * kEpsilon) {
+            return kZero;
+        }
+        return NormalizeAngleRad(std::atan2(dir.x, dir.z));
+    }
+
+    Vector3 ComputeAimForward(float pitch, float yaw) {
+        const float cosPitch = std::cos(pitch);
+        return {
+            std::sin(yaw) * cosPitch,
+            -std::sin(pitch),
+            std::cos(yaw) * cosPitch
+        };
+    }
 }
 
 /// <summary>
-/// 自機の位置と進行ベクトルに同期してFPSカメラの位置と注視回転を更新します。
-/// 【APEXスタイル】マウスの相対移動量 (Delta) に応じた360度ダイレクト視線旋回、
-/// 通常時の一人称視点、死亡時の自機正面回り込みシネマティックカメラワークを実行します。
+/// 自機の位置に追従しつつ、ルートカーブに影響されない独立ワールド空間エイムでカメラを更新します。
+/// 【APEXスタイル】マウスの相対移動量 (Delta) のみで360度ダイレクト旋回し、
+/// 走行ルートの曲がりによる照準ズレを完全に排除します。
 /// </summary>
 void FPSCameraControllerScript::UpdateFollow(const Vector3& targetPos, const Vector3& tangent) {
     auto* input = InputResource::GetInput();
@@ -98,12 +129,12 @@ void FPSCameraControllerScript::UpdateFollow(const Vector3& targetPos, const Vec
     }
 
     if (isMelting) {
-        deathCinematicProgress_ += (1.0f - deathCinematicProgress_) * kDeathCameraLerpSpeed;
+        deathCinematicProgress_ += (kOne - deathCinematicProgress_) * kDeathCameraLerpSpeed;
     } else {
-        deathCinematicProgress_ = 0.0f;
+        deathCinematicProgress_ = kZero;
     }
 
-    // 2. マウスおよびキー入力による首振り制御（走行戦闘中のみ有効、エリアクリア演出中・ルート描画中・レベルアップ選択中は制御を委譲/停止）
+    // 2. フェーズに応じた制御切替（DrawRoute / エリアクリア / レベルアップ選択中）
     bool isClearing = false;
     bool isDrawRoute = false;
     bool isLevelUpChoosing = false;
@@ -117,6 +148,7 @@ void FPSCameraControllerScript::UpdateFollow(const Vector3& targetPos, const Vec
 
     if (isDrawRoute) {
         UpdateCursorLock(false);
+        hasInitializedWorldAim_ = false;
         // ルート手書きフェーズ中は DrawRouteCameraScript が算出した展望／自由カメラ座標・回転を owner_ へ同期
         if (auto* drawCam = DrawRouteCameraScript::GetInstance()) {
             owner_->SetPosition(drawCam->GetCameraPosition());
@@ -127,6 +159,7 @@ void FPSCameraControllerScript::UpdateFollow(const Vector3& targetPos, const Vec
 
     if (isClearing) {
         UpdateCursorLock(false);
+        hasInitializedWorldAim_ = false;
         // エリアクリア演出中は AreaClearCinematicScript が算出したシネマティックカメラ座標・回転を owner_ へ確実に反映
         if (auto* areaClear = AreaClearCinematicScript::GetInstance()) {
             owner_->SetPosition(areaClear->GetCameraPosition());
@@ -136,99 +169,101 @@ void FPSCameraControllerScript::UpdateFollow(const Vector3& targetPos, const Vec
     }
 
     if (isLevelUpChoosing) {
-        // レベルアップ3択カード選択中はカーソルロックを解除し、視点回転を一時停止
+        // レベルアップ3択カード選択中はカーソルロックのみ解除し、現在のワールド視線角を保持
         UpdateCursorLock(false);
         return;
     }
 
-    bool isPlaying = (!isMelting && isAutoMoving && useDirectAim_);
+    const bool isPlaying = (!isMelting && isAutoMoving && useDirectAim_);
     UpdateCursorLock(isPlaying);
 
+    // 3. ワールド基準エイム角の初期化＆マウス入力反映（ルート接線の変化は一切加算しない）
     if (!isMelting && isAutoMoving) {
+        if (!hasInitializedWorldAim_) {
+            const float initialYaw = ComputeHorizontalYaw(tangent);
+            worldAimYaw_ = initialYaw;
+            worldAimPitch_ = kZero;
+            playStartBaseYaw_ = initialYaw;
+            hasInitializedWorldAim_ = true;
+        }
+
         if (enableMouseTracking_ && input) {
             if (useDirectAim_) {
-                // 【APEXスタイル】マウスの移動デルタ（Delta X, Delta Y）によるダイレクト視点旋回
-                float deltaX = input->GetMouseDeltaX();
-                float deltaY = input->GetMouseDeltaY();
+                // マウス移動デルタのみで独立ワールド空間の Yaw / Pitch を更新
+                const float deltaX = input->GetMouseDeltaX();
+                const float deltaY = input->GetMouseDeltaY();
 
-                // 水平旋回 (Yaw: 左右360度制限なし、角度を [-π, π] に正規化)
-                cameraYawOffset_ += deltaX * mouseSensitivity_;
-                while (cameraYawOffset_ > kPi) cameraYawOffset_ -= kTwoPi;
-                while (cameraYawOffset_ < -kPi) cameraYawOffset_ += kTwoPi;
-
-                // 垂直旋回 (Pitch: 上下最大±75度で裏返り防止)
-                // マウス手前引き (deltaY > 0) で下向き見下ろし、前へ押し出し (deltaY < 0) で上向き見上げ
-                cameraPitchOffset_ += deltaY * mouseSensitivity_;
-                cameraPitchOffset_ = std::clamp(cameraPitchOffset_, -kMaxPitchLimit, kMaxPitchLimit);
+                worldAimYaw_ = NormalizeAngleRad(worldAimYaw_ + deltaX * mouseSensitivity_);
+                worldAimPitch_ = std::clamp(worldAimPitch_ + deltaY * mouseSensitivity_, -kMaxPitchLimit, kMaxPitchLimit);
             } else {
-                // 画面端カーソル追従モード
+                // 画面端カーソル追従モード（走行開始時の基準向きに対して操作）
                 Vector2 viewSize = GameViewWindow::GetGameViewSize();
                 Vector2 mousePos = GameViewWindow::GetMousePosition();
 
-                if (viewSize.x > 0.0f && viewSize.y > 0.0f) {
-                    float halfW = viewSize.x * kNormalizedCenterScale;
-                    float halfH = viewSize.y * kNormalizedCenterScale;
-                    float nx = std::clamp((mousePos.x - halfW) / halfW, -1.0f, 1.0f);
-                    float ny = std::clamp((mousePos.y - halfH) / halfH, -1.0f, 1.0f);
+                if (viewSize.x > kZero && viewSize.y > kZero) {
+                    const float halfW = viewSize.x * kNormalizedCenterScale;
+                    const float halfH = viewSize.y * kNormalizedCenterScale;
+                    const float nx = std::clamp((mousePos.x - halfW) / halfW, -kOne, kOne);
+                    const float ny = std::clamp((mousePos.y - halfH) / halfH, -kOne, kOne);
 
-                    float signX = (nx >= 0.0f) ? 1.0f : -1.0f;
-                    float curvedX = signX * std::pow(std::abs(nx), kAimCurveExponent);
-                    float targetYaw = curvedX * kCameraYawLimitHalf;
+                    const float signX = (nx >= kZero) ? kOne : -kOne;
+                    const float curvedX = signX * std::pow(std::abs(nx), kAimCurveExponent);
+                    const float targetYaw = NormalizeAngleRad(playStartBaseYaw_ + curvedX * kCameraYawLimitHalf);
 
-                    float signY = (ny >= 0.0f) ? 1.0f : -1.0f;
-                    float curvedY = signY * std::pow(std::abs(ny), kAimCurveExponent);
-                    float targetPitch = curvedY * kCameraPitchLimit;
+                    const float signY = (ny >= kZero) ? kOne : -kOne;
+                    const float curvedY = signY * std::pow(std::abs(ny), kAimCurveExponent);
+                    const float targetPitch = curvedY * kCameraPitchLimit;
 
-                    cameraYawOffset_ += (targetYaw - cameraYawOffset_) * kMouseTrackSmoothSpeed;
-                    cameraPitchOffset_ += (targetPitch - cameraPitchOffset_) * kMouseTrackSmoothSpeed;
+                    const float yawDiff = NormalizeAngleRad(targetYaw - worldAimYaw_);
+                    worldAimYaw_ = NormalizeAngleRad(worldAimYaw_ + yawDiff * kMouseTrackSmoothSpeed);
+                    worldAimPitch_ += (targetPitch - worldAimPitch_) * kMouseTrackSmoothSpeed;
                 }
             }
         }
-    } else {
-        // 走行前（線引き中）、待機中、または死亡演出中は正面へスムーズに戻す
-        cameraYawOffset_ += (0.0f - cameraYawOffset_) * kCameraYawReturnSpeed;
-        cameraPitchOffset_ += (0.0f - cameraPitchOffset_) * kCameraYawReturnSpeed;
+    } else if (!isMelting) {
+        // カウントダウン・走行開始待機中はスタート進行方向へ整列させておき、走行開始と同時にそのままエイム開始
+        const float startYaw = ComputeHorizontalYaw(tangent);
+        worldAimYaw_ = startYaw;
+        worldAimPitch_ = kZero;
+        playStartBaseYaw_ = startYaw;
+        hasInitializedWorldAim_ = false;
     }
 
-    // 3. 注視方向ベクトルのスムージング
-    prevLookTangent_.x += (tangent.x - prevLookTangent_.x) * kLookSmoothFactor;
-    prevLookTangent_.y += (tangent.y - prevLookTangent_.y) * kLookSmoothFactor;
-    prevLookTangent_.z += (tangent.z - prevLookTangent_.z) * kLookSmoothFactor;
-
-    // 4. 通常時の一人称カメラ座標および注視点
-    Vector3 normalCamPos = { targetPos.x, targetPos.y + cameraUpHeight_, targetPos.z };
-    Vector3 normalLookAt = {
-        normalCamPos.x + prevLookTangent_.x * kCameraLookAhead,
-        normalCamPos.y + prevLookTangent_.y * kCameraLookAhead,
-        normalCamPos.z + prevLookTangent_.z * kCameraLookAhead
+    // 4. 通常時の一人称カメラ座標および現在ワールド視線ベースの注視点
+    const Vector3 normalCamPos = { targetPos.x, targetPos.y + cameraUpHeight_, targetPos.z };
+    const Vector3 aimForward = ComputeAimForward(worldAimPitch_, worldAimYaw_);
+    const Vector3 normalLookAt = {
+        normalCamPos.x + aimForward.x * kCameraLookAhead,
+        normalCamPos.y + aimForward.y * kCameraLookAhead,
+        normalCamPos.z + aimForward.z * kCameraLookAhead
     };
 
     Vector3 camPos = normalCamPos;
     Vector3 lookAtTarget = normalLookAt;
 
     // 5. 死亡シネマティックカメラの算出（円弧状に回り込んで正面から自機を注視）
-    if (deathCinematicProgress_ > 0.001f) {
-        float t = deathCinematicProgress_;
+    if (deathCinematicProgress_ > kDeathCinematicEpsilon) {
+        const float t = deathCinematicProgress_;
 
         // 進行方向の右方向ベクトル (XZ平面)
-        Vector3 rightVec = { tangent.z, 0.0f, -tangent.x };
-        float rightLen = std::sqrt(rightVec.x * rightVec.x + rightVec.z * rightVec.z);
+        Vector3 rightVec = { tangent.z, kZero, -tangent.x };
+        const float rightLen = std::sqrt(rightVec.x * rightVec.x + rightVec.z * rightVec.z);
         if (rightLen > kEpsilon) {
             rightVec.x /= rightLen;
             rightVec.z /= rightLen;
         } else {
-            rightVec = { 1.0f, 0.0f, 0.0f };
+            rightVec = { kOne, kZero, kZero };
         }
 
         // 正面カメラの目標座標 (自機前方 + 目線の高さ)
-        Vector3 frontCamPos = {
+        const Vector3 frontCamPos = {
             targetPos.x + tangent.x * kDeathCameraFrontDist,
             targetPos.y + kDeathCameraFrontHeight,
             targetPos.z + tangent.z * kDeathCameraFrontDist
         };
 
         // 自機の側方を円弧状に回り込むアーク膨らみ
-        float sideArc = std::sin(t * kPi) * kDeathCameraSideSwing;
+        const float sideArc = std::sin(t * kPi) * kDeathCameraSideSwing;
 
         camPos = {
             normalCamPos.x + (frontCamPos.x - normalCamPos.x) * t + rightVec.x * sideArc,
@@ -237,7 +272,7 @@ void FPSCameraControllerScript::UpdateFollow(const Vector3& targetPos, const Vec
         };
 
         // 死亡シネマティック時の注視目標点（自機中心）
-        Vector3 deathLookAt = {
+        const Vector3 deathLookAt = {
             targetPos.x,
             targetPos.y + kDeathTargetCenterHeight,
             targetPos.z
@@ -253,25 +288,33 @@ void FPSCameraControllerScript::UpdateFollow(const Vector3& targetPos, const Vec
     // 6. 被弾シェイク演出
     if (shakeTimer_ > 0) {
         shakeTimer_--;
-        float rx = (static_cast<float>(rand()) / RAND_MAX - kRandCenterOffset) * kShakeIntensity;
-        float ry = (static_cast<float>(rand()) / RAND_MAX - kRandCenterOffset) * kShakeIntensity;
+        const float rx = (static_cast<float>(rand()) / RAND_MAX - kRandCenterOffset) * kShakeIntensity;
+        const float ry = (static_cast<float>(rand()) / RAND_MAX - kRandCenterOffset) * kShakeIntensity;
         camPos.x += rx;
         camPos.y += ry;
     }
 
     owner_->SetPosition(camPos);
 
-    // 7. 注視目標点への視線ベクトルから回転角 (Yaw, Pitch) を算出
-    Vector3 lookDir = {
-        lookAtTarget.x - camPos.x,
-        lookAtTarget.y - camPos.y,
-        lookAtTarget.z - camPos.z
-    };
-    float distXZ = std::sqrt(lookDir.x * lookDir.x + lookDir.z * lookDir.z);
-    float yaw = std::atan2(lookDir.x, lookDir.z) + cameraYawOffset_ * (1.0f - deathCinematicProgress_);
-    float pitch = -std::atan2(lookDir.y, distXZ > kEpsilon ? distXZ : kEpsilon) + cameraPitchOffset_ * (1.0f - deathCinematicProgress_);
+    // 7. カメラ回転の確定（通常時は独立ワールドエイム角を直接適用、死亡演出中のみ補間注視方向から算出）
+    if (deathCinematicProgress_ > kDeathCinematicEpsilon) {
+        const Vector3 lookDir = {
+            lookAtTarget.x - camPos.x,
+            lookAtTarget.y - camPos.y,
+            lookAtTarget.z - camPos.z
+        };
+        const float distXZ = std::sqrt(lookDir.x * lookDir.x + lookDir.z * lookDir.z);
+        const float yaw = std::atan2(lookDir.x, lookDir.z);
+        const float pitch = -std::atan2(lookDir.y, distXZ > kEpsilon ? distXZ : kEpsilon);
+        owner_->SetRotate({ pitch, yaw, kZero });
+    } else {
+        owner_->SetRotate({ worldAimPitch_, worldAimYaw_, kZero });
+    }
 
-    owner_->SetRotate({ pitch, yaw, 0.0f });
+    // 8. 同一フレーム内の射撃レイ計算が1フレーム古いビュー行列を参照しないよう、カメラ行列を即時同期
+    if (auto* camComp = owner_->GetComponent<CameraComponent>()) {
+        camComp->Update();
+    }
 }
 
 void FPSCameraControllerScript::TriggerShake() {
@@ -285,11 +328,11 @@ void FPSCameraControllerScript::OnInspectorGUI() {
     ImGui::Separator();
 
     ImGui::Checkbox("ダイレクトエイム ##UseDirectAim", &useDirectAim_);
-    ImGui::DragFloat("カメラ目線高さ(自機中心から)##CameraUpHeight", &cameraUpHeight_, 0.02f, -1.0f, 3.0f, "%.2f m");
+    ImGui::DragFloat("カメラ目線高さ(自機中心から)##CameraUpHeight", &cameraUpHeight_, kInspectorHeightDragSpeed, kInspectorMinHeight, kInspectorMaxHeight, "%.2f m");
     ImGui::SliderFloat("マウス感度##MouseSensitivity", &mouseSensitivity_, kMinMouseSensitivity, kMaxMouseSensitivity, "%.4f");
     ImGui::Checkbox("マウス視線連動##EnableMouseTrack", &enableMouseTracking_);
-    ImGui::Text("現在の首振りYaw: %.3f rad", cameraYawOffset_);
-    ImGui::Text("現在の首振りPitch: %.3f rad", cameraPitchOffset_);
+    ImGui::Text("ワールド視線Yaw (ルート非連動): %.3f rad", worldAimYaw_);
+    ImGui::Text("ワールド視線Pitch (ルート非連動): %.3f rad", worldAimPitch_);
     if (ImGui::Button("テストシェイク発生##TriggerShake")) {
         TriggerShake();
     }

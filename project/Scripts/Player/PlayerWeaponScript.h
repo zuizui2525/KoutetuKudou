@@ -83,11 +83,13 @@ private:
     static constexpr int kDefaultMaxAmmo = 50;             // 標準装弾数
     static constexpr int kDefaultReloadTime = 75;          // リロード待機（フレーム数: 約1.25秒）
     static constexpr int kDefaultShotInterval = 3;         // 連射間隔（フレーム数）
-    static constexpr float kDefaultBulletSpeed = 0.5f;     // 標準弾速
+    static constexpr int kShotInputBufferFrames = 4;       // ラピッドトリガー高速連打の取りこぼしを防ぐ先行入力バッファ (約66ms)
+    static constexpr float kDefaultBulletSpeed = 0.80f;    // 標準弾速（120F寿命で実効射程96mを確保）
+    static constexpr int kPlayerBulletMaxLifeTime = 120;   // 自機弾の最大生存フレーム数（遠距離ボマー・スナイパーへ確実に到達）
     static constexpr int kShootingSlowdownHoldFrames = 6;  // 連射フレーム間で速度がガタつかない減速保持フレーム数
     static constexpr int kShotMouseKey = 0;                // 左クリック
-    static constexpr float kShootShakeIntensity = 0.06f;   // 射撃時の反動カメラシェイク振幅
-    static constexpr float kShootShakeDuration = 0.10f;    // 射撃時の反動カメラシェイク持続時間
+    static constexpr float kShootShakeIntensity = 0.022f;  // 連射時の照準視認ズレを抑えた反動カメラシェイク振幅
+    static constexpr float kShootShakeDuration = 0.06f;    // 射撃時の反動カメラシェイク持続時間
     static constexpr int kMinAmmoLimit = 1;
     static constexpr int kMaxAmmoLimit = 100;
 
@@ -107,10 +109,11 @@ private:
     static constexpr int kHighPowerDamageThreshold = 2;
     static constexpr int kHyperHybridDamageThreshold = 3;
     static constexpr float kDefaultZeroInDistance = 15.0f;                             // 空撃ち時の自然な標準収束距離 (m)
-    static constexpr float kMinAimConvergenceDist = 2.5f;                              // 極近距離での過度な角度折れを防ぐ最小収束距離 (m)
-    static constexpr float kMaxAimRaycastDist = 80.0f;                                 // レティクル中央視線レイの最大計測距離 (m)
-    static constexpr float kAimRayBuildingStep = 1.0f;                                 // 建物との距離計測レイマーチ刻み幅 (m)
-    static constexpr float kAimRayEnemyPadding = 0.25f;                                // 敵輪郭付近でも敵距離へスムーズに収束するAABB拡張マージン (m)
+    static constexpr float kMinAimConvergenceDist = 0.8f;                              // 至近距離の敵でも正確に収束する最小距離 (m)
+    static constexpr float kCloseRangeDirectRayDist = 2.6f;                            // 銃口オフセットによる斜め抜けを防ぐ至近距離カメラ発射切替距離 (m)
+    static constexpr float kMaxAimRaycastDist = 100.0f;                                // レティクル中央視線レイの最大計測距離 (m)
+    static constexpr float kAimRayBuildingStep = 0.5f;                                 // 建物との距離計測レイマーチ刻み幅 (m)
+    static constexpr float kAimRayEnemyPadding = 0.25f;                                // 実AABB非交差時のフォールバック用AABB拡張マージン (m)
     static constexpr Vector2 kDefaultAimCorrection = { 0.0f, 0.0f };                   // レティクル視線と完全一致（視差バイアス不要）
     static constexpr float kBulletCameraForwardOffset = 0.5f;                          // レティクル視線発射時のカメラ前方スポーン距離 (m)
     static constexpr Vector3 kDefaultBulletVisualScale = { 0.055f, 0.055f, 5.2f };     // VALORANT風ロングレーザートレーサー（太さ5.5cm, 長さ5.2m）
@@ -133,6 +136,7 @@ private:
     int reloadTimer_ = 0;
     int shotInterval_ = kDefaultShotInterval;
     int shotIntervalTimer_ = 0;
+    int shotInputBufferTimer_ = 0;
     float bulletSpeed_ = kDefaultBulletSpeed;
     int shootingSlowdownTimer_ = 0;
     bool isShooting_ = false;

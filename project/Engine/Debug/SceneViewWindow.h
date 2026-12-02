@@ -8,6 +8,9 @@ public:
     SceneViewWindow();
     ~SceneViewWindow() = default;
 
+    /// @brief フレーム開始時に可視性・フォーカス・ホバー状態をリセット（非表示ワークスペース時の残留を防止）
+    static void ResetFrameState();
+
     void Draw(bool* show, const char* windowIdSuffix = nullptr);
 
     // ギズモ操作モード定数（マジックナンバー排除）

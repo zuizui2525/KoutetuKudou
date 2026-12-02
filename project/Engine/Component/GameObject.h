@@ -210,6 +210,22 @@ public:
     bool IsTransient() const { return isTransient_; }
     void SetTransient(bool transient) { isTransient_ = transient; }
 
+    /// <summary>
+    /// バッチ破棄ループ内で既にGPU同期済みであることを示すRAIIガード（多重FlushGPUによるスパイクを防止）
+    /// </summary>
+    class ScopedBatchGpuFlushGuard {
+    public:
+        ScopedBatchGpuFlushGuard();
+        ~ScopedBatchGpuFlushGuard();
+        ScopedBatchGpuFlushGuard(const ScopedBatchGpuFlushGuard&) = delete;
+        ScopedBatchGpuFlushGuard& operator=(const ScopedBatchGpuFlushGuard&) = delete;
+    };
+
+    /// <summary>
+    /// 現在の破棄スコープ内で既にGPU完了待機が済んでいるかを返します。
+    /// </summary>
+    static bool IsBatchGpuFlushed();
+
 private:
     std::string uuid_{};
     bool isTransient_ = false;

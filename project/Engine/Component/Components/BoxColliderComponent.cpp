@@ -40,6 +40,9 @@ namespace {
     };
 
     void SyncGPUForDeletion() {
+        if (GameObject::IsBatchGpuFlushed()) {
+            return;
+        }
         if (auto engine = EngineResource::GetEngine()) {
             if (auto dxCommon = engine->GetDxCommon()) {
                 dxCommon->FlushGPU();

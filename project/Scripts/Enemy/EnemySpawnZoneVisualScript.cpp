@@ -1,6 +1,8 @@
 #include "Scripts/Enemy/EnemySpawnZoneVisualScript.h"
 #include "Scripts/Enemy/EnemySpawnPointScript.h"
+#include "Scripts/Player/PlayerControllerScript.h"
 #include "Scripts/Director/GamePhaseControllerScript.h"
+#include "Scripts/Director/DrawRouteHudScript.h"
 #include "Engine/Component/GameObject.h"
 #include "Engine/Component/ScriptRegistry.h"
 #include "Engine/Component/Components/TextRenderer2DComponent.h"
@@ -12,6 +14,7 @@
 #include "App/Scene/Core/SceneManager.h"
 #include "App/Scene/Core/Scene.h"
 #include "App/Scene/Core/SceneDirector.h"
+#include "App/Scene/Generic/GenericScene.h"
 #include <algorithm>
 #include <cmath>
 #include <numbers>
@@ -56,8 +59,30 @@ namespace {
     constexpr float kCylinderSoftHeightCountRatio = 0.6f;
     constexpr float kDiscAlphaMultiplier = 0.65f;
 
+    // 2Dミニマップ／3D上空IFFタグ ホバー連動ビーコン発光定数
+    constexpr float kHoverPulseFrequency = 8.0f;
+    constexpr float kHoverWhiteBlendDisc = 0.48f;
+    constexpr float kHoverWhiteBlendRing = 0.72f;
+    constexpr float kHoverWhiteBlendCylinder = 0.52f;
+    constexpr float kHoverRingPulseScaleAmp = 0.07f;
+    constexpr float kHoverDiscAlphaBoost = 1.45f;
+    constexpr float kHoverCylinderAlphaBoost = 2.00f;
+    constexpr float kHoverCylinderHeightMul = 2.60f;
+    constexpr float kHoverRisingHeightMul = 1.80f;
+    constexpr float kMaxHoverAlpha = 0.96f;
+
+    Vector4 BlendTowardWhite(const Vector4& color, float whiteRatio, float alphaMul) {
+        return {
+            color.x + (kOne - color.x) * whiteRatio,
+            color.y + (kOne - color.y) * whiteRatio,
+            color.z + (kOne - color.z) * whiteRatio,
+            (std::min)(kMaxHoverAlpha, color.w * alphaMul)
+        };
+    }
+
     const std::string kAlphaPsoKey = "Object3D_Alpha";
     const std::string kWhiteTexKey = "white";
+    constexpr const char* kPlayerObjectName = "Player";
 }
 
 EnemySpawnZoneVisualScript::EnemySpawnZoneVisualScript()
@@ -65,9 +90,11 @@ EnemySpawnZoneVisualScript::EnemySpawnZoneVisualScript()
 }
 
 EnemySpawnZoneVisualScript::~EnemySpawnZoneVisualScript() {
-    if (auto engine = EngineResource::GetEngine()) {
-        if (auto dxCommon = engine->GetDxCommon()) {
-            dxCommon->FlushGPU();
+    if (!GameObject::IsBatchGpuFlushed()) {
+        if (auto engine = EngineResource::GetEngine()) {
+            if (auto dxCommon = engine->GetDxCommon()) {
+                dxCommon->FlushGPU();
+            }
         }
     }
     groundDisc_.reset();
@@ -95,6 +122,34 @@ void EnemySpawnZoneVisualScript::ResolveReferences() {
     }
 }
 
+bool EnemySpawnZoneVisualScript::ShouldFadeOutOnPlay() const {
+    if (!spawnPoint_ || !spawnPoint_->HasTriggered()) {
+        return false;
+    }
+
+    // 円形侵入トリガーの地点は、自機が円に入って発火した直後にフェードアウトする
+    if (spawnPoint_->IsUseCircleRadiusTrigger()) {
+        return true;
+    }
+
+    // 遠距離ライン出現（ボマー等）は、発火直後に消さず自機がスポーン地点を通過するまで表示を維持する
+    if (!owner_) {
+        return true;
+    }
+    auto* scene = dynamic_cast<GenericScene*>(SceneManager::GetInstance()->GetCurrentScene());
+    if (!scene) {
+        return true;
+    }
+
+    const float spawnZ = owner_->GetPosition().z;
+    for (const auto& obj : scene->GetGameObjects()) {
+        if (obj && (obj->GetName() == kPlayerObjectName || obj->GetComponent<PlayerControllerScript>())) {
+            return obj->GetPosition().z >= (spawnZ + kRemoteZonePassMarginZ);
+        }
+    }
+    return false;
+}
+
 void EnemySpawnZoneVisualScript::OnUpdate() {
     ResolveReferences();
 
@@ -102,7 +157,6 @@ void EnemySpawnZoneVisualScript::OnUpdate() {
 
     int count = spawnPoint_ ? spawnPoint_->GetCount() : 1;
     bool isBoss = spawnPoint_ ? spawnPoint_->IsBoss() : false;
-    bool hasTriggered = spawnPoint_ ? spawnPoint_->HasTriggered() : false;
 
     float waveSpeed = kEnemyWaveBaseSpeed + static_cast<float>(count) * kEnemyWaveCountSpeedBoost;
     if (isBoss) {
@@ -113,7 +167,7 @@ void EnemySpawnZoneVisualScript::OnUpdate() {
         waveAnimPhase_ -= kWaveCycleMax;
     }
 
-    if (hasTriggered && triggerFadeAlpha_ > kZero) {
+    if (ShouldFadeOutOnPlay() && triggerFadeAlpha_ > kZero) {
         triggerFadeAlpha_ = (std::max)(kZero, triggerFadeAlpha_ - kTriggerFadeOutSpeed);
     }
 }
@@ -185,7 +239,22 @@ void EnemySpawnZoneVisualScript::UpdateVisuals(bool isGamePlay) {
     bool isBoss = spawnPoint_->IsBoss();
     int count = spawnPoint_->GetCount();
     bool hasTriggered = spawnPoint_->HasTriggered();
-    float fadeMul = (isGamePlay && hasTriggered) ? triggerFadeAlpha_ : kFullVisibleAlpha;
+    bool isRemoteTriggeredActive = (isGamePlay && hasTriggered && !spawnPoint_->IsUseCircleRadiusTrigger() && !ShouldFadeOutOnPlay());
+    float fadeMul = isRemoteTriggeredActive
+        ? kTriggeredRemoteAlphaRatio
+        : ((isGamePlay && hasTriggered) ? triggerFadeAlpha_ : kFullVisibleAlpha);
+
+    // DrawRoute 中の2Dミニマップ／3D上空タグホバー連動判定
+    bool isHoveredOnHud = false;
+    if (!isGamePlay) {
+        if (auto* drawHud = DrawRouteHudScript::GetInstance()) {
+            isHoveredOnHud = (drawHud->GetHoveredSpawnPoint() == spawnPoint_);
+        }
+    }
+    const float hoverPulse = isHoveredOnHud
+        ? (kHalf + kHalf * std::sin(visualRotationAngle_ * kHoverPulseFrequency))
+        : kZero;
+    const float hoverRingScale = isHoveredOnHud ? (kOne + kHoverRingPulseScaleAmp * hoverPulse) : kOne;
 
     // 1. 地面塗りつぶし円盤
     if (groundDisc_) {
@@ -195,6 +264,9 @@ void EnemySpawnZoneVisualScript::UpdateVisuals(bool isGamePlay) {
 
         Vector4 discColor = isGamePlay ? theme.discPlay : theme.discEditor;
         discColor.w *= kDiscAlphaMultiplier * fadeMul;
+        if (isHoveredOnHud) {
+            discColor = BlendTowardWhite(discColor, kHoverWhiteBlendDisc, kHoverDiscAlphaBoost);
+        }
         groundDisc_->SetColor(discColor);
         groundDisc_->Update();
     }
@@ -202,11 +274,14 @@ void EnemySpawnZoneVisualScript::UpdateVisuals(bool isGamePlay) {
     // 2. 地面外周リング
     if (groundRing_) {
         groundRing_->SetPosition({ ownerPos.x, kGroundRingElevation + kRingZBias, ownerPos.z });
-        groundRing_->SetScale({ effectiveRadius, effectiveRadius, kOne });
+        groundRing_->SetScale({ effectiveRadius * hoverRingScale, effectiveRadius * hoverRingScale, kOne });
         groundRing_->SetRotate({ kHalfPi, kZero, kZero });
 
         Vector4 ringColor = isGamePlay ? theme.ringPlay : theme.ringEditor;
         ringColor.w *= fadeMul;
+        if (isHoveredOnHud) {
+            ringColor = BlendTowardWhite(ringColor, kHoverWhiteBlendRing, kHoverDiscAlphaBoost);
+        }
         groundRing_->SetColor(ringColor);
         groundRing_->Update();
     }
@@ -216,9 +291,12 @@ void EnemySpawnZoneVisualScript::UpdateVisuals(bool isGamePlay) {
         float waveScale = effectiveRadius * (kEnemyWaveStartScaleRatio + (kOne - kEnemyWaveStartScaleRatio) * waveAnimPhase_);
         float waveAlpha = (kOne - waveAnimPhase_) * kWaveAlphaPeak * fadeMul;
         Vector4 waveColor = { theme.ringEditor.x, theme.ringEditor.y, theme.ringEditor.z, waveAlpha };
+        if (isHoveredOnHud) {
+            waveColor = BlendTowardWhite(waveColor, kHoverWhiteBlendRing, kHoverDiscAlphaBoost);
+        }
 
         expandWaveRing_->SetPosition({ ownerPos.x, kGroundRingElevation + kWaveZBias, ownerPos.z });
-        expandWaveRing_->SetScale({ waveScale, waveScale, kOne });
+        expandWaveRing_->SetScale({ waveScale * hoverRingScale, waveScale * hoverRingScale, kOne });
         expandWaveRing_->SetRotate({ kHalfPi, kZero, kZero });
         expandWaveRing_->SetColor(waveColor);
         expandWaveRing_->Update();
@@ -230,10 +308,16 @@ void EnemySpawnZoneVisualScript::UpdateVisuals(bool isGamePlay) {
         float maxRiseHeight = isBoss
             ? kEnemyBossRisingHeight
             : (kEnemyRisingBaseHeight + static_cast<float>(count) * kEnemyRisingCountHeightStep);
+        if (isHoveredOnHud) {
+            maxRiseHeight *= kHoverRisingHeightMul;
+        }
         float riseY = kGroundRingElevation + risePhase * maxRiseHeight;
         float riseScale = effectiveRadius * (kEnemyRisingStartScale + (kEnemyRisingEndScale - kEnemyRisingStartScale) * risePhase);
         float riseAlpha = std::sin(risePhase * std::numbers::pi_v<float>) * kRisingAlphaPeak * fadeMul;
         Vector4 riseColor = { theme.textColor.x, theme.textColor.y, theme.textColor.z, riseAlpha };
+        if (isHoveredOnHud) {
+            riseColor = BlendTowardWhite(riseColor, kHoverWhiteBlendRing, kHoverDiscAlphaBoost);
+        }
 
         risingAuraRing_->SetPosition({ ownerPos.x, riseY, ownerPos.z });
         risingAuraRing_->SetScale({ riseScale, riseScale, kOne });
@@ -242,14 +326,18 @@ void EnemySpawnZoneVisualScript::UpdateVisuals(bool isGamePlay) {
         risingAuraRing_->Update();
     }
 
-    // 5. 半透明オーラ円柱（DrawRoute / 待機時のみ）
+    // 5. 半透明オーラ円柱（DrawRoute / 待機時のみ・ホバー時は高高度ビーコン柱へ伸長強調）
     if (!isGamePlay && warningCylinder_) {
         float softHeight = isBoss
             ? kEnemyBossRisingHeight
             : (kEnemyRisingBaseHeight + static_cast<float>(count) * kEnemyRisingCountHeightStep * kCylinderSoftHeightCountRatio);
-        float halfHeight = softHeight * kHalf;
         Vector4 cylColor = theme.cylinderEditor;
         cylColor.w *= kCylinderSoftAlphaRatio;
+        if (isHoveredOnHud) {
+            softHeight *= kHoverCylinderHeightMul;
+            cylColor = BlendTowardWhite(cylColor, kHoverWhiteBlendCylinder, kHoverCylinderAlphaBoost);
+        }
+        float halfHeight = softHeight * kHalf;
 
         warningCylinder_->SetPosition({ ownerPos.x, ownerPos.y + halfHeight + kGroundRingElevation, ownerPos.z });
         warningCylinder_->SetScale({ effectiveRadius, softHeight, effectiveRadius });

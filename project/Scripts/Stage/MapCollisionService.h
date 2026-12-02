@@ -38,4 +38,25 @@ public:
     /// 指定されたワールド座標が対象グリッド内のビルと干渉している場合、道路方向への押し返しベクトルを算出します。
     /// </summary>
     static Vector3 ComputeGridPushout(const MapGrid& grid, const Vector3& basePos, const Vector3& worldPos, float radius);
+
+    /// <summary>
+    /// 2点間のXZ水平線分上にビル遮蔽が無い（直通可能である）かを高速サンプリング判定します。
+    /// </summary>
+    static bool HasDirectLineOfSight(
+        const MapGrid& grid,
+        const Vector3& basePos,
+        const Vector3& fromWorld,
+        const Vector3& toWorld,
+        float radius = 0.0f);
+
+    /// <summary>
+    /// 26×30 ビルグリッド上の8方向角抜け防止BFS最短経路を探索し、
+    /// 壁を迂回して次に向かうべき安全な通路ウェイポイント座標を算出します。
+    /// </summary>
+    static bool ComputeNextPathWaypoint(
+        const MapGrid& grid,
+        const Vector3& basePos,
+        const Vector3& fromWorld,
+        const Vector3& toWorld,
+        Vector3& outNextWorld);
 };

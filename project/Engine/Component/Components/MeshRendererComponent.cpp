@@ -61,10 +61,12 @@ MeshRendererComponent::MeshRendererComponent() {
 }
 
 MeshRendererComponent::~MeshRendererComponent() {
-    // コンポーネント破棄時にGPU処理完了を待機（リソース破棄クラッシュを完全防止）
-    if (auto engine = EngineResource::GetEngine()) {
-        if (auto dxCommon = engine->GetDxCommon()) {
-            dxCommon->FlushGPU();
+    // コンポーネント破棄時にGPU処理完了を待機（バッチ破棄で既に同期済みの場合は重複Flushを回避）
+    if (!GameObject::IsBatchGpuFlushed()) {
+        if (auto engine = EngineResource::GetEngine()) {
+            if (auto dxCommon = engine->GetDxCommon()) {
+                dxCommon->FlushGPU();
+            }
         }
     }
 }

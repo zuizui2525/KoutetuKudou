@@ -35,8 +35,11 @@ namespace {
     // 敵スポーン 3D 表現定数
     constexpr float kEnemyCylinderBaseHeight = 1.8f;
     constexpr float kEnemyCylinderHeightPerCount = 0.30f;
+    constexpr float kBomberCylinderHeight = 2.6f;
+    constexpr float kHeavyCylinderHeight = 3.0f;
     constexpr float kBossCylinderHeight = 4.2f;
     constexpr float kEnemyLabelBaseY = 2.6f;
+    constexpr float kHeavyLabelY = 3.4f;
     constexpr float kBossLabelY = 4.6f;
 
     // 拘束トラップ 3D 表現定数
@@ -88,6 +91,11 @@ namespace {
     constexpr Vector4 kHeavyRingColor    = { 1.00f, 0.22f, 0.26f, 0.88f };
     constexpr Vector4 kHeavyCylColor     = { 0.95f, 0.18f, 0.22f, 0.16f };
     constexpr Vector4 kHeavyBadgeColor   = { 1.00f, 0.42f, 0.44f, 1.00f };
+
+    constexpr Vector4 kBomberDiscColor   = { 1.00f, 0.92f, 0.12f, 0.30f };
+    constexpr Vector4 kBomberRingColor   = { 1.00f, 0.94f, 0.10f, 0.92f };
+    constexpr Vector4 kBomberCylColor    = { 1.00f, 0.90f, 0.10f, 0.18f };
+    constexpr Vector4 kBomberBadgeColor  = { 1.00f, 0.96f, 0.32f, 1.00f };
 
     constexpr Vector4 kBossDiscColor     = { 0.88f, 0.12f, 0.95f, 0.34f };
     constexpr Vector4 kBossRingColor     = { 0.94f, 0.18f, 1.00f, 0.94f };
@@ -143,6 +151,9 @@ namespace {
         }
         if (data.prefabName.find("Heavy") != std::string::npos || data.prefabName.find("Tank") != std::string::npos) {
             return "重装";
+        }
+        if (data.prefabName.find("Bomber") != std::string::npos || data.prefabName.find("Bomb") != std::string::npos) {
+            return "爆弾";
         }
         return "敵";
     }
@@ -294,6 +305,9 @@ MapStudioGimmickRenderer::GimmickColorSet MapStudioGimmickRenderer::ResolveEnemy
     if (data.prefabName.find("Heavy") != std::string::npos || data.prefabName.find("Tank") != std::string::npos) {
         return { kHeavyDiscColor, kHeavyRingColor, kHeavyCylColor, kHeavyBadgeColor };
     }
+    if (data.prefabName.find("Bomber") != std::string::npos || data.prefabName.find("Bomb") != std::string::npos) {
+        return { kBomberDiscColor, kBomberRingColor, kBomberCylColor, kBomberBadgeColor };
+    }
     return { kNormalDiscColor, kNormalRingColor, kNormalCylColor, kNormalBadgeColor };
 }
 
@@ -307,10 +321,14 @@ void MapStudioGimmickRenderer::DrawEnemySpawn3D(const EnemySpawnGimmickData& dat
     // 2. 地面外周リング
     DrawFlatRing({ data.localPos.x, kGroundRingElevation, data.localPos.z }, radius, colors.ring);
 
-    // 3. 警戒オーラ円柱
+    // 3. 警戒オーラ円柱（重装・ボマー・ボスは高さを強調して一目識別）
+    const bool isHeavy = (data.prefabName.find("Heavy") != std::string::npos || data.prefabName.find("Tank") != std::string::npos);
+    const bool isBomber = (data.prefabName.find("Bomber") != std::string::npos || data.prefabName.find("Bomb") != std::string::npos);
     const float cylHeight = data.isBoss
         ? kBossCylinderHeight
-        : (kEnemyCylinderBaseHeight + static_cast<float>(data.count) * kEnemyCylinderHeightPerCount);
+        : (isHeavy ? kHeavyCylinderHeight
+            : (isBomber ? kBomberCylinderHeight
+                : (kEnemyCylinderBaseHeight + static_cast<float>(data.count) * kEnemyCylinderHeightPerCount)));
     DrawVerticalCylinder({ data.localPos.x, kGroundDiscElevation, data.localPos.z }, radius, cylHeight, colors.cylinder, animRotationRad_);
 
     // 4. 選択中ハイライト
@@ -504,7 +522,8 @@ void MapStudioGimmickRenderer::DrawViewportLabels(
     if (options.showEnemySpawns) {
         for (size_t i = 0; i < mapGrid.enemySpawns.size(); ++i) {
             const auto& sp = mapGrid.enemySpawns[i];
-            const float labelY = sp.isBoss ? kBossLabelY : kEnemyLabelBaseY;
+            const bool isHeavy = (sp.prefabName.find("Heavy") != std::string::npos || sp.prefabName.find("Tank") != std::string::npos);
+            const float labelY = sp.isBoss ? kBossLabelY : (isHeavy ? kHeavyLabelY : kEnemyLabelBaseY);
             Vector2 screenPos{};
             if (!ProjectWorldToViewport({ sp.localPos.x, labelY, sp.localPos.z }, viewProj, viewportScreenPos, viewportSize, screenPos)) {
                 continue;

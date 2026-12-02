@@ -71,11 +71,27 @@ public:
         const std::string& envMapKey = ""
     );
 
+    /// @brief 独立オフスクリーン描画用にカメラ・ライト定数バッファのGPUアドレスを一時上書き（0指定時は通常マネージャを使用）
+    void SetBufferOverrides(
+        D3D12_GPU_VIRTUAL_ADDRESS cameraAddr,
+        D3D12_GPU_VIRTUAL_ADDRESS dirLightAddr = 0,
+        D3D12_GPU_VIRTUAL_ADDRESS pointLightAddr = 0,
+        D3D12_GPU_VIRTUAL_ADDRESS spotLightAddr = 0
+    );
+
+    /// @brief 定数バッファGPUアドレスの一時上書きを解除
+    void ClearBufferOverrides();
+
 private:
     Object3DDrawer() = default;
     ~Object3DDrawer() = default;
     Object3DDrawer(const Object3DDrawer&) = delete;
     Object3DDrawer& operator=(const Object3DDrawer&) = delete;
+
+    D3D12_GPU_VIRTUAL_ADDRESS overrideCameraAddr_ = 0;
+    D3D12_GPU_VIRTUAL_ADDRESS overrideDirLightAddr_ = 0;
+    D3D12_GPU_VIRTUAL_ADDRESS overridePointLightAddr_ = 0;
+    D3D12_GPU_VIRTUAL_ADDRESS overrideSpotLightAddr_ = 0;
 
     /// @brief 描画共通のパイプラインおよび定数バッファ・テクスチャの設定
     bool PrepareDraw(

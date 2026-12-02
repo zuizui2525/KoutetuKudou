@@ -32,9 +32,14 @@ public:
     bool IsGunVisible() const { return isGunVisible_; }
 
     /// <summary>
-    /// 現在の銃口（マズル先端）の3Dワールド座標を取得します。
+    /// 現在の銃口（マズル先端・リコイル反映済み）の3Dワールド座標を取得します（マズルフラッシュ・硝煙用）。
     /// </summary>
     Vector3 GetMuzzleWorldPosition() const;
+
+    /// <summary>
+    /// リコイル跳ね上がりを含まない安定した銃口基準の3Dワールド座標を取得します（弾丸射出起点用）。
+    /// </summary>
+    Vector3 GetStableMuzzleWorldPosition() const;
 
     /// <summary>
     /// 射撃や幽霊成仏などのキックバック反動演出をトリガーします。

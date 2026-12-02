@@ -11,7 +11,7 @@ class GameObject;
 /// <summary>
 /// シーン上に配置された敵スポーン地点（EnemySpawnPointScript）および拘束トラップの一括統括、
 /// 走行中の出現判定、ステージプリセット生成、およびプレビュー敵管理を実行するランタイム管理スクリプト。
-/// （エディタ配置パレットUIおよびカメラフォーカスは StageGimmickEditorScript が担当）
+/// （エディタ上のステージギミック配置・編集は Map Studio が担当）
 /// </summary>
 class EnemySpawnManagerScript : public ScriptComponent {
 public:

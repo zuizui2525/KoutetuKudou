@@ -89,6 +89,11 @@ public:
     void SetAutoRegisterHierarchy(bool autoRegister) { autoRegisterHierarchy_ = autoRegister; }
     bool IsAutoRegisterHierarchy() const { return autoRegisterHierarchy_; }
 
+    /// @brief スタジオ等の独立オフスクリーン描画用に一時的なカメラ行列オーバーライドを設定
+    static void SetCameraMatrixOverride(const Matrix4x4* viewMatrix, const Matrix4x4* projMatrix);
+    /// @brief 一時的なカメラ行列オーバーライドを解除
+    static void ClearCameraMatrixOverride();
+
     void DrawInspector() override;
 
 protected:
