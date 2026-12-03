@@ -6,7 +6,7 @@
 #include "Engine/Component/GameObject.h"
 #include "Engine/Component/Components/BoxColliderComponent.h"
 #include "Engine/Component/ScriptRegistry.h"
-#include "Engine/Debug/DebugEditor.h"
+#include "Editor/Core/DebugEditor.h"
 #include "App/Scene/Core/SceneManager.h"
 #include "App/Scene/Generic/GenericScene.h"
 #include <algorithm>

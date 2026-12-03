@@ -13,7 +13,7 @@
 #include "Engine/Graphics/Objects/2d/Text/TextObject2D.h"
 #include "Engine/Graphics/Text/TextTextureGenerator.h"
 #include "Engine/Debug/SceneHierarchy.h"
-#include "Engine/Debug/GameViewWindow.h"
+#include "Editor/Viewport/GameViewWindow.h"
 #include "Engine/Input/Input.h"
 #include "Engine/Base/BaseResource.h"
 #include "Engine/Base/DxCommon/DxCommon.h"

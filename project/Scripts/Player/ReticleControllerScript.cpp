@@ -7,7 +7,7 @@
 #include "Engine/Component/GameObject.h"
 #include "Engine/Component/Components/SpriteRendererComponent.h"
 #include "Engine/Component/ScriptRegistry.h"
-#include "Engine/Debug/GameViewWindow.h"
+#include "Editor/Viewport/GameViewWindow.h"
 #include "Engine/Base/WindowApp/WindowApp.h"
 #include "Engine/Base/DxCommon/DxCommon.h"
 #include "Engine/Base/BaseResource.h"

@@ -117,29 +117,29 @@
     <ClCompile Include="Engine\Graphics\PostProcess\DissolvePass.cpp" />
     <ClCompile Include="Engine\Graphics\PostProcess\TVNoisePass.cpp" />
     <ClCompile Include="Engine\Zuizui.cpp" />
-    <ClCompile Include="Engine\Debug\DebugEditor.cpp">
-      <Filter>Engine</Filter>
+    <ClCompile Include="Editor\Core\DebugEditor.cpp">
+      <Filter>Editor\Core</Filter>
     </ClCompile>
-    <ClCompile Include="Engine\Debug\DebugHierarchyPanel.cpp">
-      <Filter>Engine</Filter>
+    <ClCompile Include="Editor\Core\DebugHierarchyPanel.cpp">
+      <Filter>Editor\Core</Filter>
     </ClCompile>
-    <ClCompile Include="Engine\Debug\DebugWorkspaceManager.cpp">
-      <Filter>Engine</Filter>
+    <ClCompile Include="Editor\Core\DebugWorkspaceManager.cpp">
+      <Filter>Editor\Core</Filter>
     </ClCompile>
     <ClCompile Include="Engine\Debug\PerformanceReporter\PerformanceReporter.cpp">
       <Filter>Engine</Filter>
     </ClCompile>
-    <ClCompile Include="Engine\Debug\GameViewWindow.cpp">
-      <Filter>Engine</Filter>
+    <ClCompile Include="Editor\Viewport\GameViewWindow.cpp">
+      <Filter>Editor\Viewport</Filter>
     </ClCompile>
-    <ClCompile Include="Engine\Debug\SceneViewWindow.cpp">
-      <Filter>Engine</Filter>
+    <ClCompile Include="Editor\Viewport\SceneViewWindow.cpp">
+      <Filter>Editor\Viewport</Filter>
     </ClCompile>
-    <ClCompile Include="Engine\Debug\PerformanceMonitorWindow.cpp">
-      <Filter>Engine</Filter>
+    <ClCompile Include="Editor\Windows\PerformanceMonitorWindow.cpp">
+      <Filter>Editor\Windows</Filter>
     </ClCompile>
-    <ClCompile Include="Engine\Debug\EditorNotification.cpp">
-      <Filter>Engine</Filter>
+    <ClCompile Include="Editor\Core\EditorNotification.cpp">
+      <Filter>Editor\Core</Filter>
     </ClCompile>
     <ClCompile Include="Engine\Component\Components\BlinkComponent.cpp">
       <Filter>Engine</Filter>
@@ -159,26 +159,26 @@
     <ClCompile Include="Engine\Debug\SceneHierarchy.cpp">
       <Filter>Engine</Filter>
     </ClCompile>
-    <ClCompile Include="Engine\Debug\Command\CommandHistory.cpp">
-      <Filter>Engine</Filter>
+    <ClCompile Include="Editor\Command\CommandHistory.cpp">
+      <Filter>Editor\Command</Filter>
     </ClCompile>
-    <ClCompile Include="Engine\Debug\Command\TransformCommand.cpp">
-      <Filter>Engine</Filter>
+    <ClCompile Include="Editor\Command\TransformCommand.cpp">
+      <Filter>Editor\Command</Filter>
     </ClCompile>
-    <ClCompile Include="Engine\Debug\Command\LinePointsCommand.cpp">
-      <Filter>Engine</Filter>
+    <ClCompile Include="Editor\Command\LinePointsCommand.cpp">
+      <Filter>Editor\Command</Filter>
     </ClCompile>
-    <ClCompile Include="Engine\Debug\Command\CreateGameObjectCommand.cpp">
-      <Filter>Engine</Filter>
+    <ClCompile Include="Editor\Command\CreateGameObjectCommand.cpp">
+      <Filter>Editor\Command</Filter>
     </ClCompile>
-    <ClCompile Include="Engine\Debug\Command\DeleteGameObjectCommand.cpp">
-      <Filter>Engine</Filter>
+    <ClCompile Include="Editor\Command\DeleteGameObjectCommand.cpp">
+      <Filter>Editor\Command</Filter>
     </ClCompile>
-    <ClCompile Include="Engine\Debug\ContentBrowserWindow.cpp">
-      <Filter>Engine</Filter>
+    <ClCompile Include="Editor\Windows\ContentBrowserWindow.cpp">
+      <Filter>Editor\Windows</Filter>
     </ClCompile>
-    <ClCompile Include="Engine\Debug\ParticleStudioWindow.cpp">
-      <Filter>Engine</Filter>
+    <ClCompile Include="Editor\ParticleStudio\ParticleStudioWindow.cpp">
+      <Filter>Editor\ParticleStudio</Filter>
     </ClCompile>
     <ClCompile Include="Scripts\Director\TitleDirectorScript.cpp">
       <Filter>Scripts\Director</Filter>
@@ -303,23 +303,23 @@
     <ClCompile Include="Scripts\Stage\MapBatchMesh.cpp">
       <Filter>Scripts\Stage</Filter>
     </ClCompile>
-    <ClCompile Include="Engine\Debug\MapStudioWindow.cpp">
-      <Filter>Engine\Debug</Filter>
+    <ClCompile Include="Editor\MapStudio\MapStudioWindow.cpp">
+      <Filter>Editor\MapStudio</Filter>
     </ClCompile>
-    <ClCompile Include="Engine\Debug\MapStudioCameraController.cpp">
-      <Filter>Engine\Debug</Filter>
+    <ClCompile Include="Editor\MapStudio\MapStudioCameraController.cpp">
+      <Filter>Editor\MapStudio</Filter>
     </ClCompile>
-    <ClCompile Include="Engine\Debug\MapStudioPreviewRenderer.cpp">
-      <Filter>Engine\Debug</Filter>
+    <ClCompile Include="Editor\MapStudio\MapStudioPreviewRenderer.cpp">
+      <Filter>Editor\MapStudio</Filter>
     </ClCompile>
-    <ClCompile Include="Engine\Debug\MapStudioGimmickRenderer.cpp">
-      <Filter>Engine\Debug</Filter>
+    <ClCompile Include="Editor\MapStudio\MapStudioGimmickRenderer.cpp">
+      <Filter>Editor\MapStudio</Filter>
     </ClCompile>
-    <ClCompile Include="Engine\Debug\MapStudioGimmickEditor.cpp">
-      <Filter>Engine\Debug</Filter>
+    <ClCompile Include="Editor\MapStudio\MapStudioGimmickEditor.cpp">
+      <Filter>Editor\MapStudio</Filter>
     </ClCompile>
-    <ClCompile Include="Engine\Debug\MapStudioGimmickInspector.cpp">
-      <Filter>Engine\Debug</Filter>
+    <ClCompile Include="Editor\MapStudio\MapStudioGimmickInspector.cpp">
+      <Filter>Editor\MapStudio</Filter>
     </ClCompile>
     <ClCompile Include="Scripts\Stage\SkydomeScript.cpp">
       <Filter>Scripts\Stage</Filter>
@@ -386,8 +386,8 @@
     <ClInclude Include="Engine\Graphics\Objects\Effect\GPU\GPUParticleSetting.h">
       <Filter>Engine</Filter>
     </ClInclude>
-    <ClInclude Include="Engine\Debug\ParticleStudioWindow.h">
-      <Filter>Engine</Filter>
+    <ClInclude Include="Editor\ParticleStudio\ParticleStudioWindow.h">
+      <Filter>Editor\ParticleStudio</Filter>
     </ClInclude>
     <ClInclude Include="Engine\Graphics\PSO\Manager\PSOManager.h" />
     <ClInclude Include="Engine\Graphics\PSO\Preset\PSOPreset.h" />
@@ -475,14 +475,14 @@
     <ClInclude Include="externals\imgui\ImguiManager\ImguiManager.h" />
     <ClInclude Include="externals\imgui\ImGuizmo.h" />
     <ClInclude Include="Engine\Zuizui.h" />
-    <ClInclude Include="Engine\Debug\DebugEditor.h">
-      <Filter>Engine</Filter>
+    <ClInclude Include="Editor\Core\DebugEditor.h">
+      <Filter>Editor\Core</Filter>
     </ClInclude>
-    <ClInclude Include="Engine\Debug\DebugHierarchyPanel.h">
-      <Filter>Engine</Filter>
+    <ClInclude Include="Editor\Core\DebugHierarchyPanel.h">
+      <Filter>Editor\Core</Filter>
     </ClInclude>
-    <ClInclude Include="Engine\Debug\DebugWorkspaceManager.h">
-      <Filter>Engine</Filter>
+    <ClInclude Include="Editor\Core\DebugWorkspaceManager.h">
+      <Filter>Editor\Core</Filter>
     </ClInclude>
     <ClInclude Include="Engine\Debug\PerformanceReporter\PerformanceReporter.h">
       <Filter>Engine</Filter>
@@ -490,23 +490,23 @@
     <ClInclude Include="Engine\Debug\PerformanceReporter\SharedPerfData.h">
       <Filter>Engine</Filter>
     </ClInclude>
-    <ClInclude Include="Engine\Debug\GameViewWindow.h">
-      <Filter>Engine</Filter>
+    <ClInclude Include="Editor\Viewport\GameViewWindow.h">
+      <Filter>Editor\Viewport</Filter>
     </ClInclude>
-    <ClInclude Include="Engine\Debug\SceneViewWindow.h">
-      <Filter>Engine</Filter>
+    <ClInclude Include="Editor\Viewport\SceneViewWindow.h">
+      <Filter>Editor\Viewport</Filter>
     </ClInclude>
-    <ClInclude Include="Engine\Debug\PerformanceMonitorWindow.h">
-      <Filter>Engine</Filter>
+    <ClInclude Include="Editor\Windows\PerformanceMonitorWindow.h">
+      <Filter>Editor\Windows</Filter>
     </ClInclude>
-    <ClInclude Include="Engine\Debug\ViewportProjectionUtils.h">
-      <Filter>Engine</Filter>
+    <ClInclude Include="Editor\Viewport\ViewportProjectionUtils.h">
+      <Filter>Editor\Viewport</Filter>
     </ClInclude>
-    <ClInclude Include="Engine\Debug\EditorNotification.h">
-      <Filter>Engine</Filter>
+    <ClInclude Include="Editor\Core\EditorNotification.h">
+      <Filter>Editor\Core</Filter>
     </ClInclude>
-    <ClInclude Include="Engine\Debug\EngineHelpData.h">
-      <Filter>Engine</Filter>
+    <ClInclude Include="Editor\Core\EngineHelpData.h">
+      <Filter>Editor\Core</Filter>
     </ClInclude>
     <ClInclude Include="Engine\Component\Components\BlinkComponent.h">
       <Filter>Engine</Filter>
@@ -520,8 +520,8 @@
     <ClInclude Include="Engine\Component\Components\SinOscillatorComponent.h">
       <Filter>Engine</Filter>
     </ClInclude>
-    <ClInclude Include="Engine\Debug\PopAnimation.h">
-      <Filter>Engine</Filter>
+    <ClInclude Include="Editor\Core\PopAnimation.h">
+      <Filter>Editor\Core</Filter>
     </ClInclude>
     <ClInclude Include="Engine\Debug\IGameObject.h">
       <Filter>Engine</Filter>
@@ -564,12 +564,24 @@
     <ClInclude Include="Engine\Graphics\Objects\Effect\Settings\CylinderAuraEffectSetting.h" />
     <ClInclude Include="Engine\Graphics\Objects\Effect\Settings\FireworksSetEffectSetting.h" />
     <ClInclude Include="Engine\Graphics\Objects\Effect\Settings\RippleEffectSetting.h" />
-    <ClInclude Include="Engine\Debug\Command\IEditorCommand.h" />
-    <ClInclude Include="Engine\Debug\Command\CommandHistory.h" />
-    <ClInclude Include="Engine\Debug\Command\TransformCommand.h" />
-    <ClInclude Include="Engine\Debug\Command\LinePointsCommand.h" />
-    <ClInclude Include="Engine\Debug\Command\CreateGameObjectCommand.h" />
-    <ClInclude Include="Engine\Debug\Command\DeleteGameObjectCommand.h" />
+    <ClInclude Include="Editor\Command\IEditorCommand.h">
+      <Filter>Editor\Command</Filter>
+    </ClInclude>
+    <ClInclude Include="Editor\Command\CommandHistory.h">
+      <Filter>Editor\Command</Filter>
+    </ClInclude>
+    <ClInclude Include="Editor\Command\TransformCommand.h">
+      <Filter>Editor\Command</Filter>
+    </ClInclude>
+    <ClInclude Include="Editor\Command\LinePointsCommand.h">
+      <Filter>Editor\Command</Filter>
+    </ClInclude>
+    <ClInclude Include="Editor\Command\CreateGameObjectCommand.h">
+      <Filter>Editor\Command</Filter>
+    </ClInclude>
+    <ClInclude Include="Editor\Command\DeleteGameObjectCommand.h">
+      <Filter>Editor\Command</Filter>
+    </ClInclude>
     <ClInclude Include="Scripts\Director\TitleDirectorScript.h">
       <Filter>Scripts\Director</Filter>
     </ClInclude>
@@ -702,23 +714,23 @@
     <ClInclude Include="Scripts\Stage\MapBatchMesh.h">
       <Filter>Scripts\Stage</Filter>
     </ClInclude>
-    <ClInclude Include="Engine\Debug\MapStudioWindow.h">
-      <Filter>Engine\Debug</Filter>
+    <ClInclude Include="Editor\MapStudio\MapStudioWindow.h">
+      <Filter>Editor\MapStudio</Filter>
     </ClInclude>
-    <ClInclude Include="Engine\Debug\MapStudioCameraController.h">
-      <Filter>Engine\Debug</Filter>
+    <ClInclude Include="Editor\MapStudio\MapStudioCameraController.h">
+      <Filter>Editor\MapStudio</Filter>
     </ClInclude>
-    <ClInclude Include="Engine\Debug\MapStudioPreviewRenderer.h">
-      <Filter>Engine\Debug</Filter>
+    <ClInclude Include="Editor\MapStudio\MapStudioPreviewRenderer.h">
+      <Filter>Editor\MapStudio</Filter>
     </ClInclude>
-    <ClInclude Include="Engine\Debug\MapStudioGimmickRenderer.h">
-      <Filter>Engine\Debug</Filter>
+    <ClInclude Include="Editor\MapStudio\MapStudioGimmickRenderer.h">
+      <Filter>Editor\MapStudio</Filter>
     </ClInclude>
-    <ClInclude Include="Engine\Debug\MapStudioGimmickEditor.h">
-      <Filter>Engine\Debug</Filter>
+    <ClInclude Include="Editor\MapStudio\MapStudioGimmickEditor.h">
+      <Filter>Editor\MapStudio</Filter>
     </ClInclude>
-    <ClInclude Include="Engine\Debug\MapStudioGimmickInspector.h">
-      <Filter>Engine\Debug</Filter>
+    <ClInclude Include="Editor\MapStudio\MapStudioGimmickInspector.h">
+      <Filter>Editor\MapStudio</Filter>
     </ClInclude>
     <ClInclude Include="Scripts\Stage\SkydomeScript.h">
       <Filter>Scripts\Stage</Filter>
@@ -729,7 +741,9 @@
     <ClInclude Include="Scripts\Sample\SampleFollowerScript.h">
       <Filter>Scripts\Sample</Filter>
     </ClInclude>
-    <ClInclude Include="Engine\Debug\ContentBrowserWindow.h" />
+    <ClInclude Include="Editor\Windows\ContentBrowserWindow.h">
+      <Filter>Editor\Windows</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <None Include="resources\Shader\Object3d\Object3d.hlsli" />
@@ -750,5 +764,12 @@
     <Filter Include="Scripts\Route" />
     <Filter Include="Scripts\Stage" />
     <Filter Include="Scripts\Sample" />
+    <Filter Include="Editor" />
+    <Filter Include="Editor\Core" />
+    <Filter Include="Editor\Command" />
+    <Filter Include="Editor\Viewport" />
+    <Filter Include="Editor\Windows" />
+    <Filter Include="Editor\MapStudio" />
+    <Filter Include="Editor\ParticleStudio" />
   </ItemGroup>
 </Project>

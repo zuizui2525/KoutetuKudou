@@ -9,7 +9,7 @@
 #include "Engine/Component/ScriptRegistry.h"
 #include "Engine/Input/Input.h"
 #include "Engine/Base/BaseResource.h"
-#include "Engine/Debug/GameViewWindow.h"
+#include "Editor/Viewport/GameViewWindow.h"
 #include "Engine/Zuizui.h"
 #include "App/Scene/Core/SceneManager.h"
 #include "App/Scene/Generic/GenericScene.h"

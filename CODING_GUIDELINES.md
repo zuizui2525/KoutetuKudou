@@ -1,6 +1,6 @@
 # ZuizuiEngine 統一コーディング規約（CODING_GUIDELINES.md）
 
-本ドキュメントは `ZuizuiEngine`（`project/Scripts`・`project/Engine`・`project/App`）全体で書式・改行・コメント・命名のブレをなくすための統一基準です。機械的に強制できる項目はルート直下の [.editorconfig](.editorconfig) に反映されています。
+本ドキュメントは `ZuizuiEngine`（`project/App`・`project/Engine`・`project/Editor`・`project/Scripts`）全体で書式・改行・コメント・命名のブレをなくすための統一基準です。機械的に強制できる項目はルート直下の [.editorconfig](.editorconfig) に反映されています。
 
 ---
 
@@ -58,7 +58,7 @@
 1. **ヘッダガード**: 全ヘッダ **1 行目に `#pragma once`** を置く。
 2. **`#ifdef _USEIMGUI` の配置**: ファイル全体をガードする場合も必ず **`#pragma once` の直下** に `#ifdef _USEIMGUI` を置く。
 3. **ImGui インクルード記法**: 必ず `#ifdef _USEIMGUI` 内で **`#include <imgui.h>`** に統一（`"externals/imgui/imgui.h"` / `"imgui.h"` / `"ImGuiManager.h"` 経由は禁止）。
-4. **`#include` 順序**: ① 自クラス対応ヘッダ → ② プロジェクト内ヘッダ（`Scripts/` → `Engine/` → `App/`） → ③ C++ 標準ライブラリ（`<...>`） → ④ `#ifdef _USEIMGUI` 内 `<imgui.h>`。
+4. **`#include` 順序**: ① 自クラス対応ヘッダ → ② プロジェクト内ヘッダ（`Scripts/` → `Editor/` → `Engine/` → `App/`） → ③ C++ 標準ライブラリ（`<...>`） → ④ `#ifdef _USEIMGUI` 内 `<imgui.h>`。
 5. **`REGISTER_SCRIPT`**: `.cpp` の `#include` 群直後（ファイル先頭側）に **セミコロンなし** `REGISTER_SCRIPT(ClassName)` で記述する。
 
 ---

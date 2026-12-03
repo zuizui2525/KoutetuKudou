@@ -1,6 +1,6 @@
 #include "Engine/Zuizui.h"
 #include "ImguiManager.h"
-#include "Engine/Debug/DebugEditor.h"
+#include "Editor/Core/DebugEditor.h"
 
 Zuizui* Zuizui::instance = nullptr;
 

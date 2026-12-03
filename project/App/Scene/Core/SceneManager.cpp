@@ -14,7 +14,7 @@
 #include "Engine/Component/Components/CameraComponent.h"
 #include "Engine/Component/Components/LightComponent.h"
 #include "Engine/Debug/SceneHierarchy.h"
-#include "Engine/Debug/Command/CommandHistory.h"
+#include "Editor/Command/CommandHistory.h"
 #include "Engine/Graphics/Objects/Camera/Base/BaseCamera.h"
 #include "Engine/Graphics/Objects/Light/Directional/DirectionalLight.h"
 #include "Engine/Base/Utils/StringUtility.h"

@@ -82,29 +82,29 @@
 目的: Engine/Debug 配下に混在するエディター専用UI・スタジオツールを project/Editor/ へ独立させ、
       ランタイム基盤（Engine/Debug: IGameObject / SceneHierarchy / PerformanceReporter）と責務を分離する。
 
-[ ] 2.7-1. スタジオ群の移動（project/Editor/MapStudio/・project/Editor/ParticleStudio/）
-    [ ] MapStudio* 全12ファイルを project/Editor/MapStudio/ へ移動（署名なしUTF-8・文字化け確認）
-    [ ] ParticleStudioWindow.h/.cpp を project/Editor/ParticleStudio/ へ移動
-    [ ] 該当ファイルおよび参照元（DebugEditor 等）の #include パスを Editor/... へ更新
+[x] 2.7-1. スタジオ群の移動（project/Editor/MapStudio/・project/Editor/ParticleStudio/）
+    [x] MapStudio* 全12ファイルを project/Editor/MapStudio/ へ移動（署名なしUTF-8・文字化け確認）
+    [x] ParticleStudioWindow.h/.cpp を project/Editor/ParticleStudio/ へ移動
+    [x] 該当ファイルおよび参照元（DebugEditor 等）の #include パスを Editor/... へ更新
 
-[ ] 2.7-2. ビューポート＆ウィンドウ群の移動（project/Editor/Viewport/・project/Editor/Windows/）
-    [ ] SceneViewWindow.h/.cpp / GameViewWindow.h/.cpp / ViewportProjectionUtils.h を project/Editor/Viewport/ へ移動
-    [ ] ContentBrowserWindow.h/.cpp / PerformanceMonitorWindow.h/.cpp を project/Editor/Windows/ へ移動
-    [ ] App.cpp / DebugEditor.cpp / Scripts/ 内（WorldToScreen 呼び出し等）の #include パスを更新
+[x] 2.7-2. ビューポート＆ウィンドウ群の移動（project/Editor/Viewport/・project/Editor/Windows/）
+    [x] SceneViewWindow.h/.cpp / GameViewWindow.h/.cpp / ViewportProjectionUtils.h を project/Editor/Viewport/ へ移動
+    [x] ContentBrowserWindow.h/.cpp / PerformanceMonitorWindow.h/.cpp を project/Editor/Windows/ へ移動
+    [x] App.cpp / DebugEditor.cpp / Scripts/ 内（WorldToScreen 呼び出し等）の #include パスを更新
 
-[ ] 2.7-3. エディター本体＆コマンド群の移動（project/Editor/Core/・project/Editor/Command/）
-    [ ] DebugEditor / DebugHierarchyPanel / DebugWorkspaceManager / EditorNotification / EngineHelpData / PopAnimation（計10ファイル）を project/Editor/Core/ へ移動
-    [ ] Engine/Debug/Command/*（計11ファイル）を project/Editor/Command/ へ移動し、空になった Engine/Debug/Command/ を削除
-    [ ] Zuizui.cpp / App.cpp / SceneManager.cpp / GameObject.cpp / MapStudioWindow.cpp 等の #include パスを更新
+[x] 2.7-3. エディター本体＆コマンド群の移動（project/Editor/Core/・project/Editor/Command/）
+    [x] DebugEditor / DebugHierarchyPanel / DebugWorkspaceManager / EditorNotification / EngineHelpData / PopAnimation（計10ファイル）を project/Editor/Core/ へ移動
+    [x] Engine/Debug/Command/*（計11ファイル）を project/Editor/Command/ へ移動し、空になった Engine/Debug/Command/ を削除
+    [x] Zuizui.cpp / App.cpp / SceneManager.cpp / GameObject.cpp / MapStudioWindow.cpp 等の #include パスを更新
 
-[ ] 2.7-4. Zuizui.vcxproj / Zuizui.vcxproj.filters の同期＆フィルタ整備
-    [ ] Zuizui.vcxproj の移動対象44ファイルのパスを Editor\... へ更新
-    [ ] Zuizui.vcxproj.filters に Editor（Core / Command / Viewport / Windows / MapStudio / ParticleStudio）フィルタを追加し全44ファイルを同期
+[x] 2.7-4. Zuizui.vcxproj / Zuizui.vcxproj.filters の同期＆フィルタ整備
+    [x] Zuizui.vcxproj の移動対象44ファイルのパスを Editor\... へ更新
+    [x] Zuizui.vcxproj.filters に Editor（Core / Command / Viewport / Windows / MapStudio / ParticleStudio）フィルタを追加し全44ファイルを同期
 
-[ ] 2.7-5. 全構成ビルド・整合性監査・ドキュメント更新
-    [ ] ディスク ⇔ Zuizui.vcxproj ⇔ Zuizui.vcxproj.filters の差分0件、全ファイル署名なしUTF-8・書式違反0件を確認
-    [ ] MSBuild にて Debug x64 / Release x64 両構成フルビルド（0エラー・プロジェクト警告0件）を確認
-    [ ] CODING_GUIDELINES.md および GamePlan.txt の構成記述へ Editor/ を反映
+[x] 2.7-5. 全構成ビルド・整合性監査・ドキュメント更新
+    [x] ディスク ⇔ Zuizui.vcxproj ⇔ Zuizui.vcxproj.filters の差分0件、全ファイル署名なしUTF-8・書式違反0件を確認
+    [x] MSBuild にて Debug x64 / Release x64 両構成フルビルド（0エラー・プロジェクト警告0件）を確認
+    [x] CODING_GUIDELINES.md および GamePlan.txt の構成記述へ Editor/ を反映
 
 --------------------------------------------------------------------------------
 ▼ Step 3: 本格レベルデザインとボス戦の構築
@@ -243,4 +243,5 @@
 ・2026-12-02: [Step 2.6-1〜2.6-7 / Step 2.6 全完了] ボマー円形トリガー統一＆自機弾実効射程96m/敵弾寿命180F整合、MapCollisionService/MapRendererScript の8方向角抜け防止BFS壁迂回ナビ基盤＆全6敵種迂回操舵・スタック脱出・Shooter/Bomber リポジション統合を実装。さらに DrawRoute UIを濃紺ダークグラス・文字はみ出しゼロ・START/GOAL色分離・現在エリア動的凡例・ミニマップ道路自動フォーカス拡大・ミニマップ/凡例/3D上空IFFタグ完全共通アイコン・ホバー詳細カード・ルート通過ハイライト＆脅威サマリー・3D上空IFFタグ＆2D↔3D双方向ホバー連動へ全面刷新。MSBuild Debug x64 / Release x64 フルビルド（0エラー・プロジェクト警告0件）、全4エリアJSON建物重複0件＆ボマー円形統一、BFS壁迂回・射程整合単体テスト、および全21変更ファイル署名なしUTF-8検証を全通過し Step 2.6 を完了。
 ・2026-12-02: [コードベース全体整理・書式統一（全12ステップ完了）] .editorconfig および CODING_GUIDELINES.md を新設し、全407ファイル（Scripts/Engine/App/main.cpp）の文字コード（署名なしUTF-8）・空白・プリプロセッサ・型記法・日本語XMLコメント（/// <summary>）・if改行・140文字折り返しを統一。さらに DrawRouteHudScript の4モジュール分割＆Hud2DUtils.h 新設、DebugEditor（DebugWorkspaceManager / DebugHierarchyPanel 分離・ヘルプ一元化）、SceneViewWindow（ViewportProjectionUtils.h 共通化・GizmoOperation enum class化・SceneManagerWindow 削除）、SceneSerializer/PrefabManager の GameObjectSerializer 共通化＆シリアライズ差異解消、PostProcess/PerformanceReporter/ParticleStudioWindow/MapStudioWindow/GPUParticleObject/GenericScene の重複整理・関数分割・マジックナンバー排除を実施。MSBuild Debug x64 / Release x64 フルビルド（0エラー・プロジェクト警告0件）、ユニットテスト4種（verify_maps / verify_nav_bfs / verify_step25 / verify_step26）全通過、全407ファイル書式・文字コード監査0違反を確認し完了。
 ・2026-12-02: [ファイル整理・プロジェクト整合性改善] 重複していた project/.editorconfig、古いビルドログ project/build_log.txt、空ディレクトリ Engine/Math/ECS/ を削除し .gitignore へ build_log.txt を追記。Zuizui.vcxproj / Zuizui.vcxproj.filters の二重バックスラッシュ36件を正規化し、壊れた参照（SoapBubbleEffectSetting.h / ReplaySystem）の削除および未登録ヘッダ・フィルタ漏れ19件の補完を完了（全407ファイル差分0件、Debug/Release MSBuild成功）。また、project/Editor/ 独立化タスク（Step 2.7-1〜2.7-5）をロードマップへ追加。
+・2026-12-03: [Step 2.7-1〜2.7-5 / Step 2.7 全完了] project/Editor/ フォルダを新設し、App / Engine / Editor / Scripts の4本柱構成へ再編。Engine/Debug 配下のエディター専用44ファイルを Editor/（Core / Command / Viewport / Windows / MapStudio / ParticleStudio）へ移動し、ランタイム基盤（IGameObject / SceneHierarchy / PerformanceReporter）のみを Engine/Debug/ へ残置。全参照元の #include および Zuizui.vcxproj / Zuizui.vcxproj.filters（Editor 配下6フィルタ新設）を完全同期し、全407ファイル差分0件・BOM0件・非UTF-8 0件・空ディレクトリ0件、および MSBuild Debug x64 / Release x64 両構成フルビルド（0エラー・プロジェクト警告0件）を確認して完了。
 ================================================================================

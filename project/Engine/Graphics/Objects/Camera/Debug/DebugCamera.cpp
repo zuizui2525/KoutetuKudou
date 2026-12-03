@@ -2,7 +2,7 @@
 #include <algorithm>
 #include "Engine/Base/BaseResource.h"
 #include "Engine/Zuizui.h"
-#include "Engine/Debug/SceneViewWindow.h"
+#include "Editor/Viewport/SceneViewWindow.h"
 
 namespace {
     constexpr float kMaxPitch = 1.57f;
