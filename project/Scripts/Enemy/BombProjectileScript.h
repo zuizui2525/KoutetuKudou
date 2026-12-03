@@ -18,6 +18,9 @@ class Ring2DObject;
 /// </summary>
 class BombProjectileScript : public ScriptComponent {
 public:
+    /// <summary>
+    /// 投擲爆弾のライフサイクル状態
+    /// </summary>
     enum class BombState {
         Flying,      // 放物線飛翔中（射撃迎撃可能）
         Detonating,  // 爆発衝撃波フェード演出中
@@ -67,7 +70,14 @@ public:
     /// </summary>
     bool IsTargetable() const { return state_ == BombState::Flying && hp_ > 0; }
 
+    /// <summary>
+    /// 爆弾の現在ライフサイクル状態を取得します。
+    /// </summary>
     BombState GetBombState() const { return state_; }
+
+    /// <summary>
+    /// 発射から着弾までの飛翔進行度（0.0〜1.0）を取得します。
+    /// </summary>
     float GetFlightProgress() const;
 
     /// <summary>
@@ -100,6 +110,16 @@ private:
     /// 爆弾を起爆します（interceptedByPlayer=true で敵への大ダメージ＆強制ダウン、false で自機着弾ダメージ）。
     /// </summary>
     void Detonate(bool interceptedByPlayer);
+
+    /// <summary>
+    /// 空中迎撃成功時の範囲ダメージ・強制ダウン・近傍爆弾の連鎖誘爆を適用します。
+    /// </summary>
+    void ApplyInterceptBlast(const Vector3& blastPos);
+
+    /// <summary>
+    /// 着弾爆発時の自機範囲ダメージを適用します。
+    /// </summary>
+    void ApplyLandingBlast(const Vector3& blastPos);
 
     /// <summary>
     /// 画面内に爆弾が映っている時のトランスフォーマーアーケード風超強調ロックオン警告枠を描画します。

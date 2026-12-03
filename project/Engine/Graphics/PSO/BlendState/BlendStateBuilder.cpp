@@ -22,7 +22,7 @@ void BlendStateBuilder::SetBlendMode(BlendMode mode) {
     // 今回はswitch内で丁寧に書きます
 
     switch (mode) {
-    case kBlendModeNone:
+    case BlendMode::None:
         rt0.BlendEnable = FALSE;
         // 無効時でも念のため有効な値を入れておくのが安全
         rt0.SrcBlend = D3D12_BLEND_ONE;
@@ -33,7 +33,7 @@ void BlendStateBuilder::SetBlendMode(BlendMode mode) {
         rt0.BlendOpAlpha = D3D12_BLEND_OP_ADD;
         break;
 
-    case kBlendModeNormal:
+    case BlendMode::Normal:
         rt0.BlendEnable = TRUE;
         rt0.BlendOp = D3D12_BLEND_OP_ADD;
         rt0.SrcBlend = D3D12_BLEND_SRC_ALPHA;
@@ -45,7 +45,7 @@ void BlendStateBuilder::SetBlendMode(BlendMode mode) {
         rt0.BlendOpAlpha = D3D12_BLEND_OP_ADD;
         break;
 
-    case kBlendModeAdd:
+    case BlendMode::Add:
         rt0.BlendEnable = TRUE;
         rt0.BlendOp = D3D12_BLEND_OP_ADD;
         rt0.SrcBlend = D3D12_BLEND_SRC_ALPHA;
@@ -57,7 +57,7 @@ void BlendStateBuilder::SetBlendMode(BlendMode mode) {
         rt0.BlendOpAlpha = D3D12_BLEND_OP_ADD;
         break;
 
-    case kBlendModeSubtract:
+    case BlendMode::Subtract:
         rt0.BlendEnable = TRUE;
         rt0.BlendOp = D3D12_BLEND_OP_REV_SUBTRACT;
         rt0.SrcBlend = D3D12_BLEND_SRC_ALPHA;
@@ -69,7 +69,7 @@ void BlendStateBuilder::SetBlendMode(BlendMode mode) {
         rt0.BlendOpAlpha = D3D12_BLEND_OP_ADD;
         break;
 
-    case kBlendModeMultiply:
+    case BlendMode::Multiply:
         rt0.BlendEnable = TRUE;
         rt0.BlendOp = D3D12_BLEND_OP_ADD;
         rt0.SrcBlend = D3D12_BLEND_ZERO;
@@ -81,7 +81,7 @@ void BlendStateBuilder::SetBlendMode(BlendMode mode) {
         rt0.BlendOpAlpha = D3D12_BLEND_OP_ADD;
         break;
 
-    case kBlendModeScreen:
+    case BlendMode::Screen:
         rt0.BlendEnable = TRUE;
         rt0.BlendOp = D3D12_BLEND_OP_ADD;
         rt0.SrcBlend = D3D12_BLEND_INV_DEST_COLOR;
@@ -91,6 +91,9 @@ void BlendStateBuilder::SetBlendMode(BlendMode mode) {
         rt0.SrcBlendAlpha = D3D12_BLEND_ZERO;
         rt0.DestBlendAlpha = D3D12_BLEND_ONE;
         rt0.BlendOpAlpha = D3D12_BLEND_OP_ADD;
+        break;
+
+    default:
         break;
     }
 }

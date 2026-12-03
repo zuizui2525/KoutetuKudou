@@ -1,4 +1,5 @@
 #include "Engine/Debug/GameViewWindow.h"
+#include "Engine/Debug/ViewportProjectionUtils.h"
 #include "Engine/Zuizui.h"
 #include "Engine/Base/WindowApp/WindowApp.h"
 #include "Engine/Graphics/Objects/Camera/Base/BaseCamera.h"
@@ -10,7 +11,7 @@
 #include "Engine/Graphics/PostProcess/PostProcess.h"
 #include "App/Scene/Core/SceneManager.h"
 #include "App/Scene/Core/SceneTransitionManager.h"
-#include "externals/imgui/imgui.h"
+#include <imgui.h>
 #include "Engine/Debug/DebugEditor.h"
 
 namespace {
@@ -31,7 +32,7 @@ void GameViewWindow::ResetFrameState() {
 void GameViewWindow::Draw(bool* show, bool* isVisible, const char* windowIdSuffix) {
     *isVisible = false;
     ResetFrameState();
-    
+
     std::string windowTitle = "ゲーム画面###Game View";
     if (windowIdSuffix && windowIdSuffix[0] != '\0') {
         windowTitle += "_";
@@ -51,31 +52,31 @@ void GameViewWindow::Draw(bool* show, bool* isVisible, const char* windowIdSuffi
         if (postProcess) {
             // 子ウィンドウのサイズを取得し、アスペクト比を維持したサイズを計算
             ImVec2 contentSize = ImGui::GetContentRegionAvail();
-            
+
             // ゲーム画面の本来のアスペクト比（16:9）を定数定義（マジックナンバー排除）
             constexpr float kGameAspectWidth = 16.0f;
             constexpr float kGameAspectHeight = 9.0f;
             constexpr float kGameAspectRatio = kGameAspectWidth / kGameAspectHeight;
-            
+
             float width = contentSize.x;
             float height = contentSize.x / kGameAspectRatio;
-            
+
             if (height > contentSize.y) {
                 height = contentSize.y;
                 width = contentSize.y * kGameAspectRatio;
             }
-            
+
             // 中央揃え用のパディング計算
             ImVec2 cursorPadding = ImVec2(
                 (contentSize.x - width) * 0.5f,
                 (contentSize.y - height) * 0.5f
             );
             ImGui::SetCursorPos(cursorPadding);
-            
+
             // ポストプロセスの最終結果テクスチャを描画
             D3D12_GPU_DESCRIPTOR_HANDLE finalSrv = postProcess->GetFinalSrvGpuHandle();
             ImTextureID texID = (ImTextureID)finalSrv.ptr;
-            
+
             ImVec2 imgPosMin = ImGui::GetCursorScreenPos();
             ImGui::Image(texID, ImVec2(width, height));
 
@@ -142,13 +143,7 @@ Vector2 GameViewWindow::GetGameViewSize() {
 #ifdef _USEIMGUI
     return sGameViewSize_;
 #else
-    // クライアント領域のサイズを取得
-    HWND hwnd = Zuizui::GetInstance()->GetWindow()->GetHWND();
-    RECT clientRect{};
-    if (GetClientRect(hwnd, &clientRect)) {
-        return Vector2{ static_cast<float>(clientRect.right - clientRect.left), static_cast<float>(clientRect.bottom - clientRect.top) };
-    }
-    return Vector2{ static_cast<float>(WindowApp::kClientWidth), static_cast<float>(WindowApp::kClientHeight) };
+    return ViewportProjectionUtils::GetClientWindowSize();
 #endif
 }
 
@@ -156,25 +151,13 @@ Vector2 GameViewWindow::GetMousePosition() {
 #ifdef _USEIMGUI
     ImVec2 mousePos = ImGui::GetMousePos();
     Vector2 localPos = Vector2{ mousePos.x - sGameViewPosMin_.x, mousePos.y - sGameViewPosMin_.y };
-    if (sGameViewSize_.x > 0.0f && sGameViewSize_.y > 0.0f) {
-        localPos.x = std::clamp(localPos.x, 0.0f, sGameViewSize_.x);
-        localPos.y = std::clamp(localPos.y, 0.0f, sGameViewSize_.y);
+    if (sGameViewSize_.x > ViewportProjectionUtils::kZeroCoord && sGameViewSize_.y > ViewportProjectionUtils::kZeroCoord) {
+        localPos.x = std::clamp(localPos.x, ViewportProjectionUtils::kZeroCoord, sGameViewSize_.x);
+        localPos.y = std::clamp(localPos.y, ViewportProjectionUtils::kZeroCoord, sGameViewSize_.y);
     }
     return localPos;
 #else
-    // ウィンドウのクライアント領域上のマウス座標を取得
-    HWND hwnd = Zuizui::GetInstance()->GetWindow()->GetHWND();
-    POINT point;
-    if (GetCursorPos(&point) && ScreenToClient(hwnd, &point)) {
-        Vector2 localPos = Vector2{ static_cast<float>(point.x), static_cast<float>(point.y) };
-        Vector2 viewSize = GetGameViewSize();
-        if (viewSize.x > 0.0f && viewSize.y > 0.0f) {
-            localPos.x = std::clamp(localPos.x, 0.0f, viewSize.x);
-            localPos.y = std::clamp(localPos.y, 0.0f, viewSize.y);
-        }
-        return localPos;
-    }
-    return Vector2{ 0.0f, 0.0f };
+    return ViewportProjectionUtils::GetClampedClientMousePosition(GetGameViewSize());
 #endif
 }
 
@@ -182,40 +165,17 @@ Vector2 GameViewWindow::GetGameViewPosMin() {
 #ifdef _USEIMGUI
     return sGameViewPosMin_;
 #else
-    return Vector2{ 0.0f, 0.0f };
+    return Vector2{ ViewportProjectionUtils::kZeroCoord, ViewportProjectionUtils::kZeroCoord };
 #endif
 }
 
-bool GameViewWindow::WorldToScreen(const Vector3& worldPos, const BaseCamera* camera, Vector2& outScreenPos, float vpOffsetXRatio, float vpWidthRatio) {
-    if (!camera) return false;
-
-    // View行列およびProjection行列の乗算 (行優先: View * Projection)
-    Matrix4x4 viewMat = camera->GetViewMatrix();
-    Matrix4x4 projMat = camera->GetProjectionMatrix();
-    Matrix4x4 viewProj = Math::Multiply(viewMat, projMat);
-
-    // 行ベクトル * 行列 によるクリップ座標の計算
-    float w = worldPos.x * viewProj.m[0][3] + worldPos.y * viewProj.m[1][3] + worldPos.z * viewProj.m[2][3] + viewProj.m[3][3];
-    static constexpr float kNearClipW = 0.001f;
-    if (w <= kNearClipW) {
-        return false; // カメラの背後またはクリップ面手前の場合は除外
-    }
-
-    float invW = 1.0f / w;
-    float ndcX = (worldPos.x * viewProj.m[0][0] + worldPos.y * viewProj.m[1][0] + worldPos.z * viewProj.m[2][0] + viewProj.m[3][0]) * invW;
-    float ndcY = (worldPos.x * viewProj.m[0][1] + worldPos.y * viewProj.m[1][1] + worldPos.z * viewProj.m[2][1] + viewProj.m[3][1]) * invW;
-
-    static constexpr float kHalfCoord = 0.5f;
-    Vector2 viewPos = GetGameViewPosMin();
-    Vector2 viewSize = GetGameViewSize();
-
-    if (viewSize.x <= 0.0f || viewSize.y <= 0.0f) {
-        return false;
-    }
-
-    // NDC [-1, 1] をスクリーンピクセル座標へ変換 (DirectX系のY軸反転を考慮、ビューポートオフセット・幅比率を適用)
-    float localScreenX = (vpOffsetXRatio + (ndcX * kHalfCoord + kHalfCoord) * vpWidthRatio) * viewSize.x;
-    outScreenPos.x = viewPos.x + localScreenX;
-    outScreenPos.y = viewPos.y + (-ndcY * kHalfCoord + kHalfCoord) * viewSize.y;
-    return true;
+bool GameViewWindow::WorldToScreen(
+    const Vector3& worldPos,
+    const BaseCamera* camera,
+    Vector2& outScreenPos,
+    float vpOffsetXRatio,
+    float vpWidthRatio
+) {
+    return ViewportProjectionUtils::WorldToViewportScreen(
+        worldPos, camera, GetGameViewPosMin(), GetGameViewSize(), outScreenPos, vpOffsetXRatio, vpWidthRatio);
 }

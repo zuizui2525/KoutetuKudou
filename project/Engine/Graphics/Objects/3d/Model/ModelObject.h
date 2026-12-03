@@ -10,34 +10,46 @@
 
 class LineObject;
 
+/// <summary>
+/// 外部 3D モデル（.obj / .gltf）を描画し、スケルトン・GPUスキニングアニメーション制御を提供するオブジェクトクラス
+/// </summary>
 class ModelObject : public Object3D, public BaseModel {
 public:
+    /// <summary>定数バッファおよびライティングモードを初期化します。</summary>
     void Initialize(int lightingMode = 2);
+    /// <summary>トランスフォーム・アニメーション再生時刻・スケルトン・スキンクラスタを更新します。</summary>
     void Update();
+    /// <summary>指定モデルキーおよびテクスチャ・環境マップでモデルを描画します。</summary>
     void Draw(const std::string& modelKey = "cube", const std::string& textureKey = "", const std::string& envMapKey = "");
 
-    /// @brief アニメーションファイルの再生を開始
+    /// <summary>指定されたアニメーションファイルの再生を開始します。</summary>
     void PlayAnimation(const std::string& animationFilePath, bool loop = true);
-    /// @brief アニメーションを停止
+    /// <summary>アニメーション再生を停止し、再生時刻を 0.0f にリセットします。</summary>
     void StopAnimation();
 
+    /// <summary>現在アニメーションを再生中かを返します。</summary>
     bool IsAnimationPlaying() const { return isAnimationPlaying_; }
+    /// <summary>現在のアニメーション再生時刻（秒）を取得します。</summary>
     float GetAnimationTime() const { return animationTime_; }
+    /// <summary>アニメーション再生時刻（秒）を設定します。</summary>
     void SetAnimationTime(float time) { animationTime_ = time; }
 
-    /// @brief スケルトン取得・設定
+    /// <summary>スケルトン構造体への参照を取得します。</summary>
     Skeleton& GetSkeleton() { return skeleton_; }
+    /// <summary>スケルトン構造体のconst参照を取得します。</summary>
     const Skeleton& GetSkeleton() const { return skeleton_; }
+    /// <summary>有効なスケルトンを保持しているかを返します。</summary>
     bool HasSkeleton() const { return hasSkeleton_; }
 
-    /// @brief ボーン可視化デバッグ描画のON/OFF
+    /// <summary>ボーン可視化デバッグ描画が有効かを返します。</summary>
     bool IsShowSkeleton() const { return showSkeleton_; }
+    /// <summary>ボーン可視化デバッグ描画のON/OFFを設定します。</summary>
     void SetShowSkeleton(bool show) { showSkeleton_ = show; }
 
-    /// @brief 特定のボーンの現在のワールド変換行列を取得（武器や防具の追従・アタッチ用）
+    /// <summary>指定ボーンの現在のワールド変換行列を取得します（武器や装備の追従・アタッチ用）。</summary>
     std::optional<Matrix4x4> GetJointWorldMatrix(const std::string& jointName) const;
 
-    /// @brief 特定のボーンの現在のワールド座標を取得
+    /// <summary>指定ボーンの現在のワールド座標を取得します。</summary>
     std::optional<Vector3> GetJointWorldPosition(const std::string& jointName) const;
 
 private:

@@ -1,7 +1,10 @@
-﻿#include <cmath>
 #include "Engine/Graphics/Objects/Light/Spot/SpotLight.h"
-#include "ImGuiManager.h"
 #include "Engine/Math/Matrix/Matrix.h"
+#include <cmath>
+#include <numbers>
+#ifdef _USEIMGUI
+#include <imgui.h>
+#endif
 
 void SpotLightObject::Initialize() {
     data_.color = { 1.0f, 1.0f, 1.0f, 1.0f };
@@ -21,10 +24,10 @@ void SpotLightObject::Update() {
     // 方向ベクトルの正規化
     data_.direction = Math::Normalize(data_.direction);
 
-    // 度数法からラジアンへ変換 (radian = degree * PI / 180)
-    const float PI = 3.1415926535f;
-    float radAngle = inputAngle_ * (PI / 180.0f);
-    float radFalloff = inputFalloffStart_ * (PI / 180.0f);
+    // 度数法からラジアンへ変換 (radian = degree * π / 180)
+    constexpr float kDegToRad = std::numbers::pi_v<float> / 180.0f;
+    float radAngle = inputAngle_ * kDegToRad;
+    float radFalloff = inputFalloffStart_ * kDegToRad;
 
     // シェーダーでの計算簡略化のため、cos値を算出してバッファに書き込む
     data_.cosAngle = std::cos(radAngle);
@@ -51,10 +54,14 @@ void SpotLightObject::ImGuiControl(const std::string& name) {
 
                 // 角度設定
                 if (ImGui::DragFloat(("Angle" + label).c_str(), &inputAngle_, 0.5f, 0.0f, 90.0f, "%.1f")) {
-                    if (inputAngle_ < inputFalloffStart_) inputFalloffStart_ = inputAngle_;
+                    if (inputAngle_ < inputFalloffStart_) {
+                        inputFalloffStart_ = inputAngle_;
+                    }
                 }
                 if (ImGui::DragFloat(("FalloffStart" + label).c_str(), &inputFalloffStart_, 0.5f, 0.0f, 90.0f, "%.1f")) {
-                    if (inputFalloffStart_ > inputAngle_) inputAngle_ = inputFalloffStart_;
+                    if (inputFalloffStart_ > inputAngle_) {
+                        inputAngle_ = inputFalloffStart_;
+                    }
                 }
             }
         }

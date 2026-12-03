@@ -9,6 +9,8 @@
 #include <imgui.h>
 #endif
 
+REGISTER_SCRIPT(TitleDirectorScript)
+
 namespace {
     const std::string kTitleSkyboxTextureKey = "white";
     constexpr Vector4 kTitleSkyboxColor = { 0.02f, 0.02f, 0.03f, 1.0f }; // 重厚なダークブラック背景
@@ -22,10 +24,6 @@ TitleDirectorScript::TitleDirectorScript()
 
 TitleDirectorScript::~TitleDirectorScript() = default;
 
-/// <summary>
-/// タイトルシーン開始時にポストプロセス演出（輪郭線、ビネット）を有効化し、
-/// 背景となるSkyboxを生成・初期化します。
-/// </summary>
 void TitleDirectorScript::Start() {
     // ポストプロセスの演出設定
     if (auto* postProcess = SceneManager::GetInstance()->GetPostProcess()) {
@@ -40,9 +38,6 @@ void TitleDirectorScript::Start() {
     skybox_->SetColor(kTitleSkyboxColor);
 }
 
-/// <summary>
-/// 毎フレームの入力（スペースキー押下またはマウス左クリック）を監視し、ゲーム本編シーンへ遷移します。
-/// </summary>
 void TitleDirectorScript::OnUpdate() {
     // スペースキーまたは左クリックでゲームシーンへ遷移
     auto input = InputResource::GetInput();
@@ -57,9 +52,6 @@ void TitleDirectorScript::OnUpdate() {
     }
 }
 
-/// <summary>
-/// 背景Skyboxの3Dキューブメッシュを描画します。
-/// </summary>
 void TitleDirectorScript::Draw() {
     // 背景 Skybox の 3D 描画
     if (skybox_) {
@@ -77,5 +69,3 @@ void TitleDirectorScript::OnInspectorGUI() {
     ImGui::Text("Press SPACE to transit to: %s", nextSceneName_.c_str());
 #endif
 }
-
-REGISTER_SCRIPT(TitleDirectorScript);

@@ -2,7 +2,9 @@
 #include "Engine/Math/MathStructs.h"
 #include <string>
 
-// エフェクトの種類ごとに定義するパラメータ構造体
+/// <summary>
+/// エフェクトの種類ごとに定義するパーティクルパラメータ構造体（発生数・寿命・速度・スケール・色・イージング・連鎖設定）
+/// </summary>
 struct EffectSetting {
     std::string name;            // エフェクトの識別名（"Hit", "Slash" など）
     std::string textureName;     // 使用するテクスチャキー ("white", "circle2" など)
@@ -19,10 +21,10 @@ struct EffectSetting {
     float lifeTimeMax;
 
     // 遅延 (秒)
-    float delay; 
+    float delay;
 
     // 指定したY座標を下回ったら消滅させる（着地判定などに使用。-999.0 なら無効）
-    float killAtY; 
+    float killAtY;
 
     // 発生範囲 (再生座標からのオフセットと、さらにランダムなばらつき範囲)
     Vector3 positionOffset;
@@ -85,7 +87,7 @@ struct EffectSetting {
         emitCountMin(1), emitCountMax(1),
         maxParticles(1000),
         lifeTimeMin(1.0f), lifeTimeMax(1.0f), delay(0.0f), killAtY(-999.0f),
-        positionOffset{ 0.0f, 0.0f, 0.0f }, 
+        positionOffset{ 0.0f, 0.0f, 0.0f },
         spawnAreaMin{ 0.0f, 0.0f, 0.0f }, spawnAreaMax{ 0.0f, 0.0f, 0.0f },
         velocityMin{ 0.0f, 0.0f, 0.0f }, velocityMax{ 0.0f, 0.0f, 0.0f },
         acceleration{ 0.0f, 0.0f, 0.0f },
@@ -105,7 +107,9 @@ struct EffectSetting {
     {}
 };
 
-// エフェクト再生時に渡すパラメータ構造体
+/// <summary>
+/// エフェクト再生時に渡す再生パラメータ構造体（位置・回転・スケール・上書き指定）
+/// </summary>
 struct EffectPlayParam {
     Vector3 position = { 0.0f, 0.0f, 0.0f };
     Vector3 rotation = { 0.0f, 0.0f, 0.0f };

@@ -1,9 +1,9 @@
 #ifdef _USEIMGUI
 #include "Engine/Debug/EditorNotification.h"
-#include "externals/imgui/imgui.h"
+#include <imgui.h>
 #include <algorithm>
 
-EditorNotification::ToastItem EditorNotification::sCurrentToast{};
+EditorNotification::ToastItem EditorNotification::sCurrentToast_{};
 
 namespace {
     // 定数定義 (マジックナンバー排除)
@@ -24,42 +24,42 @@ namespace {
 }
 
 void EditorNotification::Show(const std::string& message, NotificationType type, float duration) {
-    sCurrentToast.message = message;
-    sCurrentToast.type = type;
-    sCurrentToast.remainingTime = (std::max)(duration, kFadeInDuration + kFadeOutDuration);
-    sCurrentToast.totalDuration = sCurrentToast.remainingTime;
+    sCurrentToast_.message = message;
+    sCurrentToast_.type = type;
+    sCurrentToast_.remainingTime = (std::max)(duration, kFadeInDuration + kFadeOutDuration);
+    sCurrentToast_.totalDuration = sCurrentToast_.remainingTime;
 }
 
 void EditorNotification::Draw() {
-    if (sCurrentToast.remainingTime <= 0.0f || sCurrentToast.message.empty()) {
+    if (sCurrentToast_.remainingTime <= 0.0f || sCurrentToast_.message.empty()) {
         return;
     }
 
     ImGuiIO& io = ImGui::GetIO();
     float deltaTime = io.DeltaTime;
-    sCurrentToast.remainingTime -= deltaTime;
-    if (sCurrentToast.remainingTime <= 0.0f) {
-        sCurrentToast.message.clear();
+    sCurrentToast_.remainingTime -= deltaTime;
+    if (sCurrentToast_.remainingTime <= 0.0f) {
+        sCurrentToast_.message.clear();
         return;
     }
 
     // 透明度 (Alpha) の計算
     float alpha = 1.0f;
-    float elapsed = sCurrentToast.totalDuration - sCurrentToast.remainingTime;
+    float elapsed = sCurrentToast_.totalDuration - sCurrentToast_.remainingTime;
 
     if (elapsed < kFadeInDuration) {
         // フェードイン
         alpha = elapsed / kFadeInDuration;
-    } else if (sCurrentToast.remainingTime < kFadeOutDuration) {
+    } else if (sCurrentToast_.remainingTime < kFadeOutDuration) {
         // フェードアウト
-        alpha = sCurrentToast.remainingTime / kFadeOutDuration;
+        alpha = sCurrentToast_.remainingTime / kFadeOutDuration;
     }
     alpha = (std::clamp)(alpha, 0.0f, 1.0f);
 
     // 種別に応じたアクセントカラーとアイコン記号
     ImVec4 accentColor = kSuccessColor;
     const char* iconSymbol = "[OK]";
-    switch (sCurrentToast.type) {
+    switch (sCurrentToast_.type) {
     case NotificationType::Success:
         accentColor = kSuccessColor;
         iconSymbol = "[OK]";
@@ -116,7 +116,7 @@ void EditorNotification::Draw() {
 
         // メッセージ本文を描画
         ImVec4 textCol = ImVec4(kTextColor.x, kTextColor.y, kTextColor.z, kTextColor.w * alpha);
-        ImGui::TextColored(textCol, "%s", sCurrentToast.message.c_str());
+        ImGui::TextColored(textCol, "%s", sCurrentToast_.message.c_str());
     }
     ImGui::End();
 

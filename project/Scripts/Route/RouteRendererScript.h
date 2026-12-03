@@ -22,9 +22,24 @@ public:
     void OnInspectorGUI() override;
 
 private:
+    /// <summary>
+    /// 連続する3D頂点列をラインプール経由で地面オフセット付き線分描画します。
+    /// </summary>
     void DrawPolyline(const std::vector<Vector3>& points, const Vector4& color, float thickness, size_t& linePoolIdx);
+
+    /// <summary>
+    /// 指定中心・半径の3D円弧（スタート／ゴール領域）を多角形近似で描画します。
+    /// </summary>
     void DrawCircle(const Vector3& center, float radius, const Vector4& color, float thickness, size_t& linePoolIdx);
+
+    /// <summary>
+    /// 指定インデックスの LineObject をプールから取得（不足時は動的生成）します。
+    /// </summary>
     LineObject* GetOrCreateLine(size_t index);
+
+    /// <summary>
+    /// 始点・終点を保持しつつ指定最小間隔で点列をダウンサンプリングします。
+    /// </summary>
     std::vector<Vector3> DownsamplePoints(const std::vector<Vector3>& points, float minSpacing) const;
 
 private:

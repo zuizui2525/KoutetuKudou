@@ -58,7 +58,6 @@ public:
     // -------------------------------------------------------------
 
     /// <summary>
-    /// <summary>
     /// 炎 (Fire): 鮮やかな橙から黄色、上昇気流で縮小しながら消滅
     /// </summary>
     static GPUParticleSetting CreateFire() {
@@ -253,9 +252,6 @@ public:
     }
 
     /// <summary>
-    /// 全ビルトインプリセット名一覧の取得
-    /// </summary>
-    /// <summary>
     /// 文字花火 (TextFirework): 上空でパッと文字の形に展開し、きらめきながら消える祝砲花火
     /// </summary>
     static GPUParticleSetting CreateTextFirework() {
@@ -318,6 +314,9 @@ public:
         return s;
     }
 
+    /// <summary>
+    /// 全ビルトインプリセット名一覧の取得
+    /// </summary>
     static std::vector<std::string> GetPresetNames() {
         return { "BulletTrail", "Fire", "Explosion", "Smoke", "Sparks", "Snow", "MagicAura", "Fireworks", "TextFirework", "MuzzleFlash" };
     }
@@ -358,11 +357,16 @@ public:
         ofs << "{\n";
         ofs << "  \"name\": \"" << setting.name << "\",\n";
         ofs << "  \"textureKey\": \"" << setting.textureKey << "\",\n";
-        ofs << "  \"emitterPosition\": [" << setting.emitterPosition.x << ", " << setting.emitterPosition.y << ", " << setting.emitterPosition.z << "],\n";
+        ofs << "  \"emitterPosition\": ["
+            << setting.emitterPosition.x << ", " << setting.emitterPosition.y << ", " << setting.emitterPosition.z << "],\n";
         ofs << "  \"startScale\": [" << setting.startScale.x << ", " << setting.startScale.y << ", " << setting.startScale.z << "],\n";
         ofs << "  \"endScale\": [" << setting.endScale.x << ", " << setting.endScale.y << ", " << setting.endScale.z << "],\n";
-        ofs << "  \"startColor\": [" << setting.startColor.x << ", " << setting.startColor.y << ", " << setting.startColor.z << ", " << setting.startColor.w << "],\n";
-        ofs << "  \"endColor\": [" << setting.endColor.x << ", " << setting.endColor.y << ", " << setting.endColor.z << ", " << setting.endColor.w << "],\n";
+        ofs << "  \"startColor\": ["
+            << setting.startColor.x << ", " << setting.startColor.y << ", "
+            << setting.startColor.z << ", " << setting.startColor.w << "],\n";
+        ofs << "  \"endColor\": ["
+            << setting.endColor.x << ", " << setting.endColor.y << ", "
+            << setting.endColor.z << ", " << setting.endColor.w << "],\n";
         ofs << "  \"minVelocity\": [" << setting.minVelocity.x << ", " << setting.minVelocity.y << ", " << setting.minVelocity.z << "],\n";
         ofs << "  \"maxVelocity\": [" << setting.maxVelocity.x << ", " << setting.maxVelocity.y << ", " << setting.maxVelocity.z << "],\n";
         ofs << "  \"minLifeTime\": " << setting.minLifeTime << ",\n";
@@ -469,9 +473,13 @@ public:
         };
 
         outSetting.name = extractString(json, "name");
-        if (outSetting.name.empty()) outSetting.name = "Custom";
+        if (outSetting.name.empty()) {
+            outSetting.name = "Custom";
+        }
         outSetting.textureKey = extractString(json, "textureKey");
-        if (outSetting.textureKey.empty()) outSetting.textureKey = "white";
+        if (outSetting.textureKey.empty()) {
+            outSetting.textureKey = "white";
+        }
 
         outSetting.emitterPosition = extractVec3(json, "emitterPosition", outSetting.emitterPosition);
         outSetting.startScale = extractVec3(json, "startScale", outSetting.startScale);

@@ -64,7 +64,7 @@ public:
 };
 
 /// <summary>
-/// スクリプト登録マクロ（各スクリプトの.cppファイル末尾等に記述）
+/// スクリプト登録マクロ（各スクリプトの .cpp 先頭・#include 直後にセミコロンなしで記述）
 /// </summary>
 #define REGISTER_SCRIPT(ClassName) \
     namespace { \

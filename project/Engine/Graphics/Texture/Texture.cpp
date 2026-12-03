@@ -114,7 +114,7 @@ DirectX::ScratchImage Texture::LoadTextureFile(const std::string& filePath) {
     }
 
     DirectX::ScratchImage mipImages{};
-    
+
     // 圧縮フォーマットの場合はミップマップ生成ができないため、そのまま返す
     if (DirectX::IsCompressed(image.GetMetadata().format)) {
         return std::move(image);
@@ -152,7 +152,11 @@ Microsoft::WRL::ComPtr<ID3D12Resource> Texture::CreateTextureResource(ID3D12Devi
     return resource; // ComPtr<ID3D12Resource>を返す
 }
 
-Microsoft::WRL::ComPtr<ID3D12Resource> Texture::UploadTextureData(ID3D12Resource* texture, const DirectX::ScratchImage& mipImages, ID3D12Device* device, ID3D12GraphicsCommandList* commandList) {
+Microsoft::WRL::ComPtr<ID3D12Resource> Texture::UploadTextureData(
+    ID3D12Resource* texture,
+    const DirectX::ScratchImage& mipImages,
+    ID3D12Device* device,
+    ID3D12GraphicsCommandList* commandList) {
     std::vector<D3D12_SUBRESOURCE_DATA> subresources;
     DirectX::PrepareUpload(device, mipImages.GetImages(), mipImages.GetImageCount(), mipImages.GetMetadata(), subresources);
     uint64_t intermediateSize = GetRequiredIntermediateSize(texture, 0, UINT(subresources.size()));

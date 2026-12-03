@@ -50,4 +50,3 @@ private:
     uint32_t cachedFontSize_ = 0;
     std::vector<Vector2> cachedPoints_;
 };
-

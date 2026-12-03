@@ -25,7 +25,7 @@ namespace {
     constexpr size_t kSegmentsPerRing = 16;
     constexpr size_t kRingCount = 3;
     constexpr size_t kTotalSphereLines = kSegmentsPerRing * kRingCount;
-    constexpr float kPi = 3.14159265358979323846f;
+    constexpr float kPi = std::numbers::pi_v<float>;
     constexpr float kTwoPi = 2.0f * kPi;
     const Vector4 kNormalWireColor = { 0.2f, 1.0f, 0.2f, 0.9f };  // 通常コライダー: 緑
     const Vector4 kTriggerWireColor = { 1.0f, 0.85f, 0.1f, 0.9f }; // トリガー: 黄色

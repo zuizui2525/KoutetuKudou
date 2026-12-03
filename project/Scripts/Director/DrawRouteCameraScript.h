@@ -9,6 +9,9 @@ class RouteManagerScript;
 /// </summary>
 class DrawRouteCameraScript : public ScriptComponent {
 public:
+    /// <summary>
+    /// ルート手書きフェーズ中の3Dカメラ制御モード
+    /// </summary>
     enum class Mode {
         AutoOrbit, // 自動パノラマ見回しカメラ
         FreeRoam   // 自由操作カメラ（左ドラッグ回転・WASD移動・Q/E＆ホイール上下）
@@ -34,7 +37,7 @@ public:
     void ResetForArea(RouteManagerScript* routeMgr = nullptr);
 
     /// <summary>
-    /// カメラモード（自動見回し ⇔ 自由操作）を現在座標・回転を引き継いだまま切り替えます。
+    /// カメラモード（自動見回し ⇔ 自由操作）を切り替えます（自由操作へ移行時は現在の自動見回し姿勢を引き継ぎます）。
     /// </summary>
     void ToggleMode();
 
@@ -45,10 +48,24 @@ public:
     /// <param name="allowDragRotate">3Dビュー上での左ドラッグ回転・ホイール操作を許可する場合 true</param>
     void UpdateCamera(bool isMouseInGameView, bool allowDragRotate);
 
+    /// <summary>
+    /// 現在のカメラ制御モードを取得します。
+    /// </summary>
     Mode GetMode() const { return mode_; }
+
+    /// <summary>
+    /// 現在自由操作モード（FreeRoam）であるかを取得します。
+    /// </summary>
     bool IsFreeRoam() const { return mode_ == Mode::FreeRoam; }
 
+    /// <summary>
+    /// 現在のカメラワールド座標を取得します。
+    /// </summary>
     const Vector3& GetCameraPosition() const { return currentPos_; }
+
+    /// <summary>
+    /// 現在のカメラ回転角（オイラー角・rad）を取得します。
+    /// </summary>
     const Vector3& GetCameraRotation() const { return currentRot_; }
 
 private:

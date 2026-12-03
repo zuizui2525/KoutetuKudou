@@ -18,14 +18,16 @@ public:
     bool IsActive() const override { return isActive_; }
     void SetActive(bool active) override { isActive_ = active; }
 
-    // パラメータアクセサ
+    /// <summary>横方向ガウシアンぼかしのカーネル半径と標準偏差（σ）を設定します。</summary>
     void SetParams(int32_t radius, float sigma) {
         if (paramsData_) {
             paramsData_->kernelRadius = radius;
             paramsData_->sigma = sigma;
         }
     }
+    /// <summary>現在のカーネル半径を取得します。</summary>
     int32_t GetKernelRadius() const { return paramsData_ ? paramsData_->kernelRadius : 1; }
+    /// <summary>現在のガウス標準偏差（σ）を取得します。</summary>
     float GetSigma() const { return paramsData_ ? paramsData_->sigma : 2.0f; }
 
 private:

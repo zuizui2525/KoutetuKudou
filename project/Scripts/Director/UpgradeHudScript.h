@@ -33,6 +33,9 @@ public:
     void Draw2D() override;
     void OnInspectorGUI() override;
 
+    /// <summary>
+    /// シーン上でアクティブな UpgradeHudScript のインスタンスを取得します。
+    /// </summary>
     static UpgradeHudScript* GetInstance() { return sInstance_; }
 
     /// <summary>
@@ -77,9 +80,34 @@ private:
     void RenderExpAndBuffBarDirectX();
 
     /// <summary>
+    /// 画面最上部のフルワイドEXPゲージバーを描画します。
+    /// </summary>
+    void RenderTopExpBarDirectX(float renderWidth, float expRatio);
+
+    /// <summary>
+    /// 画面左上のLVバッジおよび内蔵ミニEXPゲージを描画します。
+    /// </summary>
+    void RenderLvBadgeDirectX(float expRatio);
+
+    /// <summary>
+    /// 画面左上の所持バフアイコンバー（最大8スロット）を描画します。
+    /// </summary>
+    void RenderOwnedBuffSlotsDirectX();
+
+    /// <summary>
+    /// 画面右上の霊魂カウント＆武器スペック要約パネルを描画します。
+    /// </summary>
+    void RenderStatsSummaryDirectX(float renderWidth);
+
+    /// <summary>
     /// ダダサバイバー風の3択アップグレードカード選択画面を描画します。
     /// </summary>
     void RenderLevelUpChoiceDirectX();
+
+    /// <summary>
+    /// 指定スロットのアップグレード選択カード1枚を描画します。
+    /// </summary>
+    void RenderUpgradeCardDirectX(int cardIndex, float cardX);
 
     /// <summary>
     /// 全8種の強化に対応するDX12幾何学ベクターアイコンを任意の中心・サイズで描画します。

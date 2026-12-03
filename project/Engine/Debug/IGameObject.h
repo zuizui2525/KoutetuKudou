@@ -8,25 +8,28 @@ class IGameObject {
 public:
     virtual ~IGameObject(); // デストラクタで自動登録解除
 
-    // オブジェクト名の取得・設定
+    /// <summary>オブジェクト名を取得します。</summary>
     const std::string& GetName() const { return name_; }
+    /// <summary>オブジェクト名を設定します（重複時は連番で一意化されます）。</summary>
     void SetName(const std::string& name);
 
-    // 表示・非表示フラグの取得・設定
+    /// <summary>表示・非表示フラグを取得します。</summary>
     bool IsVisible() const { return isVisible_; }
+    /// <summary>表示・非表示フラグを設定します。</summary>
     void SetVisible(bool visible) { isVisible_ = visible; }
 
-    // ヒエラルキー（エディタ一覧）での非表示フラグ（ステージ装飾や内部オブジェクト用）
+    /// <summary>ヒエラルキー一覧で非表示にするかを返します（ステージ装飾や内部オブジェクト用）。</summary>
     bool IsHiddenInHierarchy() const { return isHiddenInHierarchy_; }
+    /// <summary>ヒエラルキー一覧での非表示フラグを設定します。</summary>
     void SetHideInHierarchy(bool hide) { isHiddenInHierarchy_ = hide; }
 
-    // インスペクター描画用（各派生オブジェクトでデバッグUIコードを呼び出す）
+    /// <summary>インスペクターUIを描画します（各派生オブジェクトで実装）。</summary>
     virtual void DrawInspector() = 0;
 
-    // 更新処理の共通インターフェース（通常フレーム更新用）
+    /// <summary>通常フレームの更新処理を実行します。</summary>
     virtual void Update() {}
 
-    // エディタ／ポーズ中の更新処理（行列再計算や表示同期のみ行い、アニメーションは停止）
+    /// <summary>エディタ／ポーズ中の更新処理を実行します（行列再計算や表示同期のみ行い、アニメーションは停止）。</summary>
     virtual void UpdateEditor() { Update(); }
 
 protected:

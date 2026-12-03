@@ -18,11 +18,14 @@ public:
     bool IsActive() const override { return isActive_; }
     void SetActive(bool active) override { isActive_ = active; }
 
-    // パラメータアクセサ
+    /// <summary>画面周辺減光のスケール係数を設定します。</summary>
     void SetScale(float scale) { if (vignetteData_) { vignetteData_->scale = scale; } }
+    /// <summary>画面周辺減光のスケール係数を取得します。</summary>
     float GetScale() const { return vignetteData_ ? vignetteData_->scale : 0.0f; }
 
+    /// <summary>画面周辺減光の減衰指数を設定します。</summary>
     void SetExponent(float exponent) { if (vignetteData_) { vignetteData_->exponent = exponent; } }
+    /// <summary>画面周辺減光の減衰指数を取得します。</summary>
     float GetExponent() const { return vignetteData_ ? vignetteData_->exponent : 0.0f; }
 
 private:

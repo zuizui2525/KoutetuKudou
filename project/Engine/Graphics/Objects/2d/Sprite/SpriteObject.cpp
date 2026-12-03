@@ -5,7 +5,9 @@
 #include "Engine/Graphics/Texture/TextureManager.h"
 #include "Engine/Base/Utils/DxUtils.h"
 #include "Engine/Base/DeferredRelease/DeferredReleaseManager.h"
+#ifdef _USEIMGUI
 #include <imgui.h>
+#endif
 
 SpriteObject::~SpriteObject() {
     auto deferredMgr = DeferredReleaseManager::GetInstance();
@@ -81,7 +83,8 @@ void SpriteObject::Initialize(int lightingMode) {
 
 void SpriteObject::Update() {
     Matrix4x4 world = Math::MakeAffineMatrix(transform_.scale, transform_.rotate, transform_.translate);
-    Matrix4x4 wvp = Math::Multiply(Math::Multiply(world, CameraResource::GetCameraManager()->GetViewMatrix2D()), CameraResource::GetCameraManager()->GetProjectionMatrix2D());
+    auto* camMgr = CameraResource::GetCameraManager();
+    Matrix4x4 wvp = Math::Multiply(Math::Multiply(world, camMgr->GetViewMatrix2D()), camMgr->GetProjectionMatrix2D());
     wvpData_->WVP = wvp;
     wvpData_->world = world;
 

@@ -1,6 +1,9 @@
-﻿#pragma once
+#pragma once
 #include "EffectSetting.h"
 
+/// <summary>
+/// 斬撃（スラッシュ）エフェクト設定
+/// </summary>
 class SlashEffectSetting : public EffectSetting {
 public:
     SlashEffectSetting() {

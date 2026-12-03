@@ -8,7 +8,7 @@
 #include "Engine/Graphics/PSO/Manager/PSOManager.h"
 #include "Engine/Base/DeferredRelease/DeferredReleaseManager.h"
 #ifdef _USEIMGUI
-#include "externals/imgui/imgui.h"
+#include <imgui.h>
 #endif
 
 namespace {

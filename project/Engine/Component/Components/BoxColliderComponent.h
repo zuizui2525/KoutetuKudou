@@ -9,7 +9,7 @@
 class LineObject;
 
 /// <summary>
-/// 直方体 (AABB) 当たり判定コンポーネント (UnityライクなBoxCollider)
+/// 直方体（AABB および回転対応 OBB）当たり判定コンポーネント (UnityライクなBoxCollider)
 /// </summary>
 class BoxColliderComponent : public IComponent {
 public:
@@ -33,25 +33,34 @@ public:
     /// </summary>
     OBB GetWorldOBB() const;
 
-    // ==========================================
-    // パラメータ操作
-    // ==========================================
+    /// <summary>ローカル中心オフセットを取得します。</summary>
     const Vector3& GetCenterOffset() const { return centerOffset_; }
+    /// <summary>ローカル中心オフセットを設定します。</summary>
     void SetCenterOffset(const Vector3& offset) { centerOffset_ = offset; }
 
+    /// <summary>ボックスの各軸サイズを取得します。</summary>
     const Vector3& GetSize() const { return size_; }
+    /// <summary>ボックスの各軸サイズを設定します。</summary>
     void SetSize(const Vector3& size) { size_ = size; }
 
+    /// <summary>トリガー判定専用コライダーであるかを取得します。</summary>
     bool IsTrigger() const { return isTrigger_; }
+    /// <summary>トリガー判定専用フラグを設定します。</summary>
     void SetTrigger(bool trigger) { isTrigger_ = trigger; }
 
+    /// <summary>デバッグ用ワイヤーフレームギズモの表示有無を取得します。</summary>
     bool IsShowDebugGizmo() const { return showDebugGizmo_; }
+    /// <summary>デバッグ用ワイヤーフレームギズモの表示有無を設定します。</summary>
     void SetShowDebugGizmo(bool show) { showDebugGizmo_ = show; }
 
+    /// <summary>デバッグギズモのワイヤー太さを取得します。</summary>
     float GetGizmoWireThickness() const { return gizmoWireThickness_; }
+    /// <summary>デバッグギズモのワイヤー太さを設定します。</summary>
     void SetGizmoWireThickness(float thickness) { gizmoWireThickness_ = thickness; }
 
+    /// <summary>現在他コライダーと衝突状態にあるかを取得します。</summary>
     bool IsColliding() const { return isColliding_; }
+    /// <summary>現在の衝突状態フラグ（デバッグギズモ色切替用）を設定します。</summary>
     void SetColliding(bool colliding) { isColliding_ = colliding; }
 
 private:

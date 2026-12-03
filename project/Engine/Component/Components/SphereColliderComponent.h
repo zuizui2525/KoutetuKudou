@@ -28,22 +28,29 @@ public:
     /// </summary>
     Sphere GetWorldSphere() const;
 
-    // ==========================================
-    // パラメータ操作
-    // ==========================================
+    /// <summary>ローカル中心オフセットを取得します。</summary>
     const Vector3& GetCenterOffset() const { return centerOffset_; }
+    /// <summary>ローカル中心オフセットを設定します。</summary>
     void SetCenterOffset(const Vector3& offset) { centerOffset_ = offset; }
 
+    /// <summary>コライダー球の半径を取得します。</summary>
     float GetRadius() const { return radius_; }
+    /// <summary>コライダー球の半径を設定します。</summary>
     void SetRadius(float radius) { radius_ = radius; }
 
+    /// <summary>トリガー判定専用コライダーであるかを取得します。</summary>
     bool IsTrigger() const { return isTrigger_; }
+    /// <summary>トリガー判定専用フラグを設定します。</summary>
     void SetTrigger(bool trigger) { isTrigger_ = trigger; }
 
+    /// <summary>デバッグ用ワイヤーフレームギズモの表示有無を取得します。</summary>
     bool IsShowDebugGizmo() const { return showDebugGizmo_; }
+    /// <summary>デバッグ用ワイヤーフレームギズモの表示有無を設定します。</summary>
     void SetShowDebugGizmo(bool show) { showDebugGizmo_ = show; }
 
+    /// <summary>デバッグギズモのワイヤー太さを取得します。</summary>
     float GetGizmoWireThickness() const { return gizmoWireThickness_; }
+    /// <summary>デバッグギズモのワイヤー太さを設定します。</summary>
     void SetGizmoWireThickness(float thickness) { gizmoWireThickness_ = thickness; }
 
 private:

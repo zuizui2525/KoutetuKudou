@@ -61,7 +61,9 @@ namespace {
             const float invD = kOne / d;
             float t1 = (minB - orig) * invD;
             float t2 = (maxB - orig) * invD;
-            if (t1 > t2) std::swap(t1, t2);
+            if (t1 > t2) {
+                std::swap(t1, t2);
+            }
             tMin = (std::max)(tMin, t1);
             tMax = (std::min)(tMax, t2);
             return tMin <= tMax;
@@ -600,8 +602,12 @@ void PlayerWeaponScript::OnInspectorGUI() {
     ImGui::DragInt("リロード時間(F)##ReloadTime", &reloadDuration_, 1, kMinReloadFrames, kMaxReloadFrames);
     ImGui::DragInt("連射間隔(F)##ShotInterval", &shotInterval_, 1, kMinShotIntervalFrames, kMaxShotIntervalFrames);
     ImGui::DragFloat("弾速##BulletSpeed", &bulletSpeed_, kBulletSpeedStep, kMinBulletSpeed, kMaxBulletSpeed, "%.2f");
-    ImGui::DragFloat3("自機弾スケール##PlayerBulletScale", &bulletVisualScale_.x, kBulletScaleStep, kMinBulletScale, kMaxBulletScale, "%.2f");
-    ImGui::DragFloat("自機弾判定半径##PlayerBulletColRadius", &bulletCollisionRadius_, kBulletColStep, kMinBulletColRadius, kMaxBulletColRadius, "%.2f m");
+    ImGui::DragFloat3(
+        "自機弾スケール##PlayerBulletScale",
+        &bulletVisualScale_.x, kBulletScaleStep, kMinBulletScale, kMaxBulletScale, "%.2f");
+    ImGui::DragFloat(
+        "自機弾判定半径##PlayerBulletColRadius",
+        &bulletCollisionRadius_, kBulletColStep, kMinBulletColRadius, kMaxBulletColRadius, "%.2f m");
 
     ImGui::Spacing();
     ImGui::TextColored(kActionColor, "【射撃テスト】");
@@ -610,7 +616,7 @@ void PlayerWeaponScript::OnInspectorGUI() {
     }
 
     ImGui::Separator();
-    ImGui::DragFloat2("照準補正(左/上)##AimCorrection", &aimCorrection_.x, kAimCorrStep, kMinAimCorr, kMaxAimCorr, "%.2f m");
+    ImGui::DragFloat2("照準補正(右/上)##AimCorrection", &aimCorrection_.x, kAimCorrStep, kMinAimCorr, kMaxAimCorr, "%.2f m");
     ImGui::DragFloat("ゼロイン距離##ZeroInDistance", &zeroInDistance_, kZeroInStep, kMinZeroInDist, kMaxZeroInDist, "%.1f m");
     ImGui::ColorEdit4("弾丸火花発生色##BulletSparkStartColor", &bulletSparkStartColor_.x, ImGuiColorEditFlags_AlphaBar);
     ImGui::ColorEdit4("弾丸火花消滅色##BulletSparkEndColor", &bulletSparkEndColor_.x, ImGuiColorEditFlags_AlphaBar);

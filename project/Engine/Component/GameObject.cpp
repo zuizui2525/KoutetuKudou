@@ -98,8 +98,6 @@ namespace {
     constexpr ImVec4 kScriptAccentBar = { 0.28f, 0.45f, 0.65f, 0.85f }; // スクリプト用控えめなスレートブルー
     constexpr ImVec4 kDefaultComponentAccentBar = { 0.20f, 0.22f, 0.26f, 0.80f };
 
-
-
     void CreateScriptTemplateFiles(const std::string& scriptName) {
         std::filesystem::create_directories(kScriptsDirectory);
 
@@ -544,8 +542,10 @@ void GameObject::DrawInspector() {
         drawList->ChannelsSetCurrent(0);
         drawList->AddRectFilled(rectMin, rectMax, ImGui::ColorConvertFloat4ToU32(kModernCardBg), kModernCardRounding);
         drawList->AddRect(rectMin, rectMax, ImGui::ColorConvertFloat4ToU32(kModernCardBorder), kModernCardRounding);
-        drawList->AddRectFilled(rectMin, ImVec2(rectMin.x + kDefaultAccentBarWidth, rectMax.y),
-                                ImGui::ColorConvertFloat4ToU32(kDefaultComponentAccentBar), kModernCardRounding, ImDrawFlags_RoundCornersLeft);
+        drawList->AddRectFilled(
+            rectMin, ImVec2(rectMin.x + kDefaultAccentBarWidth, rectMax.y),
+            ImGui::ColorConvertFloat4ToU32(kDefaultComponentAccentBar),
+            kModernCardRounding, ImDrawFlags_RoundCornersLeft);
 
         ImGui::Spacing();
     }

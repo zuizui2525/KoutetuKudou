@@ -1,4 +1,4 @@
-﻿#include "Engine/Graphics/PSO/RasterizerState/RasterizerStateBuilder.h"
+#include "Engine/Graphics/PSO/RasterizerState/RasterizerStateBuilder.h"
 
 RasterizerStateBuilder::RasterizerStateBuilder() {
     desc_ = {};

@@ -17,7 +17,7 @@
 namespace {
     // マジックナンバー排除のための定数定義
     constexpr UINT kReservedSrvIndexDepth = TextureManager::kReservedDepthOutlineIndex; // 深度用SRVのヒープ予約インデックス
-    
+
     // デフォルトパラメータ
     const Vector3 kDefaultEdgeColor = { 0.0f, 0.0f, 0.0f }; // 黒
     constexpr float kDefaultEdgeWidth = 1.0f;
@@ -115,7 +115,7 @@ void DepthOutlinePass::Initialize(ID3D12Device* device) {
     desc.PS = shaderProgram_.GetPS();
 
     BlendStateBuilder blendBuilder;
-    blendBuilder.SetBlendMode(kBlendModeNone);
+    blendBuilder.SetBlendMode(BlendMode::None);
     desc.BlendState = blendBuilder.Build();
 
     RasterizerStateBuilder rsb;
@@ -179,7 +179,7 @@ void DepthOutlinePass::Draw(ID3D12GraphicsCommandList* commandList, D3D12_GPU_DE
     // 3. パイプライン・ルートシグネチャ・リソースのバインド
     commandList->SetPipelineState(pipelineState_.Get());
     commandList->SetGraphicsRootSignature(rootSignature_.Get());
-    
+
     // t0: カラーテクスチャ
     commandList->SetGraphicsRootDescriptorTable(kRootParamIndexSRV, inputSRV);
     // t1: 深度テクスチャ

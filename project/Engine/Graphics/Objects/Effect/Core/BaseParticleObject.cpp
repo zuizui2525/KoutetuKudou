@@ -6,7 +6,7 @@
 #include "Engine/Graphics/Objects/Light/Manager/LightManager.h"
 #include "Engine/Graphics/Texture/TextureManager.h"
 #include "Engine/Graphics/Objects/Effect/Manager/EffectManager.h"
-#include <imgui.h>
+#include <numbers>
 #include <queue>
 
 namespace {
@@ -17,19 +17,14 @@ namespace {
     }
 }
 
-/**
- * @brief デストラクタ
- * パーティクルオブジェクト消滅時に、使用していたSRVインデックスをプールに戻して再利用可能にします。
- */
+// デストラクタ：消滅時に使用していたSRVインデックスをプールへ戻して再利用可能にします。
 BaseParticleObject::~BaseParticleObject() {
     if (auto texMgr = TextureResource::GetTextureManager()) {
         texMgr->FreeDescriptorIndex(mySrvIndex_);
     }
 }
 
-/**
- * @brief パーティクルオブジェクトの初期化処理
- */
+// パーティクルオブジェクトの初期化処理
 void BaseParticleObject::Initialize(int lightingMode) {
     ID3D12Device* device = sEngine->GetDevice();
 
@@ -50,7 +45,7 @@ void BaseParticleObject::Initialize(int lightingMode) {
     auto texMgr = TextureResource::GetTextureManager();
     assert(texMgr != nullptr);
     mySrvIndex_ = texMgr->AllocateDescriptorIndex();
-    
+
     numMaxInstance_ = setting_.maxParticles;
     particles_.reserve(numMaxInstance_);
 
@@ -95,14 +90,18 @@ void BaseParticleObject::Update() {
                 if (newParticles.size() > space) {
                     newParticles.resize(space);
                 }
-                particles_.insert(particles_.end(), std::make_move_iterator(newParticles.begin()), std::make_move_iterator(newParticles.end()));
+                particles_.insert(
+                    particles_.end(),
+                    std::make_move_iterator(newParticles.begin()),
+                    std::make_move_iterator(newParticles.end()));
             }
             emitter_.frequencyTime -= setting_.emitFrequency; // 以前の引き算方式に戻す
         }
     }
 
     auto cameraMgr = CameraResource::GetCameraManager();
-    Matrix4x4 managerWorldMatrix = Math::MakeAffineMatrix(emitter_.transform.scale, emitter_.transform.rotate, emitter_.transform.translate);
+    Matrix4x4 managerWorldMatrix = Math::MakeAffineMatrix(
+        emitter_.transform.scale, emitter_.transform.rotate, emitter_.transform.translate);
 
     Matrix4x4 billBoardMatrix = Math::MakeIdentity();
     if (setting_.isBillboard) {
@@ -141,7 +140,7 @@ void BaseParticleObject::Update() {
                 }
                 EffectManager::GetInstance()->PlayEffect3D(names, param);
             }
-            
+
             // ベクトルの高速削除（末尾の要素と入れ替えて pop_back）
             if (i != particles_.size() - 1) {
                 particles_[i] = std::move(particles_.back());
@@ -180,7 +179,7 @@ void BaseParticleObject::Update() {
                 currentRotate.x = std::asin(-dir.y);
                 currentRotate.z = 0.0f;
                 // 進行方向（Z軸）をスピードに比例して引き伸ばす
-                currentScale.z = speed * setting_.velocityAlignmentScale; 
+                currentScale.z = speed * setting_.velocityAlignmentScale;
                 // Y軸・X軸は細くする
                 currentScale.x *= 0.2f;
                 currentScale.y *= 0.2f;
@@ -192,7 +191,7 @@ void BaseParticleObject::Update() {
             Matrix4x4 scaleMatrix = Math::MakeScaleMatrix(currentScale);
             Matrix4x4 rotateMatrix = Math::MakeRotateMatrix(currentRotate.x, currentRotate.y, currentRotate.z);
             Matrix4x4 translateMatrix = Math::MakeTranslateMatrix(p.transform.translate);
-            
+
             particleWorldMatrix = Math::Multiply(scaleMatrix, rotateMatrix);
             particleWorldMatrix = Math::Multiply(particleWorldMatrix, billBoardMatrix);
             particleWorldMatrix = Math::Multiply(particleWorldMatrix, translateMatrix);
@@ -215,30 +214,36 @@ void BaseParticleObject::Update() {
         p.currentTime += kDeltaTime_;
 
         float progress = (std::min)(p.currentTime / p.lifeTime, 1.0f);
-        
+
         float scaleProgress = progress;
-        if (setting_.useEaseInScale) scaleProgress = progress * progress;
-        else if (setting_.useEaseOutScale) scaleProgress = 1.0f - (1.0f - progress) * (1.0f - progress);
+        if (setting_.useEaseInScale) {
+            scaleProgress = progress * progress;
+        } else if (setting_.useEaseOutScale) {
+            scaleProgress = 1.0f - (1.0f - progress) * (1.0f - progress);
+        }
 
         float alphaProgress = progress;
-        if (setting_.useEaseInAlpha) alphaProgress = progress * progress;
-        else if (setting_.useEaseOutAlpha) alphaProgress = 1.0f - (1.0f - progress) * (1.0f - progress);
+        if (setting_.useEaseInAlpha) {
+            alphaProgress = progress * progress;
+        } else if (setting_.useEaseOutAlpha) {
+            alphaProgress = 1.0f - (1.0f - progress) * (1.0f - progress);
+        }
 
         p.transform.scale = p.startScale + (p.endScale - p.startScale) * scaleProgress;
-        
+
         // Y軸にサイン波を適用する場合 (0 -> 1 -> 0)
         if (setting_.useSineScaleY) {
-            float sineProgress = std::sin(progress * 3.14159265f);
+            float sineProgress = std::sin(progress * std::numbers::pi_v<float>);
             p.transform.scale.y = p.startScale.y + (p.endScale.y - p.startScale.y) * sineProgress;
         }
 
         // XZ軸にサイン波を適用する場合 (0 -> 1 -> 0)
         if (setting_.useSineScaleXZ) {
-            float sineProgress = std::sin(progress * 3.14159265f);
+            float sineProgress = std::sin(progress * std::numbers::pi_v<float>);
             p.transform.scale.x = p.startScale.x + (p.endScale.x - p.startScale.x) * sineProgress;
             p.transform.scale.z = p.startScale.z + (p.endScale.z - p.startScale.z) * sineProgress;
         }
-        
+
         p.color.x = p.startColor.x + (p.endColor.x - p.startColor.x) * progress;
         p.color.y = p.startColor.y + (p.endColor.y - p.startColor.y) * progress;
         p.color.z = p.startColor.z + (p.endColor.z - p.startColor.z) * progress;
@@ -267,12 +272,12 @@ void BaseParticleObject::EmitAt(uint32_t count, const EffectPlayParam& param) {
 
 Particle BaseParticleObject::MakeNewParticle(std::mt19937& randomEngine, const EffectPlayParam& param) {
     Particle particle;
-    
+
     std::uniform_real_distribution<float> distPosX(setting_.spawnAreaMin.x, setting_.spawnAreaMax.x);
     std::uniform_real_distribution<float> distPosY(setting_.spawnAreaMin.y, setting_.spawnAreaMax.y);
     std::uniform_real_distribution<float> distPosZ(setting_.spawnAreaMin.z, setting_.spawnAreaMax.z);
-    
-    particle.transform.translate = param.position + setting_.positionOffset + 
+
+    particle.transform.translate = param.position + setting_.positionOffset +
                                    Vector3{ distPosX(randomEngine), distPosY(randomEngine), distPosZ(randomEngine) };
 
     auto getRandVec3 = [&](const Vector3& min, const Vector3& max) -> Vector3 {
@@ -303,38 +308,38 @@ Particle BaseParticleObject::MakeNewParticle(std::mt19937& randomEngine, const E
         particle.endScale.y *= param.scale.y;
         particle.endScale.z *= param.scale.z;
     }
-    
+
     particle.transform.scale = particle.startScale;
     particle.transform.rotate = getRandVec3(setting_.rotationMin, setting_.rotationMax);
     particle.transform.rotate.x += param.rotation.x;
     particle.transform.rotate.y += param.rotation.y;
     particle.transform.rotate.z += param.rotation.z;
-    
+
     particle.rotationVelocity = getRandVec3(setting_.rotationVelocityMin, setting_.rotationVelocityMax);
-    
+
     Vector3 baseVel;
     if (setting_.isSpherical) {
         // 球状拡散：velocityMin.x を最小スピード、velocityMax.x を最大スピードとする
         float speedMin = setting_.velocityMin.x;
         float speedMax = setting_.velocityMax.x;
         float speed = std::uniform_real_distribution<float>((std::min)(speedMin, speedMax), (std::max)(speedMin, speedMax))(randomEngine);
-        
+
         // 極座標系でランダムな方向ベクトルを生成
-        float theta = std::uniform_real_distribution<float>(0.0f, 3.14159265f * 2.0f)(randomEngine); // 方位角 (0〜2PI)
+        float theta = std::uniform_real_distribution<float>(0.0f, std::numbers::pi_v<float> * 2.0f)(randomEngine); // 方位角 (0〜2π)
         float phi = std::acos(std::uniform_real_distribution<float>(-1.0f, 1.0f)(randomEngine));     // 仰角 (-1〜1の逆余弦で一様な全球分布)
-        
+
         Vector3 direction;
         direction.x = std::sin(phi) * std::cos(theta);
         direction.y = std::sin(phi) * std::sin(theta);
         direction.z = std::cos(phi);
-        
+
         baseVel.x = direction.x * speed;
         baseVel.y = direction.y * speed;
         baseVel.z = direction.z * speed;
     } else {
         baseVel = getRandVec3(setting_.velocityMin, setting_.velocityMax);
     }
-    
+
     particle.velocity = baseVel + param.velocityOverride;
 
     auto getRandVec4 = [&](const Vector4& min, const Vector4& max) -> Vector4 {
@@ -350,7 +355,7 @@ Particle BaseParticleObject::MakeNewParticle(std::mt19937& randomEngine, const E
     // 未設定（負の値）なら、RGBは維持してアルファだけ0（フェードアウト）にする
     if (setting_.colorEndMin.x < 0.0f) {
         particle.endColor = particle.startColor;
-        particle.endColor.w = 0.0f; 
+        particle.endColor.w = 0.0f;
     } else {
         particle.endColor = getRandVec4(setting_.colorEndMin, setting_.colorEndMax);
     }
@@ -366,7 +371,9 @@ Particle BaseParticleObject::MakeNewParticle(std::mt19937& randomEngine, const E
     particle.color = particle.startColor;
 
     particle.inheritColor = param.colorOverride; // 色を保存しておく
-    particle.lifeTime = std::uniform_real_distribution<float>((std::min)(setting_.lifeTimeMin, setting_.lifeTimeMax), (std::max)(setting_.lifeTimeMin, setting_.lifeTimeMax))(randomEngine);
+    const float minLife = (std::min)(setting_.lifeTimeMin, setting_.lifeTimeMax);
+    const float maxLife = (std::max)(setting_.lifeTimeMin, setting_.lifeTimeMax);
+    particle.lifeTime = std::uniform_real_distribution<float>(minLife, maxLife)(randomEngine);
     particle.currentTime = 0.0f;
 
     return particle;
@@ -394,7 +401,8 @@ void BaseParticleObject::UpdateMatrices() {
     numInstance_ = 0;
 
     auto cameraMgr = CameraResource::GetCameraManager();
-    Matrix4x4 managerWorldMatrix = Math::MakeAffineMatrix(emitter_.transform.scale, emitter_.transform.rotate, emitter_.transform.translate);
+    Matrix4x4 managerWorldMatrix = Math::MakeAffineMatrix(
+        emitter_.transform.scale, emitter_.transform.rotate, emitter_.transform.translate);
 
     Matrix4x4 billBoardMatrix = Math::MakeIdentity();
     if (setting_.isBillboard) {
@@ -418,7 +426,7 @@ void BaseParticleObject::UpdateMatrices() {
             Matrix4x4 scaleMatrix = Math::MakeScaleMatrix(currentScale);
             Matrix4x4 rotateMatrix = Math::MakeRotateMatrix(currentRotate.x, currentRotate.y, currentRotate.z);
             Matrix4x4 translateMatrix = Math::MakeTranslateMatrix(p.transform.translate);
-            
+
             particleWorldMatrix = Math::Multiply(scaleMatrix, rotateMatrix);
             particleWorldMatrix = Math::Multiply(particleWorldMatrix, billBoardMatrix);
             particleWorldMatrix = Math::Multiply(particleWorldMatrix, translateMatrix);

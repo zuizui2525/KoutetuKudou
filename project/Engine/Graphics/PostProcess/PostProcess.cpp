@@ -42,6 +42,23 @@ namespace {
     // ビューポート深度定数
     constexpr float kViewportMinDepth = 0.0f;
     constexpr float kViewportMaxDepth = 1.0f;
+
+    // GaussianFilter ImGui 調整範囲
+    constexpr int32_t kGaussianRadiusMin = 1;
+    constexpr int32_t kGaussianRadiusMax = 20;
+    constexpr float kGaussianSigmaDragSpeed = 0.05f;
+    constexpr float kGaussianSigmaMin = 0.1f;
+    constexpr float kGaussianSigmaMax = 50.0f;
+
+    // パス未取得時のフォールバック既定値
+    constexpr int32_t kDefaultKernelRadius = 1;
+    constexpr float kDefaultGaussianSigma = 2.0f;
+    constexpr float kDefaultDepthOutlineEdgeWidth = 1.0f;
+    constexpr float kDefaultDepthOutlineThreshold = 0.1f;
+    constexpr float kDefaultDepthOutlineScale = 6.0f;
+    constexpr Vector2 kDefaultRadialBlurCenter = { 0.5f, 0.5f };
+    constexpr Vector3 kDefaultDissolveEdgeColor = { 1.0f, 0.5f, 0.0f };
+    constexpr float kDefaultTVNoiseStrength = 0.5f;
 }
 
 void PostProcess::Initialize() {
@@ -60,13 +77,13 @@ void PostProcess::Initialize() {
     D3D12_CPU_DESCRIPTOR_HANDLE rtvHandle = engine->GetDxCommon()->GetRtvHandle(kRtvIndex);
     D3D12_CPU_DESCRIPTOR_HANDLE rtvHandleTemp = engine->GetDxCommon()->GetRtvHandle(kRtvIndexTemp);
 
-    // SRVヒープの末尾（インデックス127および126）を静的に割り当て
+    // SRVヒープのシステム予約スロット（インデックス1および2）を静的に割り当て
     ID3D12DescriptorHeap* srvHeap = engine->GetDxCommon()->GetSrvHeap();
     D3D12_CPU_DESCRIPTOR_HANDLE srvHandleCPU = srvHeap->GetCPUDescriptorHandleForHeapStart();
     D3D12_GPU_DESCRIPTOR_HANDLE srvHandleGPU = srvHeap->GetGPUDescriptorHandleForHeapStart();
     D3D12_CPU_DESCRIPTOR_HANDLE srvHandleCPUTemp = srvHeap->GetCPUDescriptorHandleForHeapStart();
     D3D12_GPU_DESCRIPTOR_HANDLE srvHandleGPUTemp = srvHeap->GetGPUDescriptorHandleForHeapStart();
-    
+
     UINT srvDescriptorSize = engine->GetDevice()->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV);
 
     constexpr UINT kReservedSrvIndex = TextureManager::kReservedPostProcessMainIndex;
@@ -326,7 +343,7 @@ void PostProcess::CopyToSwapChain(D3D12_CPU_DESCRIPTOR_HANDLE targetRtv) {
     HWND hwnd = engine->GetWindow()->GetHWND();
     RECT clientRect{};
     GetClientRect(hwnd, &clientRect);
-    
+
     float windowWidth = static_cast<float>(clientRect.right - clientRect.left);
     float windowHeight = static_cast<float>(clientRect.bottom - clientRect.top);
     if (windowWidth <= 0.0f || windowHeight <= 0.0f) return;
@@ -358,13 +375,13 @@ void PostProcess::CopyToSwapChain(D3D12_CPU_DESCRIPTOR_HANDLE targetRtv) {
     vp.TopLeftY = offsetY;
     vp.MinDepth = kViewportMinDepth;
     vp.MaxDepth = kViewportMaxDepth;
-    
+
     D3D12_RECT sr{};
     sr.left = static_cast<LONG>(offsetX);
     sr.right = static_cast<LONG>(offsetX + drawWidth);
     sr.top = static_cast<LONG>(offsetY);
     sr.bottom = static_cast<LONG>(offsetY + drawHeight);
-    
+
     commandList->RSSetViewports(1, &vp);
     commandList->RSSetScissorRects(1, &sr);
 
@@ -419,8 +436,11 @@ void PostProcess::SetClearColorMode(PostClearColorMode mode) {
     clearColorMode_ = mode;
 
     const wchar_t* modeStr = L"Blue (Default)";
-    if (mode == PostClearColorMode::Red) modeStr = L"Red (Debug)";
-    else if (mode == PostClearColorMode::Black) modeStr = L"Black (Debug)";
+    if (mode == PostClearColorMode::Red) {
+        modeStr = L"Red (Debug)";
+    } else if (mode == PostClearColorMode::Black) {
+        modeStr = L"Black (Debug)";
+    }
     Log::Write(std::format(L" ├─ 【クリアカラー変更】 背景のクリアカラーモードを「{}」に変更しました。", modeStr));
 
     if (oldColor.x != newColor.x || oldColor.y != newColor.y || oldColor.z != newColor.z) {
@@ -436,108 +456,73 @@ void PostProcess::ImGuiControl() {
     }
 
     if (ImGui::Begin("ポストエフェクト###PostEffect", &showWindow_)) {
-    
-    if (ImGui::TreeNode("エフェクト選択###Select")) {
-        bool boxActive = IsBoxFilterActive();
-        if (ImGui::Checkbox("ボックスフィルター (BoxFilter)", &boxActive)) {
-            SetBoxFilterActive(boxActive);
-        }
-        
-        bool grayActive = IsGrayscaleActive();
-        if (ImGui::Checkbox("グレースケール (Grayscale)", &grayActive)) {
-            SetGrayscaleActive(grayActive);
-        }
-        
-        bool sepiaActive = IsSepiaActive();
-        if (ImGui::Checkbox("セピア (Sepia)", &sepiaActive)) {
-            SetSepiaActive(sepiaActive);
-        }
-        
-        bool vignetteActive = IsVignetteActive();
-        if (ImGui::Checkbox("ビネット (Vignette)", &vignetteActive)) {
-            SetVignetteActive(vignetteActive);
-        }
-        
-        bool gaussActive = IsGaussianBlurActive();
-        if (ImGui::Checkbox("ガウスぼかし (GaussianFilter)", &gaussActive)) {
-            SetGaussianBlurActive(gaussActive);
-        }
+        if (ImGui::TreeNode("エフェクト選択###Select")) {
+            auto drawToggle = [](const char* label, bool current, auto setter) {
+                if (ImGui::Checkbox(label, &current)) {
+                    setter(current);
+                }
+            };
 
-        bool underwaterActive = IsUnderwaterActive();
-        if (ImGui::Checkbox("水中エフェクト (Underwater)", &underwaterActive)) {
-            SetUnderwaterActive(underwaterActive);
-        }
-        
-        bool depthOutlineActive = IsDepthOutlineActive();
-        if (ImGui::Checkbox("深度輪郭線 (DepthOutline)", &depthOutlineActive)) {
-            SetDepthOutlineActive(depthOutlineActive);
-        }
+            drawToggle("ボックスフィルター (BoxFilter)", IsBoxFilterActive(), [this](bool v) { SetBoxFilterActive(v); });
+            drawToggle("グレースケール (Grayscale)", IsGrayscaleActive(), [this](bool v) { SetGrayscaleActive(v); });
+            drawToggle("セピア (Sepia)", IsSepiaActive(), [this](bool v) { SetSepiaActive(v); });
+            drawToggle("ビネット (Vignette)", IsVignetteActive(), [this](bool v) { SetVignetteActive(v); });
+            drawToggle("ガウスぼかし (GaussianFilter)", IsGaussianBlurActive(), [this](bool v) { SetGaussianBlurActive(v); });
+            drawToggle("水中エフェクト (Underwater)", IsUnderwaterActive(), [this](bool v) { SetUnderwaterActive(v); });
+            drawToggle("深度輪郭線 (DepthOutline)", IsDepthOutlineActive(), [this](bool v) { SetDepthOutlineActive(v); });
+            drawToggle("放射ブラー (RadialBlur)", IsRadialBlurActive(), [this](bool v) { SetRadialBlurActive(v); });
+            drawToggle("ディゾルブ (Dissolve)", IsDissolveActive(), [this](bool v) { SetDissolveActive(v); });
+            drawToggle("TVノイズ (TV Noise)", IsTVNoiseActive(), [this](bool v) { SetTVNoiseActive(v); });
 
-        bool radialBlurActive = IsRadialBlurActive();
-        if (ImGui::Checkbox("放射ブラー (RadialBlur)", &radialBlurActive)) {
-            SetRadialBlurActive(radialBlurActive);
-        }
-
-        bool dissolveActive = IsDissolveActive();
-        if (ImGui::Checkbox("ディゾルブ (Dissolve)", &dissolveActive)) {
-            SetDissolveActive(dissolveActive);
-        }
-
-        bool tvNoiseActive = IsTVNoiseActive();
-        if (ImGui::Checkbox("TVノイズ (TV Noise)", &tvNoiseActive)) {
-            SetTVNoiseActive(tvNoiseActive);
-        }
-        
-        ImGui::Separator();
-        ImGui::Text("背景クリアカラー:");
-        PostClearColorMode clearMode = GetClearColorMode();
-        int colorVal = static_cast<int>(clearMode);
-        if (ImGui::RadioButton("青色 (デフォルト)", &colorVal, 0)) {
-            SetClearColorMode(PostClearColorMode::Blue);
-        }
-        if (ImGui::RadioButton("赤色 (デバッグ)", &colorVal, 1)) {
-            SetClearColorMode(PostClearColorMode::Red);
-        }
-        if (ImGui::RadioButton("黒色 (デバッグ)", &colorVal, 2)) {
-            SetClearColorMode(PostClearColorMode::Black);
-        }
-
-        ImGui::TreePop();
-    }
-
-    // GaussianFilter の個別パラメータ調整コントロール
-    if (IsGaussianBlurActive()) {
-        if (ImGui::TreeNode("GaussianFilter")) {
-            int32_t radius = GetGaussianBlurKernelRadius();
-            float sigma = GetGaussianBlurSigma();
-            bool isChanged = false;
-            
-            // k (半径): 1 = 3x3, 2 = 5x5, 3 = 7x7, 4 = 9x9, 5 = 11x11... 20 = 41x41
-            if (ImGui::SliderInt("k", &radius, 1, 20)) {
-                isChanged = true;
+            ImGui::Separator();
+            ImGui::Text("背景クリアカラー:");
+            int colorVal = static_cast<int>(GetClearColorMode());
+            if (ImGui::RadioButton("青色 (デフォルト)", &colorVal, static_cast<int>(PostClearColorMode::Blue))) {
+                SetClearColorMode(PostClearColorMode::Blue);
             }
-            
-            // Sigma: 0.1 から 50.0
-            if (ImGui::DragFloat("Sigma", &sigma, 0.05f, 0.1f, 50.0f, "%.3f")) {
-                isChanged = true;
+            if (ImGui::RadioButton("赤色 (デバッグ)", &colorVal, static_cast<int>(PostClearColorMode::Red))) {
+                SetClearColorMode(PostClearColorMode::Red);
             }
-            
-            if (isChanged) {
-                SetGaussianBlurParams(radius, sigma);
+            if (ImGui::RadioButton("黒色 (デバッグ)", &colorVal, static_cast<int>(PostClearColorMode::Black))) {
+                SetClearColorMode(PostClearColorMode::Black);
             }
-            
+
             ImGui::TreePop();
         }
-    }
 
-    // 各アクティブなパスの固有パラメータのImGuiコントロールを順次呼び出す
-    for (auto& pass : passes_) {
-        if (pass->IsActive()) {
-            pass->ImGuiControl();
+        // GaussianFilter の個別パラメータ調整コントロール
+        if (IsGaussianBlurActive()) {
+            if (ImGui::TreeNode("GaussianFilter")) {
+                int32_t radius = GetGaussianBlurKernelRadius();
+                float sigma = GetGaussianBlurSigma();
+                bool isChanged = false;
+
+                // k (半径): 1 = 3x3, 2 = 5x5, ... 20 = 41x41
+                if (ImGui::SliderInt("k", &radius, kGaussianRadiusMin, kGaussianRadiusMax)) {
+                    isChanged = true;
+                }
+
+                // Sigma: 0.1 から 50.0
+                if (ImGui::DragFloat("Sigma", &sigma, kGaussianSigmaDragSpeed, kGaussianSigmaMin, kGaussianSigmaMax, "%.3f")) {
+                    isChanged = true;
+                }
+
+                if (isChanged) {
+                    SetGaussianBlurParams(radius, sigma);
+                }
+
+                ImGui::TreePop();
+            }
+        }
+
+        // 各アクティブなパスの固有パラメータのImGuiコントロールを順次呼び出す
+        for (auto& pass : passes_) {
+            if (pass->IsActive()) {
+                pass->ImGuiControl();
+            }
         }
     }
-    }
-    
+
     ImGui::End();
 #endif
 }
@@ -546,56 +531,47 @@ void PostProcess::ImGuiControl() {
 // 各個別パスのアクティブ状態制御アクセサ
 // ==========================================
 
-void PostProcess::SetGrayscaleActive(bool active) {
-    if (passes_.size() > kPassIndexGrayscale) {
-        if (passes_[kPassIndexGrayscale]->IsActive() != active) {
-            passes_[kPassIndexGrayscale]->SetActive(active);
-            Log::Write(std::format(L" ├─ 【ポストエフェクト切替】 グレースケール を {} にしました。", active ? L"有効" : L"無効"));
-        }
+void PostProcess::SetPassActive(size_t index, bool active, const wchar_t* label) {
+    if (passes_.size() > index && passes_[index]->IsActive() != active) {
+        passes_[index]->SetActive(active);
+        Log::Write(std::format(L" ├─ 【ポストエフェクト切替】 {} を {} にしました。", label, active ? L"有効" : L"無効"));
     }
+}
+
+bool PostProcess::IsPassActive(size_t index) const {
+    return (passes_.size() > index) ? passes_[index]->IsActive() : false;
+}
+
+void PostProcess::SetGrayscaleActive(bool active) {
+    SetPassActive(kPassIndexGrayscale, active, L"グレースケール");
 }
 
 bool PostProcess::IsGrayscaleActive() const {
-    return (passes_.size() > kPassIndexGrayscale) ? passes_[kPassIndexGrayscale]->IsActive() : false;
+    return IsPassActive(kPassIndexGrayscale);
 }
 
 void PostProcess::SetSepiaActive(bool active) {
-    if (passes_.size() > kPassIndexSepia) {
-        if (passes_[kPassIndexSepia]->IsActive() != active) {
-            passes_[kPassIndexSepia]->SetActive(active);
-            Log::Write(std::format(L" ├─ 【ポストエフェクト切替】 セピア を {} にしました。", active ? L"有効" : L"無効"));
-        }
-    }
+    SetPassActive(kPassIndexSepia, active, L"セピア");
 }
 
 bool PostProcess::IsSepiaActive() const {
-    return (passes_.size() > kPassIndexSepia) ? passes_[kPassIndexSepia]->IsActive() : false;
+    return IsPassActive(kPassIndexSepia);
 }
 
 void PostProcess::SetVignetteActive(bool active) {
-    if (passes_.size() > kPassIndexVignette) {
-        if (passes_[kPassIndexVignette]->IsActive() != active) {
-            passes_[kPassIndexVignette]->SetActive(active);
-            Log::Write(std::format(L" ├─ 【ポストエフェクト切替】 ビネット を {} にしました。", active ? L"有効" : L"無効"));
-        }
-    }
+    SetPassActive(kPassIndexVignette, active, L"ビネット");
 }
 
 bool PostProcess::IsVignetteActive() const {
-    return (passes_.size() > kPassIndexVignette) ? passes_[kPassIndexVignette]->IsActive() : false;
+    return IsPassActive(kPassIndexVignette);
 }
 
 void PostProcess::SetBoxFilterActive(bool active) {
-    if (passes_.size() > kPassIndexBoxFilter) {
-        if (passes_[kPassIndexBoxFilter]->IsActive() != active) {
-            passes_[kPassIndexBoxFilter]->SetActive(active);
-            Log::Write(std::format(L" ├─ 【ポストエフェクト切替】 ボックスフィルタ（ぼかし） を {} にしました。", active ? L"有効" : L"無効"));
-        }
-    }
+    SetPassActive(kPassIndexBoxFilter, active, L"ボックスフィルタ（ぼかし）");
 }
 
 bool PostProcess::IsBoxFilterActive() const {
-    return (passes_.size() > kPassIndexBoxFilter) ? passes_[kPassIndexBoxFilter]->IsActive() : false;
+    return IsPassActive(kPassIndexBoxFilter);
 }
 
 void PostProcess::ClearEffects() {
@@ -612,110 +588,75 @@ void PostProcess::ClearEffects() {
 }
 
 // ==========================================
-// ビネットパラメータアクセサの転送
+// 各パスのパラメータアクセサ転送
 // ==========================================
 
 void PostProcess::SetVignetteScale(float scale) {
-    if (passes_.size() > kPassIndexVignette) {
-        auto vignette = dynamic_cast<VignettePass*>(passes_[kPassIndexVignette].get());
-        if (vignette) {
-            vignette->SetScale(scale);
-        }
+    if (auto* vignette = GetPassAs<VignettePass>(kPassIndexVignette)) {
+        vignette->SetScale(scale);
     }
 }
 
 float PostProcess::GetVignetteScale() const {
-    if (passes_.size() > kPassIndexVignette) {
-        auto vignette = dynamic_cast<VignettePass*>(passes_[kPassIndexVignette].get());
-        if (vignette) {
-            return vignette->GetScale();
-        }
-    }
-    return 0.0f;
+    auto* vignette = GetPassAs<VignettePass>(kPassIndexVignette);
+    return vignette ? vignette->GetScale() : 0.0f;
 }
 
 void PostProcess::SetVignetteExponent(float exponent) {
-    if (passes_.size() > kPassIndexVignette) {
-        auto vignette = dynamic_cast<VignettePass*>(passes_[kPassIndexVignette].get());
-        if (vignette) {
-            vignette->SetExponent(exponent);
-        }
+    if (auto* vignette = GetPassAs<VignettePass>(kPassIndexVignette)) {
+        vignette->SetExponent(exponent);
     }
 }
 
 float PostProcess::GetVignetteExponent() const {
-    if (passes_.size() > kPassIndexVignette) {
-        auto vignette = dynamic_cast<VignettePass*>(passes_[kPassIndexVignette].get());
-        if (vignette) {
-            return vignette->GetExponent();
-        }
-    }
-    return 0.0f;
+    auto* vignette = GetPassAs<VignettePass>(kPassIndexVignette);
+    return vignette ? vignette->GetExponent() : 0.0f;
 }
 
 void PostProcess::SetBoxFilterKernelRadius(int32_t radius) {
-    if (passes_.size() > kPassIndexBoxFilter) {
-        auto boxFilter = dynamic_cast<BoxFilterPass*>(passes_[kPassIndexBoxFilter].get());
-        if (boxFilter) {
-            boxFilter->SetKernelRadius(radius);
-        }
+    if (auto* boxFilter = GetPassAs<BoxFilterPass>(kPassIndexBoxFilter)) {
+        boxFilter->SetKernelRadius(radius);
     }
 }
 
 int32_t PostProcess::GetBoxFilterKernelRadius() const {
-    if (passes_.size() > kPassIndexBoxFilter) {
-        auto boxFilter = dynamic_cast<BoxFilterPass*>(passes_[kPassIndexBoxFilter].get());
-        if (boxFilter) {
-            return boxFilter->GetKernelRadius();
-        }
-    }
-    return 1;
+    auto* boxFilter = GetPassAs<BoxFilterPass>(kPassIndexBoxFilter);
+    return boxFilter ? boxFilter->GetKernelRadius() : kDefaultKernelRadius;
 }
 
 void PostProcess::SetGaussianBlurActive(bool active) {
     if (passes_.size() > kPassIndexGaussianBlurY) {
-        bool current = passes_[kPassIndexGaussianBlurX]->IsActive();
-        if (current != active) {
+        if (passes_[kPassIndexGaussianBlurX]->IsActive() != active) {
             passes_[kPassIndexGaussianBlurX]->SetActive(active);
             passes_[kPassIndexGaussianBlurY]->SetActive(active);
-            Log::Write(std::format(L" ├─ 【ポストエフェクト切替】 ガウシアンフィルタ（ぼかし） を {} にしました。", active ? L"有効" : L"無効"));
+            Log::Write(std::format(
+                L" ├─ 【ポストエフェクト切替】 ガウシアンフィルタ（ぼかし） を {} にしました。",
+                active ? L"有効" : L"無効"));
         }
     }
 }
 
 bool PostProcess::IsGaussianBlurActive() const {
-    return (passes_.size() > kPassIndexGaussianBlurX) ? passes_[kPassIndexGaussianBlurX]->IsActive() : false;
+    return IsPassActive(kPassIndexGaussianBlurX);
 }
 
 void PostProcess::SetGaussianBlurParams(int32_t radius, float sigma) {
-    if (passes_.size() > kPassIndexGaussianBlurY) {
-        auto blurX = dynamic_cast<GaussianBlurXPass*>(passes_[kPassIndexGaussianBlurX].get());
-        auto blurY = dynamic_cast<GaussianBlurYPass*>(passes_[kPassIndexGaussianBlurY].get());
-        if (blurX && blurY) {
-            blurX->SetParams(radius, sigma);
-            blurY->SetParams(radius, sigma);
-        }
+    auto* blurX = GetPassAs<GaussianBlurXPass>(kPassIndexGaussianBlurX);
+    auto* blurY = GetPassAs<GaussianBlurYPass>(kPassIndexGaussianBlurY);
+    if (blurX && blurY) {
+        blurX->SetParams(radius, sigma);
+        blurY->SetParams(radius, sigma);
     }
 }
 
 int32_t PostProcess::GetGaussianBlurKernelRadius() const {
-    if (passes_.size() > kPassIndexGaussianBlurX) {
-        auto blurX = dynamic_cast<GaussianBlurXPass*>(passes_[kPassIndexGaussianBlurX].get());
-        if (blurX) {
-            return blurX->GetKernelRadius();
-        }
-    }
-    return 1;
+    auto* blurX = GetPassAs<GaussianBlurXPass>(kPassIndexGaussianBlurX);
+    return blurX ? blurX->GetKernelRadius() : kDefaultKernelRadius;
 }
 
 float PostProcess::GetGaussianBlurSigma() const {
-    if (passes_.size() > kPassIndexGaussianBlurX) {
-        auto blurX = dynamic_cast<GaussianBlurXPass*>(passes_[kPassIndexGaussianBlurX].get());
-        if (blurX) {
-            return blurX->GetSigma();
-        }
-    }
-    return 2.0f;
+    auto* blurX = GetPassAs<GaussianBlurXPass>(kPassIndexGaussianBlurX);
+    return blurX ? blurX->GetSigma() : kDefaultGaussianSigma;
 }
 
 void PostProcess::Resize(uint32_t width, uint32_t height) {
@@ -728,227 +669,131 @@ void PostProcess::Resize(uint32_t width, uint32_t height) {
 }
 
 void PostProcess::SetUnderwaterActive(bool active) {
-    if (passes_.size() > kPassIndexUnderwater) {
-        if (passes_[kPassIndexUnderwater]->IsActive() != active) {
-            passes_[kPassIndexUnderwater]->SetActive(active);
-            Log::Write(std::format(L" ├─ 【ポストエフェクト切替】 水中エフェクト を {} にしました。", active ? L"有効" : L"無効"));
-        }
-    }
+    SetPassActive(kPassIndexUnderwater, active, L"水中エフェクト");
 }
 
 bool PostProcess::IsUnderwaterActive() const {
-    return (passes_.size() > kPassIndexUnderwater) ? passes_[kPassIndexUnderwater]->IsActive() : false;
+    return IsPassActive(kPassIndexUnderwater);
 }
 
 void PostProcess::SetDepthOutlineActive(bool active) {
-    if (passes_.size() > kPassIndexDepthOutline) {
-        if (passes_[kPassIndexDepthOutline]->IsActive() != active) {
-            passes_[kPassIndexDepthOutline]->SetActive(active);
-            Log::Write(std::format(L" ├─ 【ポストエフェクト切替】 深度アウトライン を {} にしました。", active ? L"有効" : L"無効"));
-        }
-    }
+    SetPassActive(kPassIndexDepthOutline, active, L"深度アウトライン");
 }
 
 bool PostProcess::IsDepthOutlineActive() const {
-    return (passes_.size() > kPassIndexDepthOutline) ? passes_[kPassIndexDepthOutline]->IsActive() : false;
+    return IsPassActive(kPassIndexDepthOutline);
 }
 
 void PostProcess::SetDepthOutlineParams(float width, float threshold, float scale, const Vector3& color) {
-    if (passes_.size() > kPassIndexDepthOutline) {
-        auto depthOutline = dynamic_cast<DepthOutlinePass*>(passes_[kPassIndexDepthOutline].get());
-        if (depthOutline) {
-            depthOutline->SetEdgeWidth(width);
-            depthOutline->SetThreshold(threshold);
-            depthOutline->SetScale(scale);
-            depthOutline->SetEdgeColor(color);
-        }
+    if (auto* depthOutline = GetPassAs<DepthOutlinePass>(kPassIndexDepthOutline)) {
+        depthOutline->SetEdgeWidth(width);
+        depthOutline->SetThreshold(threshold);
+        depthOutline->SetScale(scale);
+        depthOutline->SetEdgeColor(color);
     }
 }
 
 float PostProcess::GetDepthOutlineEdgeWidth() const {
-    if (passes_.size() > kPassIndexDepthOutline) {
-        auto depthOutline = dynamic_cast<DepthOutlinePass*>(passes_[kPassIndexDepthOutline].get());
-        if (depthOutline) {
-            return depthOutline->GetEdgeWidth();
-        }
-    }
-    return 1.0f;
+    auto* depthOutline = GetPassAs<DepthOutlinePass>(kPassIndexDepthOutline);
+    return depthOutline ? depthOutline->GetEdgeWidth() : kDefaultDepthOutlineEdgeWidth;
 }
 
 float PostProcess::GetDepthOutlineThreshold() const {
-    if (passes_.size() > kPassIndexDepthOutline) {
-        auto depthOutline = dynamic_cast<DepthOutlinePass*>(passes_[kPassIndexDepthOutline].get());
-        if (depthOutline) {
-            return depthOutline->GetThreshold();
-        }
-    }
-    return 0.1f;
+    auto* depthOutline = GetPassAs<DepthOutlinePass>(kPassIndexDepthOutline);
+    return depthOutline ? depthOutline->GetThreshold() : kDefaultDepthOutlineThreshold;
 }
 
 float PostProcess::GetDepthOutlineScale() const {
-    if (passes_.size() > kPassIndexDepthOutline) {
-        auto depthOutline = dynamic_cast<DepthOutlinePass*>(passes_[kPassIndexDepthOutline].get());
-        if (depthOutline) {
-            return depthOutline->GetScale();
-        }
-    }
-    return 6.0f;
+    auto* depthOutline = GetPassAs<DepthOutlinePass>(kPassIndexDepthOutline);
+    return depthOutline ? depthOutline->GetScale() : kDefaultDepthOutlineScale;
 }
 
 Vector3 PostProcess::GetDepthOutlineEdgeColor() const {
-    if (passes_.size() > kPassIndexDepthOutline) {
-        auto depthOutline = dynamic_cast<DepthOutlinePass*>(passes_[kPassIndexDepthOutline].get());
-        if (depthOutline) {
-            return depthOutline->GetEdgeColor();
-        }
-    }
-    return Vector3{0.0f, 0.0f, 0.0f};
+    auto* depthOutline = GetPassAs<DepthOutlinePass>(kPassIndexDepthOutline);
+    return depthOutline ? depthOutline->GetEdgeColor() : Vector3{ 0.0f, 0.0f, 0.0f };
 }
 
 void PostProcess::SetRadialBlurActive(bool active) {
-    if (passes_.size() > kPassIndexRadialBlur) {
-        if (passes_[kPassIndexRadialBlur]->IsActive() != active) {
-            passes_[kPassIndexRadialBlur]->SetActive(active);
-            Log::Write(std::format(L" ├─ 【ポストエフェクト切替】 ラジアルブラー を {} にしました。", active ? L"有効" : L"無効"));
-        }
-    }
+    SetPassActive(kPassIndexRadialBlur, active, L"ラジアルブラー");
 }
 
 bool PostProcess::IsRadialBlurActive() const {
-    return (passes_.size() > kPassIndexRadialBlur) ? passes_[kPassIndexRadialBlur]->IsActive() : false;
+    return IsPassActive(kPassIndexRadialBlur);
 }
 
 void PostProcess::SetRadialBlurParams(const Vector2& center, float blurWidth) {
-    if (passes_.size() > kPassIndexRadialBlur) {
-        auto radialBlur = dynamic_cast<RadialBlurPass*>(passes_[kPassIndexRadialBlur].get());
-        if (radialBlur) {
-            radialBlur->SetParams(center, blurWidth);
-        }
+    if (auto* radialBlur = GetPassAs<RadialBlurPass>(kPassIndexRadialBlur)) {
+        radialBlur->SetParams(center, blurWidth);
     }
 }
 
 Vector2 PostProcess::GetRadialBlurCenter() const {
-    if (passes_.size() > kPassIndexRadialBlur) {
-        auto radialBlur = dynamic_cast<RadialBlurPass*>(passes_[kPassIndexRadialBlur].get());
-        if (radialBlur) {
-            return radialBlur->GetCenter();
-        }
-    }
-    return Vector2{0.5f, 0.5f};
+    auto* radialBlur = GetPassAs<RadialBlurPass>(kPassIndexRadialBlur);
+    return radialBlur ? radialBlur->GetCenter() : kDefaultRadialBlurCenter;
 }
 
 float PostProcess::GetRadialBlurWidth() const {
-    if (passes_.size() > kPassIndexRadialBlur) {
-        auto radialBlur = dynamic_cast<RadialBlurPass*>(passes_[kPassIndexRadialBlur].get());
-        if (radialBlur) {
-            return radialBlur->GetBlurWidth();
-        }
-    }
-    return 0.0f;
+    auto* radialBlur = GetPassAs<RadialBlurPass>(kPassIndexRadialBlur);
+    return radialBlur ? radialBlur->GetBlurWidth() : 0.0f;
 }
 
 void PostProcess::SetDissolveActive(bool active) {
-    if (passes_.size() > kPassIndexDissolve) {
-        if (passes_[kPassIndexDissolve]->IsActive() != active) {
-            passes_[kPassIndexDissolve]->SetActive(active);
-            Log::Write(std::format(L" ├─ 【ポストエフェクト切替】 ディゾルブ を {} にしました。", active ? L"有効" : L"無効"));
-        }
-    }
+    SetPassActive(kPassIndexDissolve, active, L"ディゾルブ");
 }
 
 bool PostProcess::IsDissolveActive() const {
-    return (passes_.size() > kPassIndexDissolve) ? passes_[kPassIndexDissolve]->IsActive() : false;
+    return IsPassActive(kPassIndexDissolve);
 }
 
 void PostProcess::SetDissolveParams(float threshold, float edgeWidth, const Vector3& edgeColor) {
-    if (passes_.size() > kPassIndexDissolve) {
-        auto dissolve = dynamic_cast<DissolvePass*>(passes_[kPassIndexDissolve].get());
-        if (dissolve) {
-            dissolve->SetThreshold(threshold);
-            dissolve->SetEdgeWidth(edgeWidth);
-            dissolve->SetEdgeColor(edgeColor);
-        }
+    if (auto* dissolve = GetPassAs<DissolvePass>(kPassIndexDissolve)) {
+        dissolve->SetThreshold(threshold);
+        dissolve->SetEdgeWidth(edgeWidth);
+        dissolve->SetEdgeColor(edgeColor);
     }
 }
 
 float PostProcess::GetDissolveThreshold() const {
-    if (passes_.size() > kPassIndexDissolve) {
-        auto dissolve = dynamic_cast<DissolvePass*>(passes_[kPassIndexDissolve].get());
-        if (dissolve) {
-            return dissolve->GetThreshold();
-        }
-    }
-    return 0.0f;
+    auto* dissolve = GetPassAs<DissolvePass>(kPassIndexDissolve);
+    return dissolve ? dissolve->GetThreshold() : 0.0f;
 }
 
 float PostProcess::GetDissolveEdgeWidth() const {
-    if (passes_.size() > kPassIndexDissolve) {
-        auto dissolve = dynamic_cast<DissolvePass*>(passes_[kPassIndexDissolve].get());
-        if (dissolve) {
-            return dissolve->GetEdgeWidth();
-        }
-    }
-    return 0.0f;
+    auto* dissolve = GetPassAs<DissolvePass>(kPassIndexDissolve);
+    return dissolve ? dissolve->GetEdgeWidth() : 0.0f;
 }
 
 Vector3 PostProcess::GetDissolveEdgeColor() const {
-    if (passes_.size() > kPassIndexDissolve) {
-        auto dissolve = dynamic_cast<DissolvePass*>(passes_[kPassIndexDissolve].get());
-        if (dissolve) {
-            return dissolve->GetEdgeColor();
-        }
-    }
-    return Vector3{ 1.0f, 0.5f, 0.0f };
+    auto* dissolve = GetPassAs<DissolvePass>(kPassIndexDissolve);
+    return dissolve ? dissolve->GetEdgeColor() : kDefaultDissolveEdgeColor;
 }
 
 void PostProcess::SetDissolveActiveNoiseIndex(int32_t index) {
-    if (passes_.size() > kPassIndexDissolve) {
-        auto dissolve = dynamic_cast<DissolvePass*>(passes_[kPassIndexDissolve].get());
-        if (dissolve) {
-            dissolve->SetActiveNoiseIndex(index);
-        }
+    if (auto* dissolve = GetPassAs<DissolvePass>(kPassIndexDissolve)) {
+        dissolve->SetActiveNoiseIndex(index);
     }
 }
 
 int32_t PostProcess::GetDissolveActiveNoiseIndex() const {
-    if (passes_.size() > kPassIndexDissolve) {
-        auto dissolve = dynamic_cast<DissolvePass*>(passes_[kPassIndexDissolve].get());
-        if (dissolve) {
-            return dissolve->GetActiveNoiseIndex();
-        }
-    }
-    return 0;
+    auto* dissolve = GetPassAs<DissolvePass>(kPassIndexDissolve);
+    return dissolve ? dissolve->GetActiveNoiseIndex() : 0;
 }
 
 void PostProcess::SetTVNoiseActive(bool active) {
-    if (passes_.size() > kPassIndexTVNoise) {
-        if (passes_[kPassIndexTVNoise]->IsActive() != active) {
-            passes_[kPassIndexTVNoise]->SetActive(active);
-            Log::Write(std::format(L" ├─ 【ポストエフェクト切替】 TVノイズ を {} にしました。", active ? L"有効" : L"無効"));
-        }
-    }
+    SetPassActive(kPassIndexTVNoise, active, L"TVノイズ");
 }
 
 bool PostProcess::IsTVNoiseActive() const {
-    return (passes_.size() > kPassIndexTVNoise) ? passes_[kPassIndexTVNoise]->IsActive() : false;
+    return IsPassActive(kPassIndexTVNoise);
 }
 
 void PostProcess::SetTVNoiseStrength(float strength) {
-    if (passes_.size() > kPassIndexTVNoise) {
-        auto tvNoise = dynamic_cast<TVNoisePass*>(passes_[kPassIndexTVNoise].get());
-        if (tvNoise) {
-            tvNoise->SetNoiseStrength(strength);
-        }
+    if (auto* tvNoise = GetPassAs<TVNoisePass>(kPassIndexTVNoise)) {
+        tvNoise->SetNoiseStrength(strength);
     }
 }
 
 float PostProcess::GetTVNoiseStrength() const {
-    if (passes_.size() > kPassIndexTVNoise) {
-        auto tvNoise = dynamic_cast<TVNoisePass*>(passes_[kPassIndexTVNoise].get());
-        if (tvNoise) {
-            return tvNoise->GetNoiseStrength();
-        }
-    }
-    return 0.5f;
+    auto* tvNoise = GetPassAs<TVNoisePass>(kPassIndexTVNoise);
+    return tvNoise ? tvNoise->GetNoiseStrength() : kDefaultTVNoiseStrength;
 }
-

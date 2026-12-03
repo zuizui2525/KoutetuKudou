@@ -58,9 +58,13 @@ public:
         int& outGx,
         int& outGz) const;
 
+    /// <summary>スタジオ専用カメラ（const）を取得します。</summary>
     const BaseCamera* GetCamera() const { return studioCamera_.get(); }
+    /// <summary>スタジオ専用カメラを取得します。</summary>
     BaseCamera* GetCamera() { return studioCamera_.get(); }
+    /// <summary>現在のカメラワールド座標を取得します。</summary>
     const Vector3& GetPosition() const { return cameraPosition_; }
+    /// <summary>現在オービットまたはフライ操作によるカメラ移動中かを返します。</summary>
     bool IsNavigating() const { return isCameraNavigating_; }
 
 private:

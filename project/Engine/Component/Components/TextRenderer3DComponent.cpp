@@ -221,7 +221,11 @@ void TextRenderer3DComponent::Update() {
         Matrix4x4 localMat = Math::MakeAffineMatrix(offset_.scale, offset_.rotate, offset_.translate);
         Matrix4x4 combinedWorld = Math::Multiply(localMat, owner_->GetWorldMatrix());
         combinedTr.translate = { combinedWorld.m[3][0], combinedWorld.m[3][1], combinedWorld.m[3][2] };
-        combinedTr.rotate = { ownerTr.rotate.x + offset_.rotate.x, ownerTr.rotate.y + offset_.rotate.y, ownerTr.rotate.z + offset_.rotate.z };
+        combinedTr.rotate = {
+            ownerTr.rotate.x + offset_.rotate.x,
+            ownerTr.rotate.y + offset_.rotate.y,
+            ownerTr.rotate.z + offset_.rotate.z
+        };
         combinedTr.scale = { ownerTr.scale.x * offset_.scale.x, ownerTr.scale.y * offset_.scale.y, ownerTr.scale.z * offset_.scale.z };
 
         textObject_->SetTransform(combinedTr);
@@ -360,7 +364,9 @@ void TextRenderer3DComponent::DrawInspector() {
             SetOutlineColor({ outlineCol[0], outlineCol[1], outlineCol[2], outlineCol[3] });
         }
         float outWidthVal = outlineWidth_;
-        if (ImGui::DragFloat(("Outline Width" + idPrefix).c_str(), &outWidthVal, kOutlineWidthDragSpeed, kMinOutlineWidth, kMaxOutlineWidth, "%.1f px")) {
+        if (ImGui::DragFloat(
+                ("Outline Width" + idPrefix).c_str(), &outWidthVal,
+                kOutlineWidthDragSpeed, kMinOutlineWidth, kMaxOutlineWidth, "%.1f px")) {
             SetOutlineWidth(outWidthVal);
         }
     }

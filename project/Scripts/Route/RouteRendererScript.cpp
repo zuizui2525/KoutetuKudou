@@ -12,12 +12,18 @@
 #include <imgui.h>
 #endif
 
+REGISTER_SCRIPT(RouteRendererScript)
+
 namespace {
     const std::string kDefaultTextureKey = "white";
-    constexpr float kPi = 3.14159265358979323846f;
+    constexpr float kPi = std::numbers::pi_v<float>;
+    constexpr float kTwoPi = 2.0f * kPi;
+    constexpr size_t kMinPolylinePoints = 2;
+    constexpr int kUnlitLightingMode = 0;
+    constexpr float kThicknessDragSpeed = 0.01f;
+    constexpr float kThicknessMin = 0.05f;
+    constexpr float kThicknessMax = 2.0f;
 }
-
-REGISTER_SCRIPT(RouteRendererScript);
 
 RouteRendererScript::RouteRendererScript()
     : ScriptComponent("RouteRendererScript") {
@@ -93,21 +99,14 @@ void RouteRendererScript::Draw() {
     }
 }
 
-/// <summary>
-/// 連続する頂点列（points）を結ぶ線分配列を、ラインプールから取得してDirectX 12で3D描画します。
-/// 地面メッシュとのZファイティング（チラつき）を防ぐため、Y座標にオフセットを適用します。
-/// </summary>
-/// <param name="points">描画対象の3D点列</param>
-/// <param name="color">描画色 (RGBA)</param>
-/// <param name="thickness">線幅</param>
-/// <param name="linePoolIdx">再利用可能なラインプールオブジェクトの参照インデックス</param>
+// 地面とのZファイティング防止オフセットを適用して折れ線を描画
 void RouteRendererScript::DrawPolyline(
     const std::vector<Vector3>& points,
     const Vector4& color,
     float thickness,
     size_t& linePoolIdx
 ) {
-    if (points.size() < 2) return;
+    if (points.size() < kMinPolylinePoints) return;
 
     for (size_t i = 0; i < points.size() - 1; ++i) {
         Vector3 p1 = points[i];
@@ -125,14 +124,7 @@ void RouteRendererScript::DrawPolyline(
     }
 }
 
-/// <summary>
-/// 指定の中心座標と半径を持つ3D円弧（スタート・ゴール領域）を多角形近似（kCircleSegments分割）で描画します。
-/// </summary>
-/// <param name="center">円の中心座標</param>
-/// <param name="radius">円の半径</param>
-/// <param name="color">円周の描画色</param>
-/// <param name="thickness">円周の線幅</param>
-/// <param name="linePoolIdx">再利用可能なラインプールオブジェクトの参照インデックス</param>
+// 3D円弧を kCircleSegments 分割の多角形近似で描画
 void RouteRendererScript::DrawCircle(
     const Vector3& center,
     float radius,
@@ -140,7 +132,7 @@ void RouteRendererScript::DrawCircle(
     float thickness,
     size_t& linePoolIdx
 ) {
-    float angleStep = (2.0f * kPi) / static_cast<float>(kCircleSegments);
+    float angleStep = kTwoPi / static_cast<float>(kCircleSegments);
 
     for (int i = 0; i < kCircleSegments; ++i) {
         float a1 = static_cast<float>(i) * angleStep;
@@ -167,34 +159,23 @@ void RouteRendererScript::DrawCircle(
     }
 }
 
-/// <summary>
-/// 指定インデックスの LineObject をラインプールから取得します。
-/// プールサイズを超過している場合は動的に新規生成して追加し、再利用を可能にします。
-/// </summary>
-/// <param name="index">プールの要素番号</param>
-/// <returns>有効な LineObject ポインタ</returns>
+// ラインプールから取得（サイズ超過時は動的拡張）
 LineObject* RouteRendererScript::GetOrCreateLine(size_t index) {
     if (index >= linePool_.size()) {
         auto newLine = std::make_unique<LineObject>();
         newLine->SetAutoRegisterHierarchy(false); // エディタヒエラルキーへの不要な自動登録を抑止
-        newLine->Initialize(0);
+        newLine->Initialize(kUnlitLightingMode);
         linePool_.push_back(std::move(newLine));
     }
     return linePool_[index].get();
 }
 
-/// <summary>
-/// 緻密すぎるCatmull-Rom曲線頂点列を、視覚的品質を損なわずに間引いて描画パフォーマンスを最適化します。
-/// 始点と終点は必ず保持されます。
-/// </summary>
-/// <param name="points">間引き対象の点列</param>
-/// <param name="minSpacing">頂点間の最小距離間隔（m）</param>
-/// <returns>ダウンサンプリング後の点列</returns>
+// 始点・終点を保持して指定間隔未満の中間頂点を間引く
 std::vector<Vector3> RouteRendererScript::DownsamplePoints(
     const std::vector<Vector3>& points,
     float minSpacing
 ) const {
-    if (points.size() <= 2) return points;
+    if (points.size() <= kMinPolylinePoints) return points;
 
     std::vector<Vector3> sampled;
     sampled.reserve(points.size());
@@ -218,9 +199,9 @@ void RouteRendererScript::OnInspectorGUI() {
     ImGui::TextColored(kHeaderColor, "【ルート可視化レンダラー設定】");
     ImGui::Separator();
 
-    ImGui::DragFloat("完成ルート線幅", &completedPathThickness_, 0.01f, 0.05f, 2.0f);
-    ImGui::DragFloat("描画中ルート線幅", &drawingPathThickness_, 0.01f, 0.05f, 2.0f);
-    ImGui::DragFloat("サークル枠線幅", &circleThickness_, 0.01f, 0.05f, 2.0f);
+    ImGui::DragFloat("完成ルート線幅", &completedPathThickness_, kThicknessDragSpeed, kThicknessMin, kThicknessMax);
+    ImGui::DragFloat("描画中ルート線幅", &drawingPathThickness_, kThicknessDragSpeed, kThicknessMin, kThicknessMax);
+    ImGui::DragFloat("サークル枠線幅", &circleThickness_, kThicknessDragSpeed, kThicknessMin, kThicknessMax);
 
     ImGui::ColorEdit4("完成ルート色", &completedPathColor_.x);
     ImGui::ColorEdit4("描画中ルート色", &drawingPathColor_.x);

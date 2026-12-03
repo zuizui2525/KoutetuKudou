@@ -23,6 +23,9 @@ class EnemySpawnManagerScript;
 /// </summary>
 class GamePhaseControllerScript : public ScriptComponent {
 public:
+    /// <summary>
+    /// ゲーム本編の進行フェーズ種別
+    /// </summary>
     enum class Phase {
         DrawRoute, // ルート手書きフェーズ
         Countdown, // 発進前カウントダウン演出フェーズ
@@ -46,7 +49,7 @@ public:
 
     /// <summary>
     /// カウントダウン演出フェーズ（Countdown）へ遷移します。
-    /// 自機をスタート位置に配置し、カメラを走行視点へ切り替え、3秒カウントダウンを開始します。
+    /// 自機をスタート位置に配置してルートを確定し、CountdownDirectorScript による発進前カウントダウン（3・2・1・START!!）を開始します。
     /// </summary>
     void TransitionToCountdown();
 
@@ -56,9 +59,24 @@ public:
     /// </summary>
     void TransitionToPlay();
 
+    /// <summary>
+    /// 現在のゲーム進行フェーズを取得します。
+    /// </summary>
     Phase GetCurrentPhase() const { return currentPhase_; }
+
+    /// <summary>
+    /// 現在のエリア番号（0始まり）を取得します。
+    /// </summary>
     int GetCurrentArea() const { return currentArea_; }
+
+    /// <summary>
+    /// ステージの総エリア数を取得します。
+    /// </summary>
     int GetMaxAreas() const { return kMaxAreas; }
+
+    /// <summary>
+    /// 現エリアでのルート走行距離（m）を取得します。
+    /// </summary>
     float GetCurrentDistance() const { return currentDistance_; }
 
     /// <summary>
@@ -66,7 +84,14 @@ public:
     /// </summary>
     static GamePhaseControllerScript* GetInstance() { return sInstance_; }
 
+    /// <summary>
+    /// 自機の基準自動前進速度（m/frame）を取得します。
+    /// </summary>
     float GetPlayerMoveSpeed() const { return playerMoveSpeed_; }
+
+    /// <summary>
+    /// 自機の基準自動前進速度（m/frame）を設定します。
+    /// </summary>
     void SetPlayerMoveSpeed(float speed) { playerMoveSpeed_ = speed; }
 
     /// <summary>
@@ -81,10 +106,29 @@ public:
     /// </summary>
     void ClearRestraint();
 
+    /// <summary>
+    /// 現在拘束停止トラップにより自機が停止中であるかを取得します。
+    /// </summary>
     bool IsRestrained() const { return isRestrained_; }
+
+    /// <summary>
+    /// 現在の拘束中に連動エネミーラッシュが発生しているかを取得します。
+    /// </summary>
     bool IsRestraintRushActive() const { return isRestraintRushActive_; }
+
+    /// <summary>
+    /// 拘束停止の残り時間（秒）を取得します。
+    /// </summary>
     float GetRestraintRemainingSeconds() const;
+
+    /// <summary>
+    /// 拘束停止の残り割合（0.0〜1.0）を取得します。
+    /// </summary>
     float GetRestraintRemainingRatio() const;
+
+    /// <summary>
+    /// 拘束警告UIのパルス演出用タイマー値を取得します。
+    /// </summary>
     float GetRestraintPulseTimer() const { return restraintPulseTimer_; }
 
     /// <summary>

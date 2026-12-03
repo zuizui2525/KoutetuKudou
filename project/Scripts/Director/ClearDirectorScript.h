@@ -8,7 +8,9 @@ class TextObject2D;
 class TextTextureGenerator;
 
 /// <summary>
-/// Clearシーン専用の祝砲花火演出・オービットシネマティックカメラ・豪華ビクトリーHUDディレクタースクリプト
+/// Clearシーン専用のディレクタースクリプト。
+/// ラジアルブラー有効化、GPU祝砲花火の連続自動打ち上げ、オービットシネマティックカメラ、
+/// DirectX 12 ビクトリーHUD描画、および SPACE／クリックによるタイトル遷移を管理します。
 /// </summary>
 class ClearDirectorScript : public ScriptComponent {
 public:

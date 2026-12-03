@@ -8,6 +8,8 @@
 #include <imgui.h>
 #endif
 
+REGISTER_SCRIPT(StageManagerScript)
+
 namespace {
     const std::string kPillarModelKey = "cube";
     const std::string kPillarTextureKey = "white";
@@ -15,8 +17,6 @@ namespace {
     constexpr Vector4 kGatePillarColor = { 0.7f, 0.6f, 0.2f, 1.0f };      // エリア境界ゲートのゴールド
     constexpr float kHalfFactor = 0.5f;
 }
-
-REGISTER_SCRIPT(StageManagerScript);
 
 StageManagerScript::StageManagerScript()
     : ScriptComponent("StageManagerScript") {
@@ -34,10 +34,7 @@ void StageManagerScript::Start() {
 void StageManagerScript::OnUpdate() {
 }
 
-/// <summary>
-/// 全4エリア（全長480m）の左右境界（X=±50m）に沿って、一定間隔（kPillarSpacingZ = 30m）ごとに柱（Cubeモデル）を配置します。
-/// 各エリアの境界（120m, 240m, 360m, 480m）に位置する柱はゴールド色（kGatePillarColor）として強調表示します。
-/// </summary>
+// 全4エリア（全長480m）の左右境界柱およびエリア境界ゲート柱を生成（現在はStartからの呼び出しを停止中）
 void StageManagerScript::BuildStageGeometry() {
     auto* scene = dynamic_cast<GenericScene*>(SceneManager::GetInstance()->GetCurrentScene());
     if (!scene) return;
@@ -87,7 +84,8 @@ void StageManagerScript::OnInspectorGUI() {
     ImGui::Separator();
 
     ImGui::Text("総エリア数: %d エリア", kAreaCount);
-    ImGui::Text("マップ全長: %.0f m (Z=0 ~ %.0f)", static_cast<float>(kAreaCount) * kAreaLength, static_cast<float>(kAreaCount) * kAreaLength);
+    const float totalMapLength = static_cast<float>(kAreaCount) * kAreaLength;
+    ImGui::Text("マップ全長: %.0f m (Z=0 ~ %.0f)", totalMapLength, totalMapLength);
     ImGui::Text("左右境界幅: ±%.0f m", kBoundaryX);
     ImGui::Text("生成済みステージオブジェクト: %zu 個", stageProps_.size());
 #endif

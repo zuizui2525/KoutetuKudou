@@ -222,14 +222,18 @@ void CountdownDirectorScript::Draw2D() {
     // テキスト内容が変化した瞬間のみテクスチャを1度だけ生成（毎フレームのGDI再生成を排除）
     if (lastRenderedMainText_ != mainText) {
         lastRenderedMainText_ = mainText;
-        mainTextGen_->Generate(mainText, "Yu Gothic UI", baseFontSize, kFontWeightMedium, true, false, true, kSolidBlack, kMainOutlineWidth, textColor);
+        mainTextGen_->Generate(
+            mainText, "Yu Gothic UI", baseFontSize, kTextAlignCenter,
+            true, false, true, kSolidBlack, kMainOutlineWidth, textColor);
         cachedMainTextWidth_ = static_cast<float>(mainTextGen_->GetWidth());
         cachedMainTextHeight_ = static_cast<float>(mainTextGen_->GetHeight());
     }
 
     if (lastRenderedSubText_ != subText) {
         lastRenderedSubText_ = subText;
-        subTextGen_->Generate(subText, "Yu Gothic UI", kSubFontSize, kFontWeightMedium, true, false, true, kSolidBlack, kSubOutlineWidth, kSubTextColor);
+        subTextGen_->Generate(
+            subText, "Yu Gothic UI", kSubFontSize, kTextAlignCenter,
+            true, false, true, kSolidBlack, kSubOutlineWidth, kSubTextColor);
         cachedSubTextWidth_ = static_cast<float>(subTextGen_->GetWidth());
         cachedSubTextHeight_ = static_cast<float>(subTextGen_->GetHeight());
     }

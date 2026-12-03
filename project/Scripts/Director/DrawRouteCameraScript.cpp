@@ -153,10 +153,18 @@ void DrawRouteCameraScript::UpdateFreeRoam(bool allowDragRotate) {
     // 2. WASD / 矢印キーによるカメラ水平移動（現在のカメラ向き基準）
     float forwardInput = kZero;
     float rightInput = kZero;
-    if (input->Press(DIK_W) || input->Press(DIK_UP))    forwardInput += kOne;
-    if (input->Press(DIK_S) || input->Press(DIK_DOWN))  forwardInput -= kOne;
-    if (input->Press(DIK_D) || input->Press(DIK_RIGHT)) rightInput += kOne;
-    if (input->Press(DIK_A) || input->Press(DIK_LEFT))  rightInput -= kOne;
+    if (input->Press(DIK_W) || input->Press(DIK_UP)) {
+        forwardInput += kOne;
+    }
+    if (input->Press(DIK_S) || input->Press(DIK_DOWN)) {
+        forwardInput -= kOne;
+    }
+    if (input->Press(DIK_D) || input->Press(DIK_RIGHT)) {
+        rightInput += kOne;
+    }
+    if (input->Press(DIK_A) || input->Press(DIK_LEFT)) {
+        rightInput -= kOne;
+    }
 
     float inputLen = std::sqrt(forwardInput * forwardInput + rightInput * rightInput);
     if (inputLen > kEpsilon) {

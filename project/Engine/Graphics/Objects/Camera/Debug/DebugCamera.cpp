@@ -1,6 +1,5 @@
 #include "Engine/Graphics/Objects/Camera/Debug/DebugCamera.h"
 #include <algorithm>
-#include "imgui.h"
 #include "Engine/Base/BaseResource.h"
 #include "Engine/Zuizui.h"
 #include "Engine/Debug/SceneViewWindow.h"
@@ -86,12 +85,24 @@ void DebugCamera::Update(Input* input) {
         Vector3 up = { 0, 1, 0 };
 
         Vector3 move = { 0, 0, 0 };
-        if (input->Press(DIK_W)) move = move + forward;
-        if (input->Press(DIK_S)) move = move - forward;
-        if (input->Press(DIK_D)) move = move + right;
-        if (input->Press(DIK_A)) move = move - right;
-        if (input->Press(DIK_SPACE) || input->Press(DIK_E)) move = move + up;
-        if (input->Press(DIK_LSHIFT) || input->Press(DIK_Q)) move = move - up;
+        if (input->Press(DIK_W)) {
+            move = move + forward;
+        }
+        if (input->Press(DIK_S)) {
+            move = move - forward;
+        }
+        if (input->Press(DIK_D)) {
+            move = move + right;
+        }
+        if (input->Press(DIK_A)) {
+            move = move - right;
+        }
+        if (input->Press(DIK_SPACE) || input->Press(DIK_E)) {
+            move = move + up;
+        }
+        if (input->Press(DIK_LSHIFT) || input->Press(DIK_Q)) {
+            move = move - up;
+        }
 
         if (Math::Length(move) > 0) {
             float speed = moveSpeed_;
@@ -143,4 +154,3 @@ void DebugCamera::SetActive(bool active) {
         DebugCamera::SetCursorVisible(true);
     }
 }
-

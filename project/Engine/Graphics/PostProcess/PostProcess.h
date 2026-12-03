@@ -6,6 +6,9 @@
 #include "Engine/Math/MathStructs.h"
 #include "Engine/Graphics/PostProcess/IPostProcessPass.h"
 
+/// <summary>
+/// ポストプロセス用レンダーターゲットの背景クリアカラープリセット
+/// </summary>
 enum class PostClearColorMode : int32_t {
     Blue = 0,  // 元々の青背景
     Red = 1,   // デバッグ赤
@@ -75,110 +78,151 @@ public:
     /// </summary>
     void Draw();
 
-    /// <summary>
-    /// 最終テクスチャをスワップチェーンへコピー描画する（エフェクト再処理なし）
-    /// </summary>
+    /// <summary>最終テクスチャを指定レンダーターゲットへコピー描画します（エフェクト再処理なし）。</summary>
     void CopyToSwapChain(D3D12_CPU_DESCRIPTOR_HANDLE targetRtv);
+    /// <summary>最終テクスチャを現在のスワップチェーンバックバッファへコピー描画します（エフェクト再処理なし）。</summary>
     void CopyToSwapChain();
 
-    /// <summary>
-    /// ImGui制御（全パスのImGuiControlを順次呼び出す）
-    /// </summary>
+    /// <summary>ImGui制御（全パスのImGuiControlを順次呼び出す）</summary>
     void ImGuiControl();
 
-    // --- ウィンドウ表示制御 ---
+    /// <summary>ポストプロセス制御ウィンドウの表示フラグポインタを取得します。</summary>
     static bool* GetShowWindowPtr() { return &showWindow_; }
+    /// <summary>ポストプロセス制御ウィンドウが開いているかを返します。</summary>
     static bool IsWindowOpen() { return showWindow_; }
+    /// <summary>ポストプロセス制御ウィンドウの開閉状態を設定します。</summary>
     static void SetWindowOpen(bool open) { showWindow_ = open; }
 
-    /// <summary>
-    /// 背景クリアカラーモード設定
-    /// </summary>
+    /// <summary>背景クリアカラーモードを設定します。</summary>
     void SetClearColorMode(PostClearColorMode mode);
 
-    /// <summary>
-    /// 現在の背景クリアカラーモードを取得
-    /// </summary>
+    /// <summary>現在の背景クリアカラーモードを取得します。</summary>
     PostClearColorMode GetClearColorMode() const { return clearColorMode_; }
 
-    // 各個別パスのアクティブ制御アクセサ
+    /// <summary>グレースケールパスの有効・無効を設定します。</summary>
     void SetGrayscaleActive(bool active);
+    /// <summary>グレースケールパスが有効かを返します。</summary>
     bool IsGrayscaleActive() const;
 
+    /// <summary>セピア調パスの有効・無効を設定します。</summary>
     void SetSepiaActive(bool active);
+    /// <summary>セピア調パスが有効かを返します。</summary>
     bool IsSepiaActive() const;
 
+    /// <summary>ビネットパスの有効・無効を設定します。</summary>
     void SetVignetteActive(bool active);
+    /// <summary>ビネットパスが有効かを返します。</summary>
     bool IsVignetteActive() const;
 
+    /// <summary>ボックスフィルタパスの有効・無効を設定します。</summary>
     void SetBoxFilterActive(bool active);
+    /// <summary>ボックスフィルタパスが有効かを返します。</summary>
     bool IsBoxFilterActive() const;
 
+    /// <summary>ガウシアンブラー（X/Y）パスの有効・無効を設定します。</summary>
     void SetGaussianBlurActive(bool active);
+    /// <summary>ガウシアンブラーパスが有効かを返します。</summary>
     bool IsGaussianBlurActive() const;
 
+    /// <summary>水中エフェクトパスの有効・無効を設定します。</summary>
     void SetUnderwaterActive(bool active);
+    /// <summary>水中エフェクトパスが有効かを返します。</summary>
     bool IsUnderwaterActive() const;
 
+    /// <summary>深度アウトラインパスの有効・無効を設定します。</summary>
     void SetDepthOutlineActive(bool active);
+    /// <summary>深度アウトラインパスが有効かを返します。</summary>
     bool IsDepthOutlineActive() const;
 
+    /// <summary>ラジアルブラーパスの有効・無効を設定します。</summary>
     void SetRadialBlurActive(bool active);
+    /// <summary>ラジアルブラーパスが有効かを返します。</summary>
     bool IsRadialBlurActive() const;
 
+    /// <summary>ディゾルブパスの有効・無効を設定します。</summary>
     void SetDissolveActive(bool active);
+    /// <summary>ディゾルブパスが有効かを返します。</summary>
     bool IsDissolveActive() const;
 
+    /// <summary>TV砂嵐ノイズパスの有効・無効を設定します。</summary>
     void SetTVNoiseActive(bool active);
+    /// <summary>TV砂嵐ノイズパスが有効かを返します。</summary>
     bool IsTVNoiseActive() const;
 
-    /// <summary>
-    /// 全てのエフェクトを一括で無効化する
-    /// </summary>
+    /// <summary>全てのエフェクトを一括で無効化します。</summary>
     void ClearEffects();
+    /// <summary>オフスクリーンレンダーテクスチャを指定解像度へリサイズします。</summary>
     void Resize(uint32_t width, uint32_t height);
 
-    // ビネットパラメータのアクセサ（後方互換または直接コントロール用）
+    /// <summary>ビネットのスケール値を設定します。</summary>
     void SetVignetteScale(float scale);
+    /// <summary>ビネットのスケール値を取得します。</summary>
     float GetVignetteScale() const;
 
+    /// <summary>ビネットの減衰指数を設定します。</summary>
     void SetVignetteExponent(float exponent);
+    /// <summary>ビネットの減衰指数を取得します。</summary>
     float GetVignetteExponent() const;
 
-    // BoxFilterパラメータのアクセサ
+    /// <summary>ボックスフィルタのカーネル半径を設定します。</summary>
     void SetBoxFilterKernelRadius(int32_t radius);
+    /// <summary>ボックスフィルタのカーネル半径を取得します。</summary>
     int32_t GetBoxFilterKernelRadius() const;
 
-    // GaussianFilterパラメータのアクセサ
+    /// <summary>ガウシアンブラー（X/Y共通）のカーネル半径と標準偏差（σ）を設定します。</summary>
     void SetGaussianBlurParams(int32_t radius, float sigma);
+    /// <summary>ガウシアンブラーのカーネル半径を取得します。</summary>
     int32_t GetGaussianBlurKernelRadius() const;
+    /// <summary>ガウシアンブラーの標準偏差（σ）を取得します。</summary>
     float GetGaussianBlurSigma() const;
 
-    // DepthOutlineパラメータのアクセサ
+    /// <summary>深度アウトラインの線幅・しきい値・強度倍率・線色を一括設定します。</summary>
     void SetDepthOutlineParams(float width, float threshold, float scale, const Vector3& color);
+    /// <summary>深度アウトラインの線幅を取得します。</summary>
     float GetDepthOutlineEdgeWidth() const;
+    /// <summary>深度アウトラインの深度差しきい値を取得します。</summary>
     float GetDepthOutlineThreshold() const;
+    /// <summary>深度アウトラインの強度倍率を取得します。</summary>
     float GetDepthOutlineScale() const;
+    /// <summary>深度アウトラインの線色（RGB）を取得します。</summary>
     Vector3 GetDepthOutlineEdgeColor() const;
 
-    // RadialBlurパラメータのアクセサ
+    /// <summary>ラジアルブラーの中心UV座標とブラー幅を設定します。</summary>
     void SetRadialBlurParams(const Vector2& center, float blurWidth);
+    /// <summary>ラジアルブラーの中心UV座標を取得します。</summary>
     Vector2 GetRadialBlurCenter() const;
+    /// <summary>ラジアルブラーのブラー幅を取得します。</summary>
     float GetRadialBlurWidth() const;
 
-    // Dissolveパラメータのアクセサ
+    /// <summary>ディゾルブのしきい値・境界幅・境界色を一括設定します。</summary>
     void SetDissolveParams(float threshold, float edgeWidth, const Vector3& edgeColor);
+    /// <summary>ディゾルブのしきい値を取得します。</summary>
     float GetDissolveThreshold() const;
+    /// <summary>ディゾルブの境界幅を取得します。</summary>
     float GetDissolveEdgeWidth() const;
+    /// <summary>ディゾルブの境界色（RGB）を取得します。</summary>
     Vector3 GetDissolveEdgeColor() const;
+    /// <summary>ディゾルブで使用するノイズパターンインデックスを設定します。</summary>
     void SetDissolveActiveNoiseIndex(int32_t index);
+    /// <summary>ディゾルブで使用中のノイズパターンインデックスを取得します。</summary>
     int32_t GetDissolveActiveNoiseIndex() const;
 
-    // TVNoiseパラメータのアクセサ
+    /// <summary>TV砂嵐ノイズの強度（0.0〜1.0）を設定します。</summary>
     void SetTVNoiseStrength(float strength);
+    /// <summary>TV砂嵐ノイズの強度を取得します。</summary>
     float GetTVNoiseStrength() const;
 
 private:
+    /// <summary>指定インデックスのパスの有効状態を切り替えてログ出力します。</summary>
+    void SetPassActive(size_t index, bool active, const wchar_t* label);
+    /// <summary>指定インデックスのパスが有効かを返します。</summary>
+    bool IsPassActive(size_t index) const;
+    /// <summary>指定インデックスのパスを派生型ポインタとして取得します。</summary>
+    template <typename T>
+    T* GetPassAs(size_t index) const {
+        return (passes_.size() > index) ? dynamic_cast<T*>(passes_[index].get()) : nullptr;
+    }
+
     static inline bool showWindow_ = false;
 
     std::unique_ptr<RenderTexture> renderTexture_;

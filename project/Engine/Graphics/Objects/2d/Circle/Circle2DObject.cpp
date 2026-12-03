@@ -5,7 +5,10 @@
 #include "Engine/Graphics/Texture/TextureManager.h"
 #include "Engine/Base/Utils/DxUtils.h"
 #include "Engine/Base/DeferredRelease/DeferredReleaseManager.h"
+#include <numbers>
+#ifdef _USEIMGUI
 #include <imgui.h>
+#endif
 
 Circle2DObject::~Circle2DObject() {
     auto deferredMgr = DeferredReleaseManager::GetInstance();
@@ -25,7 +28,7 @@ Circle2DObject::~Circle2DObject() {
 
 namespace {
     constexpr float kHalf = 0.5f;
-    constexpr float kTwoPi = 2.0f * static_cast<float>(M_PI);
+    constexpr float kTwoPi = 2.0f * std::numbers::pi_v<float>;
     constexpr float kDefaultShininess = 30.0f;
 }
 

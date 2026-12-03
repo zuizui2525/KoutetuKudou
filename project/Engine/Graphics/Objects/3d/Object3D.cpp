@@ -28,18 +28,18 @@ namespace {
 
     std::string GetDefaultNameFromType(const std::type_info& typeInfo) {
         std::string rawName = typeInfo.name();
-        
+
         if (rawName.rfind(kClassPrefix, 0) == 0) {
             rawName = rawName.substr(kClassPrefix.length());
         } else if (rawName.rfind(kStructPrefix, 0) == 0) {
             rawName = rawName.substr(kStructPrefix.length());
         }
-        
-        if (rawName.length() > kObjectSuffix.length() && 
+
+        if (rawName.length() > kObjectSuffix.length() &&
             rawName.compare(rawName.length() - kObjectSuffix.length(), kObjectSuffix.length(), kObjectSuffix) == 0) {
             rawName = rawName.substr(0, rawName.length() - kObjectSuffix.length());
         }
-        
+
         return rawName;
     }
 }

@@ -1,6 +1,10 @@
-﻿#pragma once
+#pragma once
 #include "EffectSetting.h"
+#include <numbers>
 
+/// <summary>
+/// 爆発（全方位に飛散する火花・破片）エフェクト設定
+/// </summary>
 class ExplosionEffectSetting : public EffectSetting {
 public:
     ExplosionEffectSetting() {
@@ -17,8 +21,9 @@ public:
         scaleMax = { 0.6f, 0.6f, 0.6f };
         scaleEndMin = { 0.0f, 0.0f, 0.0f };
         scaleEndMax = { 0.1f, 0.1f, 0.1f };
-        rotationMin = { -3.14f, -3.14f, -3.14f };
-        rotationMax = {  3.14f,  3.14f,  3.14f };
+        constexpr float kPi = std::numbers::pi_v<float>;
+        rotationMin = { -kPi, -kPi, -kPi };
+        rotationMax = {  kPi,  kPi,  kPi };
         colorStartMin = { 1.0f, 0.8f, 0.0f, 1.0f };
         colorStartMax = { 1.0f, 1.0f, 0.5f, 1.0f };
         colorEndMin = { 0.2f, 0.0f, 0.0f, 0.0f };

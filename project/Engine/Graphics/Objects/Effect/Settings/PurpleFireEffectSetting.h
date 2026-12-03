@@ -1,6 +1,9 @@
 #pragma once
 #include "EffectSetting.h"
 
+/// <summary>
+/// 継続発生する紫色の炎エフェクト設定
+/// </summary>
 class PurpleFireEffectSetting : public EffectSetting {
 public:
     PurpleFireEffectSetting() {
@@ -22,8 +25,8 @@ public:
         scaleEndMin = { 0.0f, 0.0f, 0.0f };
         scaleEndMax = { 0.1f, 0.1f, 0.1f };
         colorStartMin = { 0.6f, 0.0f, 1.0f, 1.0f };
-        colorStartMax = { 0.9f, 0.2f, 1.0f, 1.0f }; 
-        colorEndMin = { 0.2f, 0.0f, 0.4f, 0.0f }; 
-        colorEndMax = { 0.4f, 0.0f, 0.6f, 0.0f }; 
+        colorStartMax = { 0.9f, 0.2f, 1.0f, 1.0f };
+        colorEndMin = { 0.2f, 0.0f, 0.4f, 0.0f };
+        colorEndMax = { 0.4f, 0.0f, 0.6f, 0.0f };
     }
 };

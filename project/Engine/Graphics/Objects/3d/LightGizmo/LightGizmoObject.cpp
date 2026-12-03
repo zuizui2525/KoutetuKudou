@@ -25,7 +25,7 @@ namespace {
     // ライン描画用PSOキー
     const std::string kLinePsoKey = "Object3D_Line";
 
-    constexpr float kTwoPi = 6.283185307179586f;
+    constexpr float kTwoPi = std::numbers::pi_v<float> * 2.0f;
 }
 
 LightGizmoObject::~LightGizmoObject() {

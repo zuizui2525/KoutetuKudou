@@ -12,8 +12,8 @@ class Circle2DObject;
 class FlatRingObject;
 
 /// <summary>
-/// 敵キャラクターの3D足元チャージリング、
-/// 2Dトランスフォーマー風円形ターゲットサイト（八角形HPゲージ・時計回り攻撃チャージゲージ・発射直前クロス閃光）、
+/// 敵キャラクターの3D足元チャージリング・出現衝撃波リング、
+/// 2Dトランスフォーマー風円形ターゲットサイト（動的円形放射HPバー［1HP=1本］・12分割時計回り攻撃チャージゲージ・発射直前クロス閃光）、
 /// および画面中央の放射状脅威＆サウンドビジュアライザーの描画を担当するスクリプト
 /// </summary>
 class EnemyHudVisualScript : public ScriptComponent {
@@ -60,9 +60,61 @@ private:
     void DrawChargeRings();
 
     /// <summary>
-    /// 2D円形ターゲットサイト（外周八角形HPゲージ＋照準クロスヘア＋攻撃予兆収束リング）を描画します。
+    /// 2D円形ターゲットサイト（動的円形放射HPバー＋照準クロスヘア＋12分割時計回り攻撃チャージゲージ）を描画します。
     /// </summary>
     void DrawTargetSight();
+
+    /// <summary>
+    /// ターゲットサイトの下地ベースリングおよび最大HP連動の動的円形放射HPバーを描画します。
+    /// </summary>
+    void DrawTargetSightHpRing(
+        float screenX,
+        float screenY,
+        float drawBaseRadius,
+        float halfBarRadialH,
+        bool isBoss,
+        bool isIntroActive,
+        float hpRevealT,
+        float lockOnFlashPulse);
+
+    /// <summary>
+    /// 四隅L字ロックオンブラケットおよびロックオン確定時の外周拡張フラッシュリングを描画します。
+    /// </summary>
+    void DrawTargetSightLockOnBrackets(
+        float screenX,
+        float screenY,
+        float baseRadius,
+        float halfBarRadialH,
+        bool isIntroActive,
+        bool isAttackingSequence,
+        float introT,
+        float snapEase,
+        float lockOnFlashPulse,
+        const Vector4& crossColor);
+
+    /// <summary>
+    /// ターゲットサイトの中心ドットおよび4方向クロスヘアを描画します。
+    /// </summary>
+    void DrawTargetSightCrosshair(
+        float screenX,
+        float screenY,
+        float baseRadius,
+        bool isAttackingSequence,
+        bool isAttackImminent,
+        float imminentRatio,
+        const Vector4& crossColor);
+
+    /// <summary>
+    /// 12分割時計回り攻撃チャージゲージおよび発射直前のクロス閃光を描画します。
+    /// </summary>
+    void DrawTargetSightChargeAndFlash(
+        float screenX,
+        float screenY,
+        float chargeRadius,
+        float attackProgress,
+        bool isAttackImminent,
+        float imminentRatio,
+        const Vector4& chargeColor);
 
     /// <summary>
     /// 画面中央の放射状目盛りサークルおよび脅威インジケーターを描画します。

@@ -29,7 +29,9 @@ public:
     /// <param name="commandList">コマンドリスト</param>
     void Bind(ID3D12GraphicsCommandList* commandList) const;
 
+    /// <summary>生成済みの Compute パイプラインステート（PSO）を取得します。</summary>
     ID3D12PipelineState* GetPSO() const { return pipelineState_.Get(); }
+    /// <summary>紐付けられているルートシグネチャを取得します。</summary>
     ID3D12RootSignature* GetRootSignature() const { return rootSignature_.Get(); }
 
     /// <summary>

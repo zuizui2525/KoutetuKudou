@@ -249,10 +249,14 @@ void MapStudioGimmickInspector::DrawSelectedEnemyInspector(
     }
 
     if (sp.useCircleTrigger) {
-        ImGui::DragFloat("感知マージン##SpMargin", &sp.triggerMarginRadius, kRadiusDragSpeed, kMinSpawnTriggerMargin, kMaxSpawnTriggerMargin, "%.1f m");
+        ImGui::DragFloat(
+            "感知マージン##SpMargin", &sp.triggerMarginRadius,
+            kRadiusDragSpeed, kMinSpawnTriggerMargin, kMaxSpawnTriggerMargin, "%.1f m");
         TrackContinuousWidgetUndo(frameBefore, "感知マージンを更新しました", outResult);
     } else {
-        ImGui::DragFloat("トリガーローカルZ##SpTrigZ", &sp.triggerLocalZ, kPosDragSpeed, -kMinTriggerLocalZOffset, kMinTriggerLocalZOffset, "%.1f m");
+        ImGui::DragFloat(
+            "トリガーローカルZ##SpTrigZ", &sp.triggerLocalZ,
+            kPosDragSpeed, -kMinTriggerLocalZOffset, kMinTriggerLocalZOffset, "%.1f m");
         TrackContinuousWidgetUndo(frameBefore, "トリガーZを更新しました", outResult);
         if (ImGui::SmallButton("25m手前に揃える##AlignSpTrigZ")) {
             sp.triggerLocalZ = sp.localPos.z - kDefaultSpawnTriggerAhead;
@@ -332,7 +336,9 @@ void MapStudioGimmickInspector::DrawSelectedTrapInspector(
         }
 
         if (trap.autoCalcDuration) {
-            ImGui::SliderFloat("敵1体あたり秒数##TrapDurPerEnemy", &trap.durationPerEnemySec, kMinTrapDurationPerEnemySec, kMaxTrapDurationPerEnemySec, "%.1f 秒/体");
+            ImGui::SliderFloat(
+                "敵1体あたり秒数##TrapDurPerEnemy", &trap.durationPerEnemySec,
+                kMinTrapDurationPerEnemySec, kMaxTrapDurationPerEnemySec, "%.1f 秒/体");
             TrackContinuousWidgetUndo(frameBefore, "敵1体あたり拘束時間を更新しました", outResult);
             ImGui::TextDisabled("実効拘束時間: %.1f 秒 (%d体 × %.1f秒)",
                 ComputeEffectiveTrapDuration(trap), trap.rushEnemyCount, trap.durationPerEnemySec);

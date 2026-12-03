@@ -22,8 +22,14 @@ public:
     void OnUpdate() override;
     void OnInspectorGUI() override;
 
-    // 弾数・リロード情報
+    /// <summary>
+    /// 現在の残弾数を取得します。
+    /// </summary>
     int GetAmmo() const { return ammo_; }
+
+    /// <summary>
+    /// マガジンの最大装弾数を取得します。
+    /// </summary>
     int GetMaxAmmo() const { return maxAmmo_; }
 
     /// <summary>
@@ -31,7 +37,15 @@ public:
     /// </summary>
     /// <returns>リロード中の場合 true</returns>
     bool IsReloading() const { return reloadTimer_ > 0; }
+
+    /// <summary>
+    /// 現在のリロード残りフレーム数を取得します。
+    /// </summary>
     int GetReloadTimer() const { return reloadTimer_; }
+
+    /// <summary>
+    /// リロード完了までに要する総フレーム数を取得します。
+    /// </summary>
     int GetReloadDuration() const { return reloadDuration_; }
 
     /// <summary>
@@ -45,10 +59,18 @@ public:
     Vector3 GetAimTargetPosition() const;
 
     /// <summary>
-    /// PlayerUpgradeScript から呼び出される武器系強化効果の適用インターフェース
+    /// アップグレード「ラピッドファイア」による連射間隔短縮と弾速上昇を適用します。
     /// </summary>
     void ApplyRapidFireUpgrade(int rapidFireLevel, int minShotIntervalFrames, float bulletSpeedBoost);
+
+    /// <summary>
+    /// アップグレード「拡張マガジン」による最大装弾数の加算および即時フル装填を適用します。
+    /// </summary>
     void ApplyExtendedMagUpgrade(int bonusAmmo);
+
+    /// <summary>
+    /// アップグレード「クイックリロード」によるリロード所要時間の短縮を適用します。
+    /// </summary>
     void ApplyQuickReloadUpgrade(float reloadTimeFactor, int minReloadDurationFrames);
 
 private:

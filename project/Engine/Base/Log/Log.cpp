@@ -1,9 +1,9 @@
 #include "Engine/Base/Log/Log.h"
 #include "Engine/Base/Utils/StringUtility.h"
-#include "imgui.h"
 #include <intrin.h>
 
 #ifdef _USEIMGUI
+#include <imgui.h>
 #endif
 
 // 静的変数の実体定義
@@ -86,8 +86,11 @@ void Log::Write(const std::string& message) {
     static long long lastMin = 0;
     if (totalMin > lastMin) {
         lastMin = totalMin;
-        
-        std::string markerStr = std::format("\n[real|{:7.3f}s] [game|{:02d}h:{:02d}m:00.000s] -------------------- 【 経過 {}分 】 --------------------\n", realElapsedTime, h, m, totalMin);
+
+        std::string markerStr = std::format(
+            "\n[real|{:7.3f}s] [game|{:02d}h:{:02d}m:00.000s]"
+            " -------------------- 【 経過 {}分 】 --------------------\n",
+            realElapsedTime, h, m, totalMin);
         std::wstring wMarkerStr = ConvertString(markerStr);
 
         if (logStream_.is_open()) {
@@ -102,11 +105,11 @@ void Log::Write(const std::string& message) {
 
     // ログタイプ判定
     LogType type = LogType::Info;
-    if (cleanMessage.find("error") != std::string::npos || cleanMessage.find("failed") != std::string::npos || 
-        cleanMessage.find("Error") != std::string::npos || cleanMessage.find("エラー") != std::string::npos || 
+    if (cleanMessage.find("error") != std::string::npos || cleanMessage.find("failed") != std::string::npos ||
+        cleanMessage.find("Error") != std::string::npos || cleanMessage.find("エラー") != std::string::npos ||
         cleanMessage.find("ERROR") != std::string::npos) {
         type = LogType::Error;
-    } else if (cleanMessage.find("warning") != std::string::npos || cleanMessage.find("Warning") != std::string::npos || 
+    } else if (cleanMessage.find("warning") != std::string::npos || cleanMessage.find("Warning") != std::string::npos ||
                cleanMessage.find("警告") != std::string::npos || cleanMessage.find("WARNING") != std::string::npos) {
         type = LogType::Warning;
     }
@@ -185,7 +188,7 @@ void Log::DrawConsoleWindow(float maxTimestamp, const char* windowIdSuffix) {
 
         // スクロール可能な子ウィンドウ
         ImGui::BeginChild("LogRegion", ImVec2(0, 0), false, ImGuiWindowFlags_HorizontalScrollbar);
-        
+
         // リアルタイム起動経過時間
         float realTime = 0.0f;
         if (isInitialized_) {
@@ -260,7 +263,7 @@ void Log::DrawConsoleWindow(float maxTimestamp, const char* windowIdSuffix) {
 
         for (size_t i = 0; i < logEntries_.size(); ++i) {
             const auto& entry = logEntries_[i];
-            
+
             constexpr float kMaxReplayTimeRange = 60.0f;
             bool shouldFade = (currentTime - entry.timestamp > kMaxReplayTimeRange);
 
@@ -283,7 +286,7 @@ void Log::DrawConsoleWindow(float maxTimestamp, const char* windowIdSuffix) {
             }
 
             ImGui::PushStyleColor(ImGuiCol_Text, color);
-            
+
             if (isCurrentActive) {
                 std::string markedLog = "--> " + entry.fullMessage;
                 ImGui::TextUnformatted(markedLog.c_str());
@@ -320,7 +323,7 @@ void Log::DrawConsoleWindow(float maxTimestamp, const char* windowIdSuffix) {
             ImGui::SetScrollHereY(1.0f);
             lastLogSize_ = logEntries_.size();
         }
-        
+
         ImGui::EndChild();
     }
     ImGui::End();
@@ -366,7 +369,7 @@ void Log::LogSystemInfo() {
     constexpr size_t kCpuBrandLength = 49;
     char cpuBrand[kCpuBrandLength] = { 0 };
     int cpuInfo[4] = { 0 };
-    
+
     constexpr int kCpuIdBrandPart1 = 0x80000002;
     constexpr int kCpuIdBrandPart2 = 0x80000003;
     constexpr int kCpuIdBrandPart3 = 0x80000004;
@@ -382,7 +385,7 @@ void Log::LogSystemInfo() {
     SYSTEM_INFO sysInfo;
     GetSystemInfo(&sysInfo);
     std::string cpuStr(cpuBrand);
-    
+
     // 前後の空白をトリム
     constexpr char kWhitespaceChars[] = " ";
     cpuStr.erase(0, cpuStr.find_first_not_of(kWhitespaceChars));

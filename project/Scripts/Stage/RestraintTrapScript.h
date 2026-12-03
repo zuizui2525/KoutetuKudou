@@ -1,8 +1,10 @@
 #pragma once
 #include "Engine/Component/ScriptComponent.h"
 #include "Engine/Math/MathStructs.h"
+#include "Scripts/Stage/MapGimmickData.h"
 #include <cstdint>
 #include <memory>
+#include <numbers>
 #include <vector>
 
 class GameObject;
@@ -17,6 +19,9 @@ class RestraintRushSpawnerScript;
 /// </summary>
 class RestraintTrapScript : public ScriptComponent {
 public:
+    /// <summary>
+    /// 拘束停止円トラップの作動状態
+    /// </summary>
     enum class TrapState {
         Armed,    // 待機中（侵入で発動）
         Active,   // 拘束発動中（エネルギー檻展開＆カウントダウン中）
@@ -37,31 +42,94 @@ public:
     /// </summary>
     void ResetTrap();
 
-    // ゲッター / セッター
+    /// <summary>
+    /// 拘束停止円の侵入感知半径（m）を取得します。
+    /// </summary>
     float GetTrapRadius() const { return trapRadius_; }
+
+    /// <summary>
+    /// 拘束停止円の侵入感知半径（m）を設定します。
+    /// </summary>
     void SetTrapRadius(float radius) { trapRadius_ = radius; }
 
+    /// <summary>
+    /// 自動計算設定を反映した有効な拘束停止時間（秒）を取得します。
+    /// </summary>
     float GetRestraintDurationSec() const { return GetEffectiveRestraintDurationSec(); }
+
+    /// <summary>
+    /// 手動指定時の拘束停止時間（秒）を設定します。
+    /// </summary>
     void SetRestraintDurationSec(float seconds) { restraintDurationSec_ = seconds; }
+
+    /// <summary>
+    /// ラッシュ敵体数連動または手動設定に基づく最終的な拘束停止時間（秒）を算出します。
+    /// </summary>
     float GetEffectiveRestraintDurationSec() const;
 
+    /// <summary>
+    /// 自動計算モード時のラッシュ敵1体あたり拘束時間（秒）を取得します。
+    /// </summary>
     float GetDurationPerEnemySec() const { return durationPerEnemySec_; }
+
+    /// <summary>
+    /// 自動計算モード時のラッシュ敵1体あたり拘束時間（秒）を設定します。
+    /// </summary>
     void SetDurationPerEnemySec(float secPerEnemy);
 
+    /// <summary>
+    /// ラッシュ敵体数に応じた拘束時間の自動計算が有効であるかを取得します。
+    /// </summary>
     bool IsAutoCalcDurationByEnemyCount() const { return autoCalcDurationByEnemyCount_; }
+
+    /// <summary>
+    /// ラッシュ敵体数に応じた拘束時間自動計算の有効/無効を設定します。
+    /// </summary>
     void SetAutoCalcDurationByEnemyCount(bool enable);
 
+    /// <summary>
+    /// このトラップが所属するエリア番号（0〜3）を取得します。
+    /// </summary>
     int GetTargetArea() const { return targetArea_; }
+
+    /// <summary>
+    /// このトラップが所属するエリア番号（0〜3）を設定します。
+    /// </summary>
     void SetTargetArea(int area) { targetArea_ = area; }
 
+    /// <summary>
+    /// トラップの現在作動状態（Armed / Active / Disarmed）を取得します。
+    /// </summary>
     TrapState GetTrapState() const { return state_; }
+
+    /// <summary>
+    /// トラップが解除済み（Disarmed）であるかを取得します。
+    /// </summary>
     bool IsDisarmed() const { return state_ == TrapState::Disarmed; }
+
+    /// <summary>
+    /// トラップが現在拘束発動中（Active）であるかを取得します。
+    /// </summary>
     bool IsActive() const { return state_ == TrapState::Active; }
 
-    // 拘束連動ラッシュ設定の委譲アクセサ
+    /// <summary>
+    /// 拘束発動時の連動エネミーラッシュが有効であるかを取得します（RestraintRushSpawnerScript へ委譲）。
+    /// </summary>
     bool IsTriggerRushOnActivate() const;
+
+    /// <summary>
+    /// 拘束発動時の連動エネミーラッシュの有効/無効を設定します（RestraintRushSpawnerScript へ委譲）。
+    /// </summary>
     void SetTriggerRushOnActivate(bool enable);
+
+    /// <summary>
+    /// 拘束連動ラッシュの出現敵体数を取得します（RestraintRushSpawnerScript へ委譲）。
+    /// </summary>
     int GetRushEnemyCount() const;
+
+    /// <summary>
+    /// 拘束連動ラッシュの出現敵体数を設定し、自動計算中の拘束時間を同期します。
+    /// </summary>
     void SetRushEnemyCount(int count);
 
     /// <summary>
@@ -89,15 +157,15 @@ private:
     static constexpr int kMinAreaIndex = 0;
     static constexpr int kMaxAreaIndex = 3;
     static constexpr int kMinEnemyDurationCount = 1;
-    static constexpr float kDefaultTrapRadius = 4.5f;
-    static constexpr float kMinTrapRadius = 1.5f;
-    static constexpr float kMaxTrapRadius = 15.0f;
-    static constexpr float kDefaultDurationPerRushEnemySec = 2.0f;
-    static constexpr float kMinDurationPerEnemySec = 0.5f;
-    static constexpr float kMaxDurationPerEnemySec = 5.0f;
-    static constexpr float kDefaultRestraintDurationSec = 6.0f;
-    static constexpr float kMinRestraintDurationSec = 1.0f;
-    static constexpr float kMaxRestraintDurationSec = 20.0f;
+    static constexpr float kDefaultTrapRadius = ::kDefaultTrapRadius;
+    static constexpr float kMinTrapRadius = ::kMinTrapRadius;
+    static constexpr float kMaxTrapRadius = ::kMaxTrapRadius;
+    static constexpr float kDefaultDurationPerRushEnemySec = ::kDefaultTrapDurationPerEnemySec;
+    static constexpr float kMinDurationPerEnemySec = ::kMinTrapDurationPerEnemySec;
+    static constexpr float kMaxDurationPerEnemySec = ::kMaxTrapDurationPerEnemySec;
+    static constexpr float kDefaultRestraintDurationSec = ::kDefaultTrapDurationSec;
+    static constexpr float kMinRestraintDurationSec = ::kMinTrapDurationSec;
+    static constexpr float kMaxRestraintDurationSec = ::kMaxTrapDurationSec;
     static constexpr float kTargetFps = 60.0f;
 
     static constexpr uint32_t kRingDivideCount = 32;
@@ -119,7 +187,7 @@ private:
     static constexpr float kFloatingRingBobSpeed = 0.045f;
     static constexpr float kPulseSpeed = 0.025f;
     static constexpr float kCageRotationSpeed = 0.03f;
-    static constexpr float kHalfPi = 1.5707963f;
+    static constexpr float kHalfPi = std::numbers::pi_v<float> * 0.5f;
     static constexpr float kMinVisibleScale = 0.05f;
     static constexpr float kFullVisibleAlpha = 1.0f;
     static constexpr float kDisarmFadeOutSpeed = 0.020f;

@@ -7,6 +7,7 @@
 #include "Engine/Zuizui.h"
 #include "Engine/Base/DxCommon/DxCommon.h"
 #include <algorithm>
+#include <numbers>
 
 #ifdef _USEIMGUI
 #include <imgui.h>
@@ -152,7 +153,9 @@ void GPUParticleComponent::Play() {
         currentLaunchOffsetY_ = 0.0f;
         burstTimer_ = 0.0f;
         SetAutoSpawning(false);
-        if (particleObject_) particleObject_->Reset();
+        if (particleObject_) {
+            particleObject_->Reset();
+        }
         return;
     }
     if (isLoop_) {
@@ -169,7 +172,9 @@ void GPUParticleComponent::Stop() {
         currentLaunchOffsetY_ = 0.0f;
         burstTimer_ = 0.0f;
         SetAutoSpawning(false);
-        if (particleObject_) particleObject_->Reset();
+        if (particleObject_) {
+            particleObject_->Reset();
+        }
         return;
     }
     SetAutoSpawning(false);
@@ -248,7 +253,9 @@ void GPUParticleComponent::EmitBurst(uint32_t count) {
         fireworkPhase_ = FireworkPhase::Exploded;
         burstTimer_ = 0.0f;
         constexpr uint32_t kParticlesPerPoint = 3;
-        uint32_t actualCount = (count > 0 && count != burstCount_) ? count : (std::max)(kFireworkBurstCount, static_cast<uint32_t>(pts.size() * kParticlesPerPoint));
+        const uint32_t defaultFireworkCount = (std::max)(
+            kFireworkBurstCount, static_cast<uint32_t>(pts.size() * kParticlesPerPoint));
+        uint32_t actualCount = (count > 0 && count != burstCount_) ? count : defaultFireworkCount;
         particleObject_->EmitBurst(actualCount);
         return;
     }
@@ -281,11 +288,9 @@ void GPUParticleComponent::Update() {
         if (fireworkPhase_ == FireworkPhase::Launching) {
             launchProgress_ += kDefaultDeltaTime / kDefaultLaunchDuration;
             float t = (std::min)(launchProgress_, 1.0f);
-            constexpr float kHalfPi = 1.5707963f;
+            constexpr float kHalfPi = std::numbers::pi_v<float> * 0.5f;
             float easeY = std::sin(t * kHalfPi);
             currentLaunchOffsetY_ = easeY * launchHeight_;
-
-
 
             // 上昇中（ヒューンと上がる光の玉・火の粉）
             // 頂点手前（0.92）まで極短寿命の光る火花を放出し、頂点到達時には完全に自然消滅させる
@@ -408,13 +413,13 @@ void GPUParticleComponent::DrawInspector() {
         textureKey_ = texBuf;
     }
 
-    // 3. オフセット
+    // 4. オフセット
     float offset[3] = { offset_.x, offset_.y, offset_.z };
     if (ImGui::DragFloat3("Offset##GPUParticleComp", offset, kDragSpeed, 0.0f, 0.0f, "%.2f")) {
         offset_ = { offset[0], offset[1], offset[2] };
     }
 
-    // 4. ループ再生 & 発生間隔 / レート
+    // 5. ループ再生 & 発生間隔 / レート
     bool loop = isLoop_;
     if (ImGui::Checkbox("ループ再生 (Loop)##GPUParticleComp", &loop)) {
         SetLoop(loop);
@@ -436,20 +441,20 @@ void GPUParticleComponent::DrawInspector() {
         }
     }
 
-    // 5. 時間（寿命）設定
+    // 6. 時間（寿命）設定
     float lifeRange[2] = { minLifeTime_, maxLifeTime_ };
     if (ImGui::DragFloat2("寿命 (LifeTime Min/Max)##GPUParticleComp", lifeRange, 0.05f, 0.05f, 20.0f, "%.2f 秒")) {
         SetMinLifeTime(lifeRange[0]);
         SetMaxLifeTime(lifeRange[1]);
     }
 
-    // 6. 重力設定
+    // 7. 重力設定
     float g = gravity_;
     if (ImGui::DragFloat("重力 (Gravity)##GPUParticleComp", &g, 0.1f, -50.0f, 50.0f, "%.2f")) {
         SetGravity(g);
     }
 
-    // 7. カラー設定
+    // 8. カラー設定
     float sCol[4] = { startColor_.x, startColor_.y, startColor_.z, startColor_.w };
     if (ImGui::ColorEdit4("開始色 (Start Color)##GPUParticleComp", sCol)) {
         SetStartColor({ sCol[0], sCol[1], sCol[2], sCol[3] });
@@ -459,7 +464,7 @@ void GPUParticleComponent::DrawInspector() {
         SetEndColor({ eCol[0], eCol[1], eCol[2], eCol[3] });
     }
 
-    // 8. 文字花火設定 (TextFirework または Fireworks 選択時)
+    // 9. 文字花火設定 (TextFirework または Fireworks 選択時)
     if (presetName_ == "TextFirework" || presetName_ == "Fireworks") {
         ImGui::Separator();
         ImGui::TextColored(ImVec4(1.0f, 0.9f, 0.2f, 1.0f), "【文字花火設定】");
@@ -469,11 +474,17 @@ void GPUParticleComponent::DrawInspector() {
             fireworkText_ = textBuf;
         }
         ImGui::SameLine();
-        if (ImGui::Button("「祝」")) fireworkText_ = "祝";
+        if (ImGui::Button("「祝」")) {
+            fireworkText_ = "祝";
+        }
         ImGui::SameLine();
-        if (ImGui::Button("「WIN」")) fireworkText_ = "WIN";
+        if (ImGui::Button("「WIN」")) {
+            fireworkText_ = "WIN";
+        }
         ImGui::SameLine();
-        if (ImGui::Button("「花火」")) fireworkText_ = "花火";
+        if (ImGui::Button("「花火」")) {
+            fireworkText_ = "花火";
+        }
 
         float height = launchHeight_;
         if (ImGui::DragFloat("打ち上げ高度##GPUParticleComp", &height, 0.5f, 1.0f, 100.0f, "%.1f m")) {
@@ -491,8 +502,6 @@ void GPUParticleComponent::DrawInspector() {
             particleObject_->SetShapeType(1);
             particleObject_->SetBurstSpeed(textScale_);
             float autoScale = 0.22f;
-
-
 
             if (currentPts.size() > 600) {
                 autoScale = 0.12f;
@@ -516,7 +525,7 @@ void GPUParticleComponent::DrawInspector() {
         }
     }
 
-    // 9. 再生・停止・バーストアクションボタン
+    // 10. 再生・停止・バーストアクションボタン
     ImGui::Separator();
     if (ImGui::Button("Play (再生/再開)##GPUParticleComp")) {
         Play();

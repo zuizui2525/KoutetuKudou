@@ -8,6 +8,8 @@
 #include <imgui.h>
 #endif
 
+REGISTER_SCRIPT(GameOverDirectorScript)
+
 namespace {
     constexpr size_t kImGuiBufferLength = 128;
     constexpr int kLeftMouseButton = 0;
@@ -19,9 +21,6 @@ GameOverDirectorScript::GameOverDirectorScript()
 
 GameOverDirectorScript::~GameOverDirectorScript() = default;
 
-/// <summary>
-/// ゲームオーバーシーン開始時に、赤色クリアカラー、ビネット、TVノイズのポストプロセス演出を有効化します。
-/// </summary>
 void GameOverDirectorScript::Start() {
     // ポストプロセスの演出設定
     if (auto* postProcess = SceneManager::GetInstance()->GetPostProcess()) {
@@ -32,9 +31,6 @@ void GameOverDirectorScript::Start() {
     }
 }
 
-/// <summary>
-/// スペースキーまたはマウス左クリック入力を監視し、タイトルシーンへ遷移します。
-/// </summary>
 void GameOverDirectorScript::OnUpdate() {
     // スペースキーまたは左クリックでタイトルシーンへ遷移
     auto input = InputResource::GetInput();
@@ -58,5 +54,3 @@ void GameOverDirectorScript::OnInspectorGUI() {
     }
 #endif
 }
-
-REGISTER_SCRIPT(GameOverDirectorScript);

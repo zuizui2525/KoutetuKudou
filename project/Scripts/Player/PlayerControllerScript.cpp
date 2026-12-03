@@ -95,13 +95,15 @@ void PlayerControllerScript::OnInspectorGUI() {
     ImGui::Separator();
 
     ImGui::DragFloat("ルート走行速度##MoveSpeed", &moveSpeed_, kMoveSpeedStep, kMinMoveSpeed, kMaxMoveSpeed, "%.3f");
-    ImGui::SliderFloat("射撃中速度倍率##ShootSpeedMul", &shootingMoveSpeedMultiplier_, kMinShootingSpeedMultiplier, kMaxShootingSpeedMultiplier, "%.2f倍");
+    ImGui::SliderFloat(
+        "射撃中速度倍率##ShootSpeedMul",
+        &shootingMoveSpeedMultiplier_, kMinShootingSpeedMultiplier, kMaxShootingSpeedMultiplier, "%.2f倍");
     const PlayerWeaponScript* weaponScript = GetWeaponScript();
     bool isReloading = weaponScript ? weaponScript->IsReloading() : false;
     bool isShooting = weaponScript ? weaponScript->IsShooting() : false;
     const char* speedStateLabel = isReloading ? "[リロード停止中]" : (isShooting ? "[射撃減速中]" : "");
     ImGui::Text("現在の実効走行速度: %.3f %s", GetEffectiveMoveSpeed(), speedStateLabel);
-    ImGui::Checkbox("自機移動慣性同期 (レティクル直進化)##EnableInertia", &enableInertia_);
+    ImGui::Checkbox("自機移動慣性同期 (マズル硝煙)##EnableInertia", &enableInertia_);
 
     ImGui::Separator();
     ImGui::Checkbox("自動走行中##IsAutoMoving", &isAutoMoving_);

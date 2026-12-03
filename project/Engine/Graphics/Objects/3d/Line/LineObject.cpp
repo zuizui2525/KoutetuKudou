@@ -38,13 +38,14 @@ void LineObject::Update() {
         0.0f, 0.0f, 1.0f, 0.0f,
         0.0f, 0.0f, 0.0f, 1.0f
     };
-    
+
     // フラグがtrueのときはTransformの影響を受けて移動・回転・拡縮する
     if (useTransform_) {
         world = Math::MakeAffineMatrix(transform_.scale, transform_.rotate, transform_.translate);
     }
-    
-    Matrix4x4 wvp = Math::Multiply(Math::Multiply(world, CameraResource::GetCameraManager()->GetViewMatrix3D()), CameraResource::GetCameraManager()->GetProjectionMatrix3D());
+
+    auto* camMgr = CameraResource::GetCameraManager();
+    Matrix4x4 wvp = Math::Multiply(Math::Multiply(world, camMgr->GetViewMatrix3D()), camMgr->GetProjectionMatrix3D());
 
     // ライティング用の行列
     Matrix4x4 worldForNormal = world;
@@ -111,7 +112,7 @@ void LineObject::UpdateVertex() {
         endPoint_.y - startPoint_.y,
         endPoint_.z - startPoint_.z
     };
-    
+
     // カメラから線の中点への視線ベクトル
     Vector3 centerPos = {
         startPoint_.x + lineVec.x * 0.5f,

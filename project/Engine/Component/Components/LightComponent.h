@@ -13,6 +13,9 @@
 /// </summary>
 class LightComponent : public IComponent {
 public:
+    /// <summary>
+    /// 光源の種別（平行光源／点光源／スポットライト）
+    /// </summary>
     enum class LightType {
         Directional,
         Point,
@@ -28,44 +31,46 @@ public:
 
     std::string GetComponentTypeName() const override { return "Light"; }
 
-    // ==========================================
-    // タイプ設定
-    // ==========================================
+    /// <summary>現在の光源種別を取得します。</summary>
     LightType GetLightType() const { return lightType_; }
+    /// <summary>光源種別を設定します。</summary>
     void SetLightType(LightType type) { lightType_ = type; }
 
-    // ==========================================
-    // 共通パラメータ
-    // ==========================================
+    /// <summary>光源カラー（RGBA）を取得します。</summary>
     const Vector4& GetColor() const { return color_; }
+    /// <summary>光源カラー（RGBA）を設定します。</summary>
     void SetColor(const Vector4& color) { color_ = color; }
 
+    /// <summary>光源の輝度（Intensity）を取得します。</summary>
     float GetIntensity() const { return intensity_; }
+    /// <summary>光源の輝度（Intensity）を設定します。</summary>
     void SetIntensity(float intensity) { intensity_ = intensity; }
 
-    // ==========================================
-    // Point / Spot パラメータ
-    // ==========================================
+    /// <summary>Point / Spot ライトの有効到達距離を取得します。</summary>
     float GetRange() const { return range_; }
+    /// <summary>Point / Spot ライトの有効到達距離を設定します。</summary>
     void SetRange(float range) { range_ = range; }
 
+    /// <summary>Point / Spot ライトの距離減衰率を取得します。</summary>
     float GetDecay() const { return decay_; }
+    /// <summary>Point / Spot ライトの距離減衰率を設定します。</summary>
     void SetDecay(float decay) { decay_ = decay; }
 
-    // ==========================================
-    // Spot 専用パラメータ
-    // ==========================================
+    /// <summary>スポットライトの照射角（度）を取得します。</summary>
     float GetSpotAngle() const { return spotAngle_; }
+    /// <summary>スポットライトの照射角（度）を設定します。</summary>
     void SetSpotAngle(float angle) { spotAngle_ = angle; }
 
+    /// <summary>スポットライトのフォールオフ開始角（度）を取得します。</summary>
     float GetSpotFalloffStart() const { return spotFalloffStart_; }
+    /// <summary>スポットライトのフォールオフ開始角（度）を設定します。</summary>
     void SetSpotFalloffStart(float falloff) { spotFalloffStart_ = falloff; }
 
-    // ==========================================
-    // GPU転送用構造体データの取得
-    // ==========================================
+    /// <summary>平行光源の GPU 転送用定数バッファデータを構築して取得します。</summary>
     DirectionalLight GetDirectionalLightData() const;
+    /// <summary>点光源の GPU 転送用定数バッファデータを構築して取得します。</summary>
     PointLight GetPointLightData() const;
+    /// <summary>スポットライトの GPU 転送用定数バッファデータを構築して取得します。</summary>
     SpotLight GetSpotLightData() const;
 
     /// <summary>

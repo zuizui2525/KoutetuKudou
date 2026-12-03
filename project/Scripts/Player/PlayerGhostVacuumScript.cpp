@@ -25,6 +25,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <numbers>
 #ifdef _USEIMGUI
 #include <imgui.h>
 #endif
@@ -36,8 +37,8 @@ namespace {
     constexpr float kZero = 0.0f;
     constexpr float kHalf = 0.5f;
     constexpr float kOne = 1.0f;
-    constexpr float kPi = 3.1415926535f;
-    constexpr float kTwoPi = 6.283185307f;
+    constexpr float kPi = std::numbers::pi_v<float>;
+    constexpr float kTwoPi = kPi * 2.0f;
     constexpr int kUnlitLightingMode = 0;
     constexpr Vector3 kDefaultForwardDir = { 0.0f, 0.0f, 1.0f };
     constexpr Vector4 kSoulPopupColor = { 0.35f, 0.98f, 1.0f, 1.0f };

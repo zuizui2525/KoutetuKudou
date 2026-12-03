@@ -7,6 +7,7 @@
 #include "Engine/Graphics/Objects/Light/Manager/LightManager.h"
 #include "Engine/Graphics/Texture/TextureManager.h"
 #include "Engine/Math/Matrix/Matrix.h"
+#include <numbers>
 
 void ConeObject::Initialize(int lightingMode) {
     Object3D::Initialize(lightingMode);
@@ -20,7 +21,8 @@ void ConeObject::Update() {
     }
 
     Matrix4x4 world = Math::MakeAffineMatrix(transform_.scale, transform_.rotate, transform_.translate);
-    Matrix4x4 wvp = Math::Multiply(Math::Multiply(world, CameraResource::GetCameraManager()->GetViewMatrix3D()), CameraResource::GetCameraManager()->GetProjectionMatrix3D());
+    auto* camMgr = CameraResource::GetCameraManager();
+    Matrix4x4 wvp = Math::Multiply(Math::Multiply(world, camMgr->GetViewMatrix3D()), camMgr->GetProjectionMatrix3D());
 
     Matrix4x4 worldForNormal = world;
     worldForNormal.m[3][0] = 0.0f;
@@ -59,7 +61,7 @@ void ConeObject::CreateMesh() {
     vertexResource_->Map(0, nullptr, reinterpret_cast<void**>(&vtx));
 
     float halfHeight = height_ / 2.0f;
-    float thetaStep = static_cast<float>(M_PI * 2.0f / subdivision_);
+    float thetaStep = (std::numbers::pi_v<float> * 2.0f) / static_cast<float>(subdivision_);
 
     // 法線の計算
     float length = sqrtf(height_ * height_ + radius_ * radius_);

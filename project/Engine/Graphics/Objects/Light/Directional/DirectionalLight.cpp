@@ -1,6 +1,8 @@
 #include "Engine/Graphics/Objects/Light/Directional/DirectionalLight.h"
-#include "ImGuiManager.h"
 #include "Engine/Math/Matrix/Matrix.h"
+#ifdef _USEIMGUI
+#include <imgui.h>
+#endif
 
 void DirectionalLightObject::Initialize() {
     data_.color = { 1.0f, 1.0f, 1.0f, 1.0f };

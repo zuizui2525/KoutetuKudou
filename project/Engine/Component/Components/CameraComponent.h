@@ -22,34 +22,43 @@ public:
 
     std::string GetComponentTypeName() const override { return "Camera"; }
 
-    // ==========================================
-    // パラメータ操作
-    // ==========================================
+    /// <summary>垂直視野角 FOV（ラジアン）を取得します。</summary>
     float GetFov() const { return fov_; }
+    /// <summary>垂直視野角 FOV（ラジアン）を設定し、射影行列を更新します。</summary>
     void SetFov(float fov);
 
+    /// <summary>ニアクリップ距離を取得します。</summary>
     float GetNearZ() const { return nearZ_; }
+    /// <summary>ニアクリップ距離を設定し、射影行列を更新します。</summary>
     void SetNearZ(float nearZ);
 
+    /// <summary>ファークリップ距離を取得します。</summary>
     float GetFarZ() const { return farZ_; }
+    /// <summary>ファークリップ距離を設定し、射影行列を更新します。</summary>
     void SetFarZ(float farZ);
 
+    /// <summary>アスペクト比（幅 / 高さ）を取得します。</summary>
     float GetAspectRatio() const { return aspectRatio_; }
+    /// <summary>アスペクト比を設定し、射影行列を更新します。</summary>
     void SetAspectRatio(float aspect);
 
+    /// <summary>現在メインカメラとして設定されているかを取得します。</summary>
     bool IsMainCamera() const { return isMainCamera_; }
+    /// <summary>メインカメラフラグを設定し、必要に応じてアクティブカメラを切り替えます。</summary>
     void SetMainCamera(bool isMain);
 
-    // 注視点モード操作
+    /// <summary>注視点（LookAt ターゲット）モードが有効であるかを取得します。</summary>
     bool IsUseTarget() const { return useTarget_; }
+    /// <summary>注視点（LookAt ターゲット）モードの有効・無効を設定します。</summary>
     void SetUseTarget(bool useTarget) { useTarget_ = useTarget; }
+    /// <summary>LookAt 注視点のワールド座標を取得します。</summary>
     const Vector3& GetTarget() const { return target_; }
+    /// <summary>LookAt 注視点のワールド座標を設定します。</summary>
     void SetTarget(const Vector3& target) { target_ = target; }
 
-    // ==========================================
-    // 行列・レイ取得
-    // ==========================================
+    /// <summary>現在のビュー行列を取得します。</summary>
     const Matrix4x4& GetViewMatrix() const;
+    /// <summary>現在のプロジェクション行列を取得します。</summary>
     const Matrix4x4& GetProjectionMatrix() const;
 
     /// <summary>

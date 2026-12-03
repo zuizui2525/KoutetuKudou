@@ -18,18 +18,49 @@ public:
     explicit SceneDirector(Scene* ownerScene);
     virtual ~SceneDirector();
 
-    // ライフサイクル
+    /// <summary>
+    /// 登録済み全ディレクタースクリプトの Awake / Start を実行します。
+    /// </summary>
     void Initialize();
+
+    /// <summary>
+    /// 登録済み全ディレクタースクリプトの OnUpdate および遅延追加・削除キューを処理します。
+    /// </summary>
     void Update();
+
+    /// <summary>
+    /// 登録済み全ディレクタースクリプトの3D描画（Draw）を実行します。
+    /// </summary>
     void Draw();
+
+    /// <summary>
+    /// 登録済み全ディレクタースクリプトの2D描画（Draw2D）を実行します。
+    /// </summary>
     void Draw2D();
+
+    /// <summary>
+    /// 登録済み全ディレクタースクリプトのインスペクターUIを描画します。
+    /// </summary>
     void DrawInspector();
 
-    // スクリプト管理
+    /// <summary>
+    /// ディレクター配下へ管理スクリプトを追加します（更新中は遅延追加キューへ積まれます）。
+    /// </summary>
     void AddScript(std::unique_ptr<ScriptComponent> script);
+
+    /// <summary>
+    /// 指定インデックスの管理スクリプトを削除します（更新中は遅延削除キューへ積まれます）。
+    /// </summary>
     void RemoveScriptByIndex(size_t index);
+
+    /// <summary>
+    /// 登録されているすべての管理スクリプト一覧を取得します。
+    /// </summary>
     const std::vector<std::unique_ptr<ScriptComponent>>& GetScripts() const { return scripts_; }
 
+    /// <summary>
+    /// 指定した型の管理スクリプトを検索して取得します（見つからない場合は nullptr）。
+    /// </summary>
     template <typename T>
     T* GetScript() const {
         for (const auto& script : scripts_) {
@@ -40,6 +71,9 @@ public:
         return nullptr;
     }
 
+    /// <summary>
+    /// このディレクターが所属する親シーンを取得します。
+    /// </summary>
     Scene* GetOwnerScene() const { return ownerScene_; }
 
 private:

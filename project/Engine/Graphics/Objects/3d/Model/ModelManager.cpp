@@ -9,32 +9,32 @@
 #include <chrono>
 #include <format>
 #include <filesystem>
- 
+
 void ModelManager::Initialize() {
     // Engine
     auto engine = EngineResource::GetEngine();
     assert(engine != nullptr);
     device_ = engine->GetDevice();
- 
+
     // TexMgr
     auto texMgr = TextureResource::GetTextureManager();
     assert(texMgr != nullptr);
     texMgr_ = texMgr;
 }
- 
+
 void ModelManager::LoadModel(const std::string& name, const std::string& filename) {
     if (models_.find(name) != models_.end()) return;
- 
+
     auto startTime = std::chrono::steady_clock::now();
- 
+
     auto data = std::make_shared<ModelData>(ModelLoader::LoadObjFile(filename));
- 
+
     // 頂点リソース作成
     data->vertexResource = DxUtils::CreateBufferResource(device_, sizeof(VertexData) * data->vertices.size());
     data->vbv.BufferLocation = data->vertexResource->GetGPUVirtualAddress();
     data->vbv.SizeInBytes = sizeof(VertexData) * (UINT)data->vertices.size();
     data->vbv.StrideInBytes = sizeof(VertexData);
- 
+
     // データ転送 (頂点)
     VertexData* vertexData = nullptr;
     data->vertexResource->Map(0, nullptr, reinterpret_cast<void**>(&vertexData));
@@ -53,7 +53,7 @@ void ModelManager::LoadModel(const std::string& name, const std::string& filenam
         memcpy(indexData, data->indices.data(), sizeof(uint32_t) * data->indices.size());
         data->indexResource->Unmap(0, nullptr);
     }
- 
+
     models_[name] = std::move(data);
 
     // テクスチャ未設定または存在しない場合はデフォルト白テクスチャにフォールバック
@@ -63,18 +63,18 @@ void ModelManager::LoadModel(const std::string& name, const std::string& filenam
         texPath = kDefaultWhiteTexturePath;
     }
     texMgr_->LoadTexture(name, texPath);
- 
+
     auto endTime = std::chrono::steady_clock::now();
     float elapsed = std::chrono::duration<float>(endTime - startTime).count();
- 
+
     // 0.1秒以上かかった場合は「低速ロード」マークをつける
     static constexpr float kSlowLoadThreshold = 0.1f;
     std::wstring slowLoadWarning = L"";
     if (elapsed >= kSlowLoadThreshold) {
         slowLoadWarning = L"[★低速ロード] ";
     }
- 
-    Log::Write(std::format(L" ├─ 【モデルロード完了】 {}キー:「{}」 | パス:「{}」 | 頂点数: {} | 所要時間: {:.4f}秒", 
+
+    Log::Write(std::format(L" ├─ 【モデルロード完了】 {}キー:「{}」 | パス:「{}」 | 頂点数: {} | 所要時間: {:.4f}秒",
         slowLoadWarning, ConvertString(name), ConvertString(filename), models_[name]->vertices.size(), elapsed));
 }
 

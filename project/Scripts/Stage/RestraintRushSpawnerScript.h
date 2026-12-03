@@ -1,6 +1,7 @@
 #pragma once
 #include "Engine/Component/ScriptComponent.h"
 #include "Engine/Math/MathStructs.h"
+#include "Scripts/Stage/MapGimmickData.h"
 #include <cstdint>
 
 class GameObject;
@@ -11,9 +12,9 @@ class GameObject;
 /// </summary>
 class RestraintRushSpawnerScript : public ScriptComponent {
 public:
-    static constexpr int kDefaultRushEnemyCount = 3;
-    static constexpr int kMinRushEnemyCount = 1;
-    static constexpr int kMaxRushEnemyCount = 8;
+    static constexpr int kDefaultRushEnemyCount = kDefaultTrapRushCount;
+    static constexpr int kMinRushEnemyCount = kMinTrapRushCount;
+    static constexpr int kMaxRushEnemyCount = kMaxTrapRushCount;
 
     RestraintRushSpawnerScript();
     ~RestraintRushSpawnerScript() override = default;
@@ -36,12 +37,29 @@ public:
     /// </summary>
     void UpdateRushWave(GameObject* playerObj);
 
+    /// <summary>
+    /// 拘束発動時の連動エネミーラッシュが有効であるかを取得します。
+    /// </summary>
     bool IsRushEnabled() const { return triggerRushOnActivate_; }
+
+    /// <summary>
+    /// 拘束発動時の連動エネミーラッシュの有効/無効を設定します。
+    /// </summary>
     void SetRushEnabled(bool enable) { triggerRushOnActivate_ = enable; }
 
+    /// <summary>
+    /// 拘束連動ラッシュで出現する敵の総体数を取得します。
+    /// </summary>
     int GetRushEnemyCount() const { return rushEnemyCount_; }
+
+    /// <summary>
+    /// 拘束連動ラッシュで出現する敵の総体数を設定します（最小〜最大範囲へクランプ）。
+    /// </summary>
     void SetRushEnemyCount(int count);
 
+    /// <summary>
+    /// 現在の拘束中にすでに生成済みのラッシュ敵体数を取得します。
+    /// </summary>
     int GetRushSpawnedCount() const { return rushSpawnedCount_; }
 
 private:

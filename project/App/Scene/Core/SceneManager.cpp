@@ -154,7 +154,9 @@ bool SceneManager::ProcessPendingSceneChange() {
     Log::Write(L"");
 
     Log::Write(L"========================================= [シーン切り替え開始] =========================================");
-    Log::Write(std::format(L" ├─ 【シーン遷移開始】 新しいシーン「{}」への遷移を開始します。古いシーン「{}」を破棄します。", ConvertString(nextSceneName_), ConvertString(currentSceneName_)));
+    Log::Write(std::format(
+        L" ├─ 【シーン遷移開始】 新しいシーン「{}」への遷移を開始します。古いシーン「{}」を破棄します。",
+        ConvertString(nextSceneName_), ConvertString(currentSceneName_)));
 
     // 【Factory Methodパターンの核心】
     // 名前（文字列）を工場に渡し、具体的なクラスを意識せずにインスタンスを得る

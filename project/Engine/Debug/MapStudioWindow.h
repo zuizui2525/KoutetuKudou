@@ -56,8 +56,11 @@ public:
     /// </summary>
     bool SaveMapAsset(const std::string& filePath = "");
 
+    /// <summary>MapStudio ウィンドウが表示中かを返します。</summary>
     bool IsOpen() const { return isOpen_; }
+    /// <summary>MapStudio ウィンドウの開閉状態を設定します。</summary>
     void SetOpen(bool open) { isOpen_ = open; }
+    /// <summary>現在編集中のマップグリッドデータを取得します。</summary>
     const MapGrid& GetEditingGrid() const { return mapGrid_; }
 #endif
 

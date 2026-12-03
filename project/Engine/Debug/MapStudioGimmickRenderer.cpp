@@ -395,7 +395,9 @@ void MapStudioGimmickRenderer::DrawHoverPreview3D(const StudioGimmickHoverPrevie
 
     DrawFlatDisc({ hoverPreview.localPos.x, kHoverDiscElevation, hoverPreview.localPos.z }, radius, discColor);
     DrawFlatRing({ hoverPreview.localPos.x, kHoverRingElevation, hoverPreview.localPos.z }, radius, ringColor);
-    DrawFlatDisc({ hoverPreview.localPos.x, kHoverRingElevation + kHoverDotYOffset, hoverPreview.localPos.z }, kHoverCenterDotRadius, kHoverDotColor);
+    DrawFlatDisc(
+        { hoverPreview.localPos.x, kHoverRingElevation + kHoverDotYOffset, hoverPreview.localPos.z },
+        kHoverCenterDotRadius, kHoverDotColor);
 
     if (hoverPreview.kind == StudioGimmickKind::RestraintTrap && hoverPreview.triggerRush && !hoverPreview.isBlockedByBuilding) {
         DrawFlatRing(
@@ -545,7 +547,9 @@ void MapStudioGimmickRenderer::DrawViewportLabels(
         for (size_t i = 0; i < mapGrid.restraintTraps.size(); ++i) {
             const auto& trap = mapGrid.restraintTraps[i];
             Vector2 screenPos{};
-            if (!ProjectWorldToViewport({ trap.localPos.x, kTrapLabelY, trap.localPos.z }, viewProj, viewportScreenPos, viewportSize, screenPos)) {
+            if (!ProjectWorldToViewport(
+                    { trap.localPos.x, kTrapLabelY, trap.localPos.z },
+                    viewProj, viewportScreenPos, viewportSize, screenPos)) {
                 continue;
             }
 

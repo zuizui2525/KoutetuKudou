@@ -7,11 +7,12 @@
 #include "Engine/Graphics/Objects/Light/Manager/LightManager.h"
 #include "Engine/Graphics/Texture/TextureManager.h"
 #include "Engine/Math/Matrix/Matrix.h"
+#include <numbers>
 
 void HemisphereObject::Initialize(int lightingMode) {
     // 基底クラスの初期化
     Object3D::Initialize(lightingMode);
-    
+
     // 初回のメッシュ生成
     CreateMesh();
 }
@@ -25,7 +26,8 @@ void HemisphereObject::Update() {
 
     // 行列更新
     Matrix4x4 world = Math::MakeAffineMatrix(transform_.scale, transform_.rotate, transform_.translate);
-    Matrix4x4 wvp = Math::Multiply(Math::Multiply(world, CameraResource::GetCameraManager()->GetViewMatrix3D()), CameraResource::GetCameraManager()->GetProjectionMatrix3D());
+    auto* camMgr = CameraResource::GetCameraManager();
+    Matrix4x4 wvp = Math::Multiply(Math::Multiply(world, camMgr->GetViewMatrix3D()), camMgr->GetProjectionMatrix3D());
 
     Matrix4x4 worldForNormal = world;
     worldForNormal.m[3][0] = 0.0f;
@@ -51,7 +53,7 @@ void HemisphereObject::Draw(const std::string& textureKey, const std::string& en
 void HemisphereObject::CreateMesh() {
     // 緯度方向の分割数（半球なので subdivision_ の半分とする）
     uint32_t latSubdivision = (std::max)(1u, subdivision_ / 2);
-    
+
     uint32_t kDomeVertexCount = (latSubdivision + 1) * (subdivision_ + 1);
     uint32_t kBaseVertexCount = 1 + (subdivision_ + 1); // 中心 + 周囲
     uint32_t kVertexCount = kDomeVertexCount + kBaseVertexCount;
@@ -60,8 +62,9 @@ void HemisphereObject::CreateMesh() {
     uint32_t kBaseIndexCount = subdivision_ * 3;
     indexCount_ = kDomeIndexCount + kBaseIndexCount;
 
-    float kLonEvery = static_cast<float>(M_PI * 2.0f / subdivision_);
-    float kLatEvery = static_cast<float>((M_PI / 2.0f) / latSubdivision);
+    constexpr float kPi = std::numbers::pi_v<float>;
+    float kLonEvery = (kPi * 2.0f) / static_cast<float>(subdivision_);
+    float kLatEvery = (kPi * 0.5f) / static_cast<float>(latSubdivision);
 
     // Vertex Resource 作成 (以前のリソースはComPtrの代入により自動解放される)
     vertexResource_ = DxUtils::CreateBufferResource(sEngine->GetDevice(), sizeof(VertexData) * kVertexCount);
@@ -74,7 +77,7 @@ void HemisphereObject::CreateMesh() {
 
     uint32_t vIdx = 0;
 
-    // ドーム部分 (lat: 0=赤道 〜 M_PI/2=北極)
+    // ドーム部分 (lat: 0=赤道 〜 π/2=北極)
     for (uint32_t latIndex = 0; latIndex <= latSubdivision; ++latIndex) {
         float lat = kLatEvery * latIndex;
         for (uint32_t lonIndex = 0; lonIndex <= subdivision_; ++lonIndex) {

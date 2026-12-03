@@ -1,5 +1,7 @@
-﻿#include "Engine/Graphics/Objects/Light/Point/PointLight.h"
-#include "ImGuiManager.h"
+#include "Engine/Graphics/Objects/Light/Point/PointLight.h"
+#ifdef _USEIMGUI
+#include <imgui.h>
+#endif
 
 void PointLightObject::Initialize() {
     data_.color = { 1.0f, 1.0f, 1.0f, 1.0f };

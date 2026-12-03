@@ -18,6 +18,8 @@
 #include <imgui.h>
 #endif
 
+REGISTER_SCRIPT(MapRendererScript)
+
 namespace {
     constexpr float kZero = 0.0f;
     constexpr float kHalfFactor = 0.5f;
@@ -57,8 +59,6 @@ namespace {
         return !fileA.empty() && fileA == fileB;
     }
 }
-
-REGISTER_SCRIPT(MapRendererScript);
 
 MapRendererScript::MapRendererScript()
     : ScriptComponent("MapRendererScript")
@@ -139,7 +139,9 @@ void MapRendererScript::Draw() {
         float centerZ = owner_->GetPosition().z;
         constexpr float kHalfAreaSpan = kAreaSpanZ * kHalfFactor;
         int myArea = static_cast<int>(std::floor((centerZ + kHalfAreaSpan) / kAreaSpanZ));
-        if (myArea < 0) myArea = 0;
+        if (myArea < 0) {
+            myArea = 0;
+        }
 
         if (std::abs(myArea - curArea) > kMaxVisibleAreaDelta) {
             return;
@@ -258,7 +260,11 @@ void MapRendererScript::BuildBoundaryColliders() {
     auto rightWall = std::make_unique<GameObject>("MapBoundary_Right");
     rightWall->SetHideInHierarchy(true);
     rightWall->SetTransient(true);
-    rightWall->SetPosition({ basePos.x + halfWidth + kBoundaryWallThickness * kHalfFactor, basePos.y + buildingH * kHalfFactor, basePos.z });
+    rightWall->SetPosition({
+        basePos.x + halfWidth + kBoundaryWallThickness * kHalfFactor,
+        basePos.y + buildingH * kHalfFactor,
+        basePos.z
+    });
     rightWall->SetScale({ kBoundaryWallThickness, buildingH * kBoundaryWallHeightBoost, totalHeight });
     auto* colRight = rightWall->AddComponent<BoxColliderComponent>();
     colRight->SetSize(kUnitColliderScale);

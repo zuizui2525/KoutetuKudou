@@ -1,6 +1,9 @@
-﻿#pragma once
+#pragma once
 #include "EffectSetting.h"
 
+/// <summary>
+/// 標準（デフォルト）全方位拡散エフェクト設定
+/// </summary>
 class DefaultEffectSetting : public EffectSetting {
 public:
     DefaultEffectSetting() {

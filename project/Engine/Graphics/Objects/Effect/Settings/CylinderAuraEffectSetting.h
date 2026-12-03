@@ -1,7 +1,9 @@
 #pragma once
 #include "EffectSetting.h"
 
-// 円柱状に立ち昇るオーラエフェクトの設定
+/// <summary>
+/// 円柱状に立ち昇るオーラエフェクトの設定
+/// </summary>
 struct CylinderAuraEffectSetting : public EffectSetting {
     CylinderAuraEffectSetting() {
         name = "CylinderAura";
@@ -46,7 +48,7 @@ struct CylinderAuraEffectSetting : public EffectSetting {
         isEmitter = false;
 
         useEaseInScale = false;
-        useEaseOutScale = false; 
+        useEaseOutScale = false;
         useEaseInAlpha = false;
         useEaseOutAlpha = false;
         useSineScaleY = true;  // 高さを波打たせる

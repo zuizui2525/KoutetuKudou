@@ -1,6 +1,10 @@
-﻿#pragma once
+#pragma once
 #include "EffectSetting.h"
+#include <numbers>
 
+/// <summary>
+/// ドラゴンブレス（火炎放射）エフェクト設定
+/// </summary>
 class DragonBreathEffectSetting : public EffectSetting {
 public:
     DragonBreathEffectSetting() {
@@ -18,8 +22,9 @@ public:
         scaleMax = { 0.4f, 0.4f, 0.4f };
         scaleEndMin = { 1.5f, 1.5f, 1.5f };
         scaleEndMax = { 2.5f, 2.5f, 2.5f };
-        rotationMin = { -3.14f, -3.14f, -3.14f };
-        rotationMax = {  3.14f,  3.14f,  3.14f };
+        constexpr float kPi = std::numbers::pi_v<float>;
+        rotationMin = { -kPi, -kPi, -kPi };
+        rotationMax = {  kPi,  kPi,  kPi };
         colorStartMin = { 1.0f, 1.0f, 1.0f, 1.0f };
         colorStartMax = { 1.0f, 1.0f, 0.5f, 1.0f };
         colorEndMin = { 1.0f, 0.2f, 0.0f, 0.0f };

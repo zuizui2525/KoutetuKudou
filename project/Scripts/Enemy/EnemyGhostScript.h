@@ -46,7 +46,14 @@ public:
     /// <returns>吸引完了（成仏消滅）した瞬間 true</returns>
     bool ApplyVacuumPull(const Vector3& muzzlePos, float chargeAmount);
 
+    /// <summary>
+    /// 現在の吸引ゲージ進行度（0.0〜1.0）を取得します。
+    /// </summary>
     float GetVacuumProgress() const { return vacuumProgress_; }
+
+    /// <summary>
+    /// 現在プレイヤーの吸引ビームにより引き寄せられているかを取得します。
+    /// </summary>
     bool IsBeingVacuumed() const { return isBeingVacuumed_; }
 
 private:

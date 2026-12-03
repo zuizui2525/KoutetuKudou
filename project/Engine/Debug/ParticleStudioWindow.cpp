@@ -10,6 +10,7 @@
 #include <cmath>
 #include <filesystem>
 #include <format>
+#include <numbers>
 
 namespace {
     // 背景色プリセット定数 (マジックナンバー排除)
@@ -28,7 +29,7 @@ namespace {
     // カメラ回転リミット定数
     constexpr float kPitchMin = -1.45f;
     constexpr float kPitchMax =  1.45f;
-    constexpr float kFovY = 45.0f * (3.14159265f / 180.0f);
+    constexpr float kFovY = 45.0f * (std::numbers::pi_v<float> / 180.0f);
     constexpr float kNearZ = 0.1f;
     constexpr float kFarZ = 500.0f;
 
@@ -387,7 +388,9 @@ void ParticleStudioWindow::DrawControlBar() {
             isPlaying_ = true;
             // バースト専用（自動発生OFF）の場合は即座に発射
             if (!currentSetting_.isAutoSpawning && currentSetting_.burstCount > 0) {
-                if (previewParticle_) previewParticle_->EmitBurst(currentSetting_.burstCount);
+                if (previewParticle_) {
+                    previewParticle_->EmitBurst(currentSetting_.burstCount);
+                }
             }
         }
     }
@@ -411,11 +414,15 @@ void ParticleStudioWindow::DrawControlBar() {
     }
 
     ImGui::SameLine();
-    ImGui::SetNextItemWidth(120.0f);
-    ImGui::SliderFloat("再生速度", &timeScale_, 0.1f, 3.0f, "%.1fx");
+    constexpr float kTimeScaleSliderWidth = 120.0f;
+    constexpr float kMinTimeScale = 0.1f;
+    constexpr float kMaxTimeScale = 3.0f;
+    constexpr float kBgColorComboWidth = 140.0f;
+    ImGui::SetNextItemWidth(kTimeScaleSliderWidth);
+    ImGui::SliderFloat("再生速度", &timeScale_, kMinTimeScale, kMaxTimeScale, "%.1fx");
 
     ImGui::SameLine();
-    ImGui::SetNextItemWidth(140.0f);
+    ImGui::SetNextItemWidth(kBgColorComboWidth);
     ImGui::Combo("背景色", &selectedBgColorIndex_, kBgColorNames, IM_ARRAYSIZE(kBgColorNames));
 
     ImGui::SameLine();
@@ -425,27 +432,43 @@ void ParticleStudioWindow::DrawControlBar() {
     }
 
     // バースト発射テストボタン群
+    constexpr uint32_t kBurstTestSmall = 100;
+    constexpr uint32_t kBurstTestMedium = 1000;
+    constexpr uint32_t kBurstTestLarge = 5000;
+    constexpr uint32_t kBurstTestMax = 10000;
     ImGui::Text("バースト発射テスト:");
     ImGui::SameLine();
-    if (ImGui::Button("Burst 100")) {
-        if (previewParticle_) previewParticle_->EmitBurst(100);
+    if (ImGui::Button("Burst 100") && previewParticle_) {
+        previewParticle_->EmitBurst(kBurstTestSmall);
     }
     ImGui::SameLine();
-    if (ImGui::Button("Burst 1,000")) {
-        if (previewParticle_) previewParticle_->EmitBurst(1000);
+    if (ImGui::Button("Burst 1,000") && previewParticle_) {
+        previewParticle_->EmitBurst(kBurstTestMedium);
     }
     ImGui::SameLine();
-    if (ImGui::Button("Burst 5,000")) {
-        if (previewParticle_) previewParticle_->EmitBurst(5000);
+    if (ImGui::Button("Burst 5,000") && previewParticle_) {
+        previewParticle_->EmitBurst(kBurstTestLarge);
     }
     ImGui::SameLine();
-    if (ImGui::Button("Burst 10,000")) {
-        if (previewParticle_) previewParticle_->EmitBurst(10000);
+    if (ImGui::Button("Burst 10,000") && previewParticle_) {
+        previewParticle_->EmitBurst(kBurstTestMax);
     }
 }
 
 void ParticleStudioWindow::DrawStudioInspector() {
-    ImGui::TextColored(ImVec4(0.2f, 0.8f, 1.0f, 1.0f), "スタジオ・インスペクター");
+    constexpr ImVec4 kHeaderColor = { 0.2f, 0.8f, 1.0f, 1.0f };
+    constexpr float kSpawnRateDragSpeed = 10.0f;
+    constexpr float kMaxSpawnRatePerSec = 100000.0f;
+    constexpr float kMinLifeTimeSec = 0.05f;
+    constexpr float kMaxLifeTimeSec = 10.0f;
+    constexpr float kVelocityRangeLimit = 50.0f;
+    constexpr float kGravityRangeLimit = 30.0f;
+    constexpr float kKillAtYMin = -999.0f;
+    constexpr float kKillAtYMax = 100.0f;
+    constexpr float kMinStartScale = 0.01f;
+    constexpr float kMaxScale = 10.0f;
+
+    ImGui::TextColored(kHeaderColor, "スタジオ・インスペクター");
     ImGui::Separator();
 
     // ラベル表示幅を確実に確保し、文字見切れを根本防止
@@ -455,30 +478,42 @@ void ParticleStudioWindow::DrawStudioInspector() {
 
     // 1. エミッター設定
     if (ImGui::CollapsingHeader("1. エミッター (Emitter)", ImGuiTreeNodeFlags_DefaultOpen)) {
-        if (ImGui::Checkbox("自動発生 (Auto Spawning)", &currentSetting_.isAutoSpawning)) changed = true;
-        if (ImGui::DragFloat("発生数/秒", &currentSetting_.spawnRatePerSec, 10.0f, 0.0f, 100000.0f, "%.0f 粒/秒")) changed = true;
-        if (ImGui::DragFloat2("寿命範囲 (Min/Max)", &currentSetting_.minLifeTime, kDragSpeedSlow, 0.05f, 10.0f, "%.2f 秒")) changed = true;
-        if (ImGui::DragFloat3("エミッター位置", &currentSetting_.emitterPosition.x, kDragSpeedNormal)) changed = true;
+        changed |= ImGui::Checkbox("自動発生 (Auto Spawning)", &currentSetting_.isAutoSpawning);
+        changed |= ImGui::DragFloat(
+            "発生数/秒", &currentSetting_.spawnRatePerSec,
+            kSpawnRateDragSpeed, 0.0f, kMaxSpawnRatePerSec, "%.0f 粒/秒");
+        changed |= ImGui::DragFloat2(
+            "寿命範囲 (Min/Max)", &currentSetting_.minLifeTime,
+            kDragSpeedSlow, kMinLifeTimeSec, kMaxLifeTimeSec, "%.2f 秒");
+        changed |= ImGui::DragFloat3("エミッター位置", &currentSetting_.emitterPosition.x, kDragSpeedNormal);
     }
 
     // 2. 物理・運動設定
     if (ImGui::CollapsingHeader("2. 物理・初速 (Physics & Motion)", ImGuiTreeNodeFlags_DefaultOpen)) {
-        if (ImGui::DragFloat3("初速 (最小)", &currentSetting_.minVelocity.x, kDragSpeedNormal, -50.0f, 50.0f)) changed = true;
-        if (ImGui::DragFloat3("初速 (最大)", &currentSetting_.maxVelocity.x, kDragSpeedNormal, -50.0f, 50.0f)) changed = true;
-        if (ImGui::DragFloat("重力加速度", &currentSetting_.gravity, kDragSpeedNormal, -30.0f, 30.0f, "%.2f")) changed = true;
-        if (ImGui::DragFloat("消滅高度 (Y)", &currentSetting_.killAtY, kDragSpeedNormal, -999.0f, 100.0f, "%.1f")) changed = true;
+        changed |= ImGui::DragFloat3(
+            "初速 (最小)", &currentSetting_.minVelocity.x,
+            kDragSpeedNormal, -kVelocityRangeLimit, kVelocityRangeLimit);
+        changed |= ImGui::DragFloat3(
+            "初速 (最大)", &currentSetting_.maxVelocity.x,
+            kDragSpeedNormal, -kVelocityRangeLimit, kVelocityRangeLimit);
+        changed |= ImGui::DragFloat(
+            "重力加速度", &currentSetting_.gravity,
+            kDragSpeedNormal, -kGravityRangeLimit, kGravityRangeLimit, "%.2f");
+        changed |= ImGui::DragFloat(
+            "消滅高度 (Y)", &currentSetting_.killAtY,
+            kDragSpeedNormal, kKillAtYMin, kKillAtYMax, "%.1f");
     }
 
     // 3. スケール・変形設定
     if (ImGui::CollapsingHeader("3. スケール変化 (Scale)", ImGuiTreeNodeFlags_DefaultOpen)) {
-        if (ImGui::DragFloat3("開始スケール", &currentSetting_.startScale.x, kDragSpeedSlow, 0.01f, 10.0f)) changed = true;
-        if (ImGui::DragFloat3("消滅時スケール", &currentSetting_.endScale.x, kDragSpeedSlow, 0.0f, 10.0f)) changed = true;
+        changed |= ImGui::DragFloat3("開始スケール", &currentSetting_.startScale.x, kDragSpeedSlow, kMinStartScale, kMaxScale);
+        changed |= ImGui::DragFloat3("消滅時スケール", &currentSetting_.endScale.x, kDragSpeedSlow, 0.0f, kMaxScale);
     }
 
     // 4. カラーグラデーション
     if (ImGui::CollapsingHeader("4. 色彩・透明度 (Color & Alpha)", ImGuiTreeNodeFlags_DefaultOpen)) {
-        if (ImGui::ColorEdit4("発生時カラー", &currentSetting_.startColor.x)) changed = true;
-        if (ImGui::ColorEdit4("消滅時カラー", &currentSetting_.endColor.x)) changed = true;
+        changed |= ImGui::ColorEdit4("発生時カラー", &currentSetting_.startColor.x);
+        changed |= ImGui::ColorEdit4("消滅時カラー", &currentSetting_.endColor.x);
     }
 
     // 5. テクスチャ設定

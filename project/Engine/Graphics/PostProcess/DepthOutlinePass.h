@@ -19,21 +19,28 @@ public:
     bool IsActive() const override { return isActive_; }
     void SetActive(bool active) override { isActive_ = active; }
 
-    // パラメータ調整用アクセサ
+    /// <summary>輪郭線の太さを設定します。</summary>
     void SetEdgeWidth(float width) { if (paramsData_) { paramsData_->edgeWidth = width; } }
+    /// <summary>輪郭線の太さを取得します。</summary>
     float GetEdgeWidth() const { return paramsData_ ? paramsData_->edgeWidth : 1.0f; }
 
+    /// <summary>エッジ検出の深度差しきい値を設定します。</summary>
     void SetThreshold(float threshold) { if (paramsData_) { paramsData_->threshold = threshold; } }
+    /// <summary>エッジ検出の深度差しきい値を取得します。</summary>
     float GetThreshold() const { return paramsData_ ? paramsData_->threshold : 0.1f; }
 
+    /// <summary>エッジ強度のスケーリング倍率を設定します。</summary>
     void SetScale(float scale) { if (paramsData_) { paramsData_->scale = scale; } }
+    /// <summary>エッジ強度のスケーリング倍率を取得します。</summary>
     float GetScale() const { return paramsData_ ? paramsData_->scale : 6.0f; }
 
+    /// <summary>輪郭線のRGBカラーを設定します。</summary>
     void SetEdgeColor(const Vector3& color) {
         if (paramsData_) {
             paramsData_->edgeColor = color;
         }
     }
+    /// <summary>輪郭線のRGBカラーを取得します。</summary>
     Vector3 GetEdgeColor() const { return paramsData_ ? paramsData_->edgeColor : Vector3{0.0f, 0.0f, 0.0f}; }
 
 private:

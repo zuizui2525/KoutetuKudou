@@ -156,7 +156,7 @@ void MeshParticleObject::Draw(const std::string& textureKey, bool draw) {
     if (!draw || numInstance_ == 0) return;
 
     ID3D12GraphicsCommandList* commandList = sEngine->GetDxCommon()->GetCommandList();
-    
+
     // パイプライン設定を追加
     commandList->SetGraphicsRootSignature(sEngine->GetPSOManager()->GetRootSignature("Particle"));
     commandList->SetPipelineState(sEngine->GetPSOManager()->GetPSO("Particle"));
@@ -175,7 +175,7 @@ void MeshParticleObject::Draw(const std::string& textureKey, bool draw) {
     }
 
     commandList->SetGraphicsRootDescriptorTable(3, sTexMgr->GetGpuHandle(textureKey));
-    
+
     commandList->DrawIndexedInstanced(indexCount_, numInstance_, 0, 0, 0);
 }
 
@@ -191,7 +191,7 @@ void MeshParticleObject::CreateCylinderMesh() {
 
     std::vector<VertexData> vertices(kVertexCount);
     float halfHeight = kHeight / 2.0f;
-    float thetaStep = static_cast<float>(3.14159265f * 2.0f / kSubdivision);
+    float thetaStep = (std::numbers::pi_v<float> * 2.0f) / static_cast<float>(kSubdivision);
 
     uint32_t vIndex = 0;
     for (uint32_t i = 0; i <= kSubdivision; ++i) {
@@ -248,4 +248,3 @@ void MeshParticleObject::CreateCylinderMesh() {
     ibv_.SizeInBytes = (UINT)indexBufferSize;
     ibv_.Format = DXGI_FORMAT_R32_UINT;
 }
-

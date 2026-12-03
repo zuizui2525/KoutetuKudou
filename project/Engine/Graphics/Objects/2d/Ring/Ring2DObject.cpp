@@ -6,7 +6,10 @@
 #include "Engine/Base/Utils/DxUtils.h"
 #include "Engine/Base/DeferredRelease/DeferredReleaseManager.h"
 #include <algorithm>
+#include <numbers>
+#ifdef _USEIMGUI
 #include <imgui.h>
+#endif
 
 Ring2DObject::~Ring2DObject() {
     auto deferredMgr = DeferredReleaseManager::GetInstance();
@@ -26,7 +29,7 @@ Ring2DObject::~Ring2DObject() {
 
 namespace {
     constexpr float kHalf = 0.5f;
-    constexpr float kTwoPi = 2.0f * static_cast<float>(M_PI);
+    constexpr float kTwoPi = 2.0f * std::numbers::pi_v<float>;
     constexpr float kDefaultShininess = 30.0f;
     constexpr uint32_t kIndicesPerQuad = 6;
 }

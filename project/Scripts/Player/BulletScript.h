@@ -24,6 +24,10 @@ public:
     /// </summary>
     /// <param name="direction">進行方向ベクトル</param>
     void SetDirection(const Vector3& direction);
+
+    /// <summary>
+    /// 弾丸の現在進行方向ベクトルを取得します。
+    /// </summary>
     const Vector3& GetDirection() const { return direction_; }
 
     /// <summary>
@@ -36,12 +40,15 @@ public:
     void SetCollisionRay(const Vector3& origin, const Vector3& direction, float initialForwardSyncDist = 0.0f);
 
     /// <summary>
-    /// 自機等の移動から受け継ぐ慣性速度ベクトルを設定します。
-    /// これにより、走行戦闘中に視点を左右に動かしても自機前進による横ドリフトを相殺し、
-    /// レティクル中央軸に沿って100%まっすぐ直進させます。
+    /// 毎フレームの移動量へ加算する慣性速度ベクトルを設定します。
+    /// ※自機レーザー弾ではカーブ中の横ドリフト防止のため通常はゼロベクトルを設定します。
     /// </summary>
-    /// <param name="vel">慣性速度ベクトル</param>
+    /// <param name="vel">1フレームあたりに加算する慣性速度ベクトル</param>
     void SetInheritedVelocity(const Vector3& vel) { inheritedVelocity_ = vel; }
+
+    /// <summary>
+    /// 現在設定されている慣性速度ベクトルを取得します。
+    /// </summary>
     const Vector3& GetInheritedVelocity() const { return inheritedVelocity_; }
 
     /// <summary>
@@ -49,6 +56,10 @@ public:
     /// </summary>
     /// <param name="speed">移動速度</param>
     void SetSpeed(float speed) { speed_ = speed; }
+
+    /// <summary>
+    /// 弾丸の1フレームあたりの移動速度を取得します。
+    /// </summary>
     float GetSpeed() const { return speed_; }
 
     /// <summary>
@@ -57,6 +68,10 @@ public:
     /// </summary>
     /// <param name="isPlayer">自機弾の場合 true、敵弾の場合 false</param>
     void SetIsPlayerBullet(bool isPlayer) { isPlayerBullet_ = isPlayer; }
+
+    /// <summary>
+    /// 自機が発射した弾丸であるかを取得します。
+    /// </summary>
     bool IsPlayerBullet() const { return isPlayerBullet_; }
 
     /// <summary>
@@ -64,6 +79,10 @@ public:
     /// </summary>
     /// <param name="damage">基礎ダメージ量</param>
     void SetDamage(int damage) { damage_ = damage; }
+
+    /// <summary>
+    /// 命中時に与える基礎ダメージ量を取得します。
+    /// </summary>
     int GetDamage() const { return damage_; }
 
     /// <summary>
@@ -71,6 +90,10 @@ public:
     /// </summary>
     /// <param name="scale">見た目のスケール</param>
     void SetVisualScale(const Vector3& scale) { visualScale_ = scale; }
+
+    /// <summary>
+    /// 弾丸の見た目のスケールを取得します。
+    /// </summary>
     const Vector3& GetVisualScale() const { return visualScale_; }
 
     /// <summary>
@@ -88,6 +111,10 @@ public:
     /// </summary>
     /// <param name="radius">当たり判定の球体半径</param>
     void SetCollisionRadius(float radius) { collisionRadius_ = radius; }
+
+    /// <summary>
+    /// 球体コライダーの半径を取得します。
+    /// </summary>
     float GetCollisionRadius() const { return collisionRadius_; }
 
     /// <summary>
@@ -95,12 +122,20 @@ public:
     /// </summary>
     /// <param name="maxLifeTime">生存可能フレーム数</param>
     void SetMaxLifeTime(int maxLifeTime) { maxLifeTime_ = maxLifeTime; }
+
+    /// <summary>
+    /// 弾丸の最大生存フレーム数を取得します。
+    /// </summary>
     int GetMaxLifeTime() const { return maxLifeTime_; }
 
     /// <summary>
     /// 敵命中後に消滅せず貫通できる残回数（Step 1-6 貫通レーザー強化用）を設定します。
     /// </summary>
     void SetPierceCount(int count) { pierceCount_ = (count > 0) ? count : 0; }
+
+    /// <summary>
+    /// 敵命中後に貫通できる残り回数を取得します。
+    /// </summary>
     int GetPierceCount() const { return pierceCount_; }
 
     /// <summary>
@@ -128,22 +163,11 @@ private:
     static constexpr int kMinLifeTime = 1;
     static constexpr int kMaxLifeTimeLimit = 600;
 
-    // 小型着弾スパーク＆ジェット噴射エフェクト演出定数 (マジックナンバー排除)
-    static inline const std::string kEffectBulletTrail = "BulletTrail";
-    static inline const std::string kEffectBulletHit = "Explosion";
+    // 小型着弾スパーク＆トレイルカラー演出定数 (マジックナンバー排除)
     static constexpr uint32_t kHitGpuSparkCount = 12;          // 通常敵命中時の視界を塞がない極小シャープ火花数
     static constexpr uint32_t kCriticalHitGpuSparkCount = 22;  // クリティカル命中時の控えめな増量火花数
-    static constexpr float kPlayerJetTrailStartScale = 0.015f; // 小型でシャープなノズル口径 (m)
-    static constexpr float kPlayerJetTrailEndScale   = 0.002f; // 尖って消滅する尾部 (m)
-    static constexpr float kPlayerJetLifeMin         = 0.02f;  // 極短寿命 (約1.2フレーム)
-    static constexpr float kPlayerJetLifeMax         = 0.04f;  // 極短寿命 (約2.4フレーム)
-    static constexpr float kPlayerJetBackwardSpeed   = 1.0f;   // 弾丸背後への後退噴射初速 (m/s)
-    static constexpr float kPlayerJetSpread          = 0.008f; // 横方向の微小拡散半径 (m)
-    static constexpr float kDefaultBulletTrailSpawnRate = 80.0f;  // 視界を塞がないコンパクトなトレイル炎 (/秒)
     static constexpr Vector4 kDefaultBulletSparkStart = { 1.0f, 0.60f, 0.10f, 1.0f }; // 鮮烈発熱オレンジ（白熱核）
     static constexpr Vector4 kDefaultBulletSparkEnd   = { 0.85f, 0.18f, 0.02f, 0.00f }; // ディープバーントオレンジ（冷却消滅）
-    static constexpr float kWallHitEffectScale = 0.35f;        // 建物着弾時のコンパクトな着弾エフェクトスケール (m)
-    static constexpr float kTrailStepDistance = 0.5f; // 1フレームあたり1個に抑える間隔 (m)
 
     // メンバ変数
     float speed_ = kDefaultSpeed;

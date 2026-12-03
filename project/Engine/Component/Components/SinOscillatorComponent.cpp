@@ -1,6 +1,7 @@
 #include "Engine/Component/Components/SinOscillatorComponent.h"
 #include "Engine/Component/GameObject.h"
 #include <cmath>
+#include <numbers>
 
 #ifdef _USEIMGUI
 #include <imgui.h>
@@ -13,6 +14,7 @@ namespace {
     // インスペクター編集用定数
     constexpr float kDragSpeed = 0.05f;
     constexpr float kFreqDragSpeed = 0.02f;
+    constexpr float kPi = std::numbers::pi_v<float>;
 
     const char* const kTargetTypeNames[] = {
         "Position",
@@ -103,7 +105,7 @@ void SinOscillatorComponent::DrawInspector() {
 
     // 位相
     float ph = phase_;
-    if (ImGui::DragFloat(("Phase (rad)" + idPrefix).c_str(), &ph, kFreqDragSpeed, -3.14f, 3.14f, "%.2f")) {
+    if (ImGui::DragFloat(("Phase (rad)" + idPrefix).c_str(), &ph, kFreqDragSpeed, -kPi, kPi, "%.2f")) {
         phase_ = ph;
     }
 

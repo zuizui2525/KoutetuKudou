@@ -19,18 +19,24 @@ public:
     bool IsActive() const override { return isActive_; }
     void SetActive(bool active) override { isActive_ = active; }
 
-    // パラメータ調整用アクセサ
+    /// <summary>ディゾルブの進行しきい値（0.0〜1.0）を設定します。</summary>
     void SetThreshold(float threshold);
+    /// <summary>ディゾルブの進行しきい値を取得します。</summary>
     float GetThreshold() const;
 
+    /// <summary>溶解境界の縁幅を設定します。</summary>
     void SetEdgeWidth(float width);
+    /// <summary>溶解境界の縁幅を取得します。</summary>
     float GetEdgeWidth() const;
 
+    /// <summary>溶解境界の発光RGBカラーを設定します。</summary>
     void SetEdgeColor(const Vector3& color);
+    /// <summary>溶解境界の発光RGBカラーを取得します。</summary>
     Vector3 GetEdgeColor() const;
 
-    // ノイズテクスチャ切り替え用
+    /// <summary>使用するノイズパターンテクスチャのインデックスを設定します。</summary>
     void SetActiveNoiseIndex(int32_t index);
+    /// <summary>現在選択中のノイズパターンインデックスを取得します。</summary>
     int32_t GetActiveNoiseIndex() const;
 
 private:

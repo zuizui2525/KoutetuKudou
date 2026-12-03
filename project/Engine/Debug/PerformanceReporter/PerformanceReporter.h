@@ -13,9 +13,14 @@
 
 #include "SharedPerfData.h"
 
+/// <summary>
+/// FPS・メモリ監視、フレームリングバッファ録画、パフォーマンス異常時の自動レポートパッケージ出力を統括するクラス
+/// </summary>
 class PerformanceReporter {
 public:
-    // 統計ログに記録するFPSデータのエントリ
+    /// <summary>
+    /// 統計ログに記録する1フレーム分のFPS・メモリ計測エントリ
+    /// </summary>
     struct PerfLogEntry {
         float time = 0.0f;
         float fps = 0.0f;
@@ -23,31 +28,37 @@ public:
         float vram = 0.0f;   // GPU VRAM使用量 (MB)
     };
 
-    // 初期化と終了処理
+    /// <summary>パフォーマンスレポーターと共有メモリ・DXGIアダプタを初期化します。</summary>
     static void Initialize(ID3D12Device* device, ID3D12CommandQueue* commandQueue, UINT width, UINT height);
+    /// <summary>非同期ダンプ完了を待機し、共有メモリおよびGPUリソースを解放します。</summary>
     static void Finalize();
 
-    // 毎フレームの更新（自己完結型: 内部でFPS、経過時間、CPU/GPUメモリを計測）
+    /// <summary>毎フレームの計測更新を行います（FPS・経過時間・CPU/GPUメモリを自己計測）。</summary>
     static void Update();
 
-    // 手動または特定のイベントでパフォーマンスレポートのダンプを実行
+    /// <summary>手動またはイベント発生時にパフォーマンスレポートパッケージの出力を開始します。</summary>
     static void TriggerReport(const std::string& reason, const std::string& detail);
 
-    // 描画フレーム完了時のキャプチャ（コマンドリストでVRAMコピーをスケジュール）
+    /// <summary>描画フレーム完了時のバックバッファをリングバッファへキャプチャ予約します。</summary>
     static void CaptureFrame(ID3D12GraphicsCommandList* cmdList, ID3D12Resource* backBuffer, D3D12_RESOURCE_STATES currentState);
 
-    // ロード時間計測用
+    /// <summary>ロード処理の所要時間計測を開始します。</summary>
     static void StartLoadTimer();
+    /// <summary>ロード時間計測を終了し、許容秒数を超過した場合にレポートを出力します。</summary>
     static void EndLoadTimer(const std::string& loadName, float maxAllowedSeconds = 3.0f);
 
-    // 外部からデバッグ用メタデータを動的に登録できるインターフェース
+    /// <summary>レポートへ添付する任意のデバッグ用メタデータ（キーと値）を登録します。</summary>
     static void SetMetaData(const std::string& key, const std::string& value);
 
-    // 設定と状態取得
+    /// <summary>自動レポートを発火するFPS低下しきい値を設定します。</summary>
     static void SetFpsDropThreshold(float threshold) { fpsDropThreshold_ = threshold; }
+    /// <summary>自動レポートを発火するFPS低下しきい値を取得します。</summary>
     static float GetFpsDropThreshold() { return fpsDropThreshold_; }
+    /// <summary>パフォーマンス監視・自動レポート機能の有効・無効を設定します。</summary>
     static void SetEnabled(bool enabled) { isEnabled_ = enabled; }
+    /// <summary>パフォーマンス監視・自動レポート機能が有効かを返します。</summary>
     static bool IsEnabled() { return isEnabled_; }
+    /// <summary>現在バックグラウンドでレポートパッケージを書き出し中かを返します。</summary>
     static bool IsDumping() { return isDumping_; }
 
 private:
@@ -67,7 +78,7 @@ private:
         std::vector<std::vector<BYTE>> rawFrames; // MP4用ピクセルバッファ (BGRA)
         std::vector<BYTE> screenshotRgba;         // スクリーンショット用RGBAバッファ
         std::vector<PerfLogEntry> perfLog;
-        std::vector<std::string> logMessages;     // 直近 of システムログメッセージ
+        std::vector<std::string> logMessages;     // 直近のシステムログメッセージ
         std::unordered_map<std::string, std::string> customMetaData; // カスタム登録されたメタデータ
         std::string reason;
         std::string detail;
@@ -79,8 +90,12 @@ private:
     // レポートパッケージの出力（メインスレッド：GPUバッファリードバック）
     static void DumpReportPackage(const std::string& reason, const std::string& detail);
 
-    // 非同期書き出しスレッドのメイン処理
+    // 非同期書き出しスレッドのメイン処理と出力ヘルパー
     static void ExecuteDumpThread(DumpData data);
+    static void WriteSystemLogJson(const DumpData& data);
+    static void WriteAnalysisPromptMarkdown(const DumpData& data);
+    static void NotifyOrLaunchViewer(const std::string& folderName);
+    static void LaunchViewerIfInstalled();
 
     // MP4およびPNGのファイル書き出しヘルパー
     static void SaveMp4File(const std::wstring& filePath, const std::vector<std::vector<BYTE>>& rawFrames, UINT width, UINT height);
@@ -95,7 +110,6 @@ private:
     static Microsoft::WRL::ComPtr<IDXGIAdapter3> dxgiAdapter3_;
     static UINT bufferWidth_;
     static UINT bufferHeight_;
-
 
     static float fpsDropThreshold_;
     static bool isEnabled_;
@@ -141,8 +155,7 @@ private:
     static ZuizuiPerf::SharedPerfData* sharedData_;
 
     // 定数（マジックナンバー排除）
-    static constexpr size_t kFpsLogLimit = 300; // 直近の約30秒分（10fps換算）
+    static constexpr size_t kFpsLogLimit = 300; // 統計ログの最大保持フレーム数（60fps換算で約5秒分）
     static constexpr float kDefaultFpsDropThreshold = 30.0f;
     static constexpr size_t kFpsHistorySampleLimit = 60; // FPS移動平均の最大サンプルフレーム数
 };
-

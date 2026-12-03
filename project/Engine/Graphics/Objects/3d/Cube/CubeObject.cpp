@@ -23,7 +23,7 @@ CubeObject::~CubeObject() {
 void CubeObject::Initialize(int lightingMode) {
     // 基底クラスの初期化
     Object3D::Initialize(lightingMode);
-    
+
     // 初回のメッシュ生成
     CreateMesh();
 }

@@ -3,7 +3,8 @@
 #include <string>
 
 /// <summary>
-/// GameOverシーン専用の演出・シーン遷移ディレクタースクリプト
+/// GameOverシーン専用のディレクタースクリプト。
+/// 赤色クリアカラー・ビネット・TVノイズのポストプロセス演出および SPACE／クリックによるタイトル遷移を管理します。
 /// </summary>
 class GameOverDirectorScript : public ScriptComponent {
 public:

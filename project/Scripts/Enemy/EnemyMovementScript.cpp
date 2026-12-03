@@ -6,6 +6,7 @@
 #include "Engine/Component/ScriptRegistry.h"
 #include <algorithm>
 #include <cmath>
+#include <numbers>
 #ifdef _USEIMGUI
 #include <imgui.h>
 #endif
@@ -16,7 +17,7 @@ namespace {
     constexpr float kZero = 0.0f;
     constexpr float kOne = 1.0f;
     constexpr float kEpsilon = 0.0001f;
-    constexpr float kPi = 3.1415926535f;
+    constexpr float kPi = std::numbers::pi_v<float>;
     constexpr float kWallSampleOffsetY = 0.5f;
     constexpr float kSmoothStepThree = 3.0f;
     constexpr float kSmoothStepTwo = 2.0f;
@@ -322,7 +323,8 @@ void EnemyMovementScript::UpdateMovement(
                     : (sideSign_ * kSideDistanceX);
                 Vector3 targetPos = { playerPos.x + sideOffset, kEnemyGroundYOffset, playerPos.z + kParallelLeadZ };
 
-                const bool blockedToTarget = !MapRendererScript::HasLineOfSightXZ(inOutPos, targetPos, kEnemyBodyRadius * kNavLosRadiusRatio);
+                const bool blockedToTarget = !MapRendererScript::HasLineOfSightXZ(
+                    inOutPos, targetPos, kEnemyBodyRadius * kNavLosRadiusRatio);
                 if (blockedToTarget || wallStuckFrames_ >= kWallStuckForceDetourFrames) {
                     SteerTowardWithWallAvoidance(inOutPos, targetPos, kParallelDetourSpeed, kEnemyBodyRadius, blockedToTarget);
                     inOutPos.y += (kEnemyGroundYOffset - inOutPos.y) * kParallelLerpSpeed;

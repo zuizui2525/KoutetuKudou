@@ -28,7 +28,6 @@
 #pragma comment(lib, "mfuuid.lib")
 #pragma comment(lib, "Windowscodecs.lib")
 
-
 /* 静的メンバ変数の実体化 */
 ID3D12Device* PerformanceReporter::device_ = nullptr;
 ID3D12CommandQueue* PerformanceReporter::commandQueue_ = nullptr;
@@ -36,12 +35,10 @@ Microsoft::WRL::ComPtr<IDXGIAdapter3> PerformanceReporter::dxgiAdapter3_ = nullp
 UINT PerformanceReporter::bufferWidth_ = 0;
 UINT PerformanceReporter::bufferHeight_ = 0;
 
-
 float PerformanceReporter::fpsDropThreshold_ = PerformanceReporter::kDefaultFpsDropThreshold;
 bool PerformanceReporter::isEnabled_ = true;
 bool PerformanceReporter::isTriggeredThisFrame_ = false;
 float PerformanceReporter::cooldownTimer_ = 3.0f; /* 起動直後3秒間は誤トリガー防止のためウォームアップ */
-
 
 std::chrono::steady_clock::time_point PerformanceReporter::loadStartTime_;
 bool PerformanceReporter::isLoading_ = false;
@@ -76,6 +73,12 @@ namespace {
     // クールタイム（連続ダンプ防止：15秒に延長してメモリの蓄積を防止）
     constexpr float kCooldownDuration = 15.0f;
 
+    // ビューワー連携・レポート出力定数
+    constexpr u_short kViewerServerPort = 8080;
+    constexpr DWORD kViewerSocketTimeoutMs = 100;
+    constexpr size_t kPromptPerfLogSampleCount = 30;
+    constexpr int kUrlEncodedSlashLen = 3;
+
     // パフォーマンスレポート出力先のベースディレクトリ
     const std::string kReportBaseDir = "externals/PerformanceViewer/out/performance_reports/";
 
@@ -91,12 +94,19 @@ namespace {
     std::string EscapeJsonString(const std::string& input) {
         std::string output = "";
         for (char c : input) {
-            if (c == '"') output += "\\\"";
-            else if (c == '\\') output += "\\\\";
-            else if (c == '\n') output += "\\n";
-            else if (c == '\r') output += "\\r";
-            else if (c == '\t') output += "\\t";
-            else output += c;
+            if (c == '"') {
+                output += "\\\"";
+            } else if (c == '\\') {
+                output += "\\\\";
+            } else if (c == '\n') {
+                output += "\\n";
+            } else if (c == '\r') {
+                output += "\\r";
+            } else if (c == '\t') {
+                output += "\\t";
+            } else {
+                output += c;
+            }
         }
         return output;
     }
@@ -154,7 +164,6 @@ void PerformanceReporter::Initialize(ID3D12Device* device, ID3D12CommandQueue* c
     perfLog_.clear();
     customMetaData_.clear();
 
-
     // 共有メモリの作成 (プロセス間高速通信用)
     hMapFile_ = CreateFileMappingA(
         INVALID_HANDLE_VALUE,
@@ -188,12 +197,12 @@ void PerformanceReporter::Initialize(ID3D12Device* device, ID3D12CommandQueue* c
     if (checkSock != INVALID_SOCKET) {
         sockaddr_in checkAddr{};
         checkAddr.sin_family = AF_INET;
-        checkAddr.sin_port = htons(8080);
+        checkAddr.sin_port = htons(kViewerServerPort);
         inet_pton(AF_INET, "127.0.0.1", &checkAddr.sin_addr);
 
-        DWORD dwTimeout = 100;
-        setsockopt(checkSock, SOL_SOCKET, SO_SNDTIMEO, (char*)&dwTimeout, sizeof(dwTimeout));
-        setsockopt(checkSock, SOL_SOCKET, SO_RCVTIMEO, (char*)&dwTimeout, sizeof(dwTimeout));
+        DWORD dwTimeout = kViewerSocketTimeoutMs;
+        setsockopt(checkSock, SOL_SOCKET, SO_SNDTIMEO, reinterpret_cast<const char*>(&dwTimeout), sizeof(dwTimeout));
+        setsockopt(checkSock, SOL_SOCKET, SO_RCVTIMEO, reinterpret_cast<const char*>(&dwTimeout), sizeof(dwTimeout));
 
         if (connect(checkSock, reinterpret_cast<sockaddr*>(&checkAddr), sizeof(checkAddr)) != SOCKET_ERROR) {
             isServerRunning = true;
@@ -202,40 +211,9 @@ void PerformanceReporter::Initialize(ID3D12Device* device, ID3D12CommandQueue* c
     }
 
     if (!isServerRunning) {
-        std::string targetExe = "";
-        std::string workDir = "";
-
-        char modulePathBuf[MAX_PATH];
-        std::string exeDir = "";
-        if (GetModuleFileNameA(NULL, modulePathBuf, MAX_PATH) > 0) {
-            exeDir = std::filesystem::path(modulePathBuf).parent_path().string();
-        }
-
-        std::vector<std::string> searchPaths = {
-            "externals/PerformanceViewer/PerformanceViewer.exe",
-            "externals/PerformanceViewer/bin/Release/PerformanceViewer.exe",
-            "PerformanceViewer.exe",
-            exeDir + "/externals/PerformanceViewer/PerformanceViewer.exe",
-            exeDir + "/externals/PerformanceViewer/bin/Release/PerformanceViewer.exe",
-            exeDir + "/../externals/PerformanceViewer/PerformanceViewer.exe",
-            exeDir + "/../../externals/PerformanceViewer/PerformanceViewer.exe"
-        };
-
-        for (const auto& pathStr : searchPaths) {
-            if (std::filesystem::exists(pathStr)) {
-                targetExe = std::filesystem::absolute(pathStr).string();
-                workDir = std::filesystem::path(targetExe).parent_path().string();
-                break;
-            }
-        }
-
-        if (!targetExe.empty()) {
-            ShellExecuteA(NULL, "open", targetExe.c_str(), NULL, workDir.c_str(), SW_SHOW);
-        }
+        LaunchViewerIfInstalled();
     }
-
 }
-
 
 void PerformanceReporter::Finalize() {
     // 共有メモリの解放
@@ -258,7 +236,6 @@ void PerformanceReporter::Finalize() {
     device_ = nullptr;
     commandQueue_ = nullptr;
 }
-
 
 void PerformanceReporter::Update() {
     if (!isEnabled_ || !device_) return;
@@ -304,7 +281,6 @@ void PerformanceReporter::Update() {
             vramUsageMB = static_cast<float>(memoryInfo.CurrentUsage) / (1024.0f * 1024.0f);
         }
     }
-
 
     // 共有メモリに直接書き込み (通信オーバーヘッド・遅延なし)
     if (sharedData_) {
@@ -352,11 +328,12 @@ void PerformanceReporter::EndLoadTimer(const std::string& loadName, float maxAll
 
     /* ロード時間が許容値を超えた場合に自動トリガー */
     if (loadDuration > maxAllowedSeconds) {
-        std::string detail = std::format("Scene/Area '{}' load took {:.2f} seconds (Max Allowed: {:.2f}s)", loadName, loadDuration, maxAllowedSeconds);
+        std::string detail = std::format(
+            "Scene/Area '{}' load took {:.2f} seconds (Max Allowed: {:.2f}s)",
+            loadName, loadDuration, maxAllowedSeconds);
         TriggerReport("LONG_LOAD", detail);
     }
 }
-
 
 void PerformanceReporter::CaptureFrame(ID3D12GraphicsCommandList* cmdList, ID3D12Resource* backBuffer, D3D12_RESOURCE_STATES currentState) {
     if (!isEnabled_ || !device_ || !backBuffer || !cmdList) return;
@@ -403,7 +380,7 @@ void PerformanceReporter::CaptureFrame(ID3D12GraphicsCommandList* cmdList, ID3D1
                 nullptr,
                 IID_PPV_ARGS(&cf.gpuTexture)
             );
-            
+
             if (SUCCEEDED(hr)) {
                 frameRingBuffer_.push_back(cf);
             }
@@ -471,7 +448,7 @@ void PerformanceReporter::TriggerReport(const std::string& reason, const std::st
     }
 
     cooldownTimer_ = kCooldownDuration;
-    
+
     if (reason != "MANUAL") {
         triggerCount_++;
     }
@@ -550,10 +527,10 @@ void PerformanceReporter::DumpReportPackage(const std::string& reason, const std
     localtime_s(&tm_info, &t);
     char folderBuffer[64];
     std::strftime(folderBuffer, sizeof(folderBuffer), "%Y%m%d_%H%M%S", &tm_info);
-    
+
     // externals/PerformanceViewer/out/performance_reports/run_YYYYMMDD_HHMMSS/report_YYYYMMDD_HHMMSS
     std::string folderName = kReportBaseDir + sessionFolderName_ + "/report_" + std::string(folderBuffer);
-    
+
     std::filesystem::create_directories(folderName);
 
     // 古い順に並べ替えたテクスチャ配列を作成
@@ -708,56 +685,75 @@ void PerformanceReporter::ExecuteDumpThread(DumpData data) {
         SavePngFile(data.pngPath, data.screenshotRgba.data(), data.width, data.height);
     }
 
-    // 3. system_log.json の出力 (一時ファイルを経由したアトミックな置換)
+    // 3. system_log.json の出力
+    WriteSystemLogJson(data);
+
+    // 4. prompt.md (LLM 解析依頼用プロンプト) の出力
+    WriteAnalysisPromptMarkdown(data);
+
+    std::cout << "[PerformanceReporter] Async report output success to: " << data.folderName << std::endl;
+
+    // 5. 外部ビューワーへ通知または自動起動
+    NotifyOrLaunchViewer(data.folderName);
+
+    isDumping_ = false;
+}
+
+void PerformanceReporter::WriteSystemLogJson(const DumpData& data) {
     std::string tmpJsonPath = data.jsonPath + ".tmp";
     std::ofstream jsonOfs(tmpJsonPath);
-    if (jsonOfs.is_open()) {
-        jsonOfs << "{\n";
-        jsonOfs << "  \"reason\": \"" << data.reason << "\",\n";
-        jsonOfs << "  \"detail\": \"" << data.detail << "\",\n";
-        char timeBuffer[64];
-        std::strftime(timeBuffer, sizeof(timeBuffer), "%Y-%m-%d %H:%M:%S", &data.tm_info);
-        jsonOfs << "  \"time_triggered\": \"" << timeBuffer << "\",\n";
-        jsonOfs << "  \"resolution\": \"" << data.width << "x" << data.height << "\",\n";
-        jsonOfs << "  \"logs\": [\n";
-
-        for (size_t i = 0; i < data.perfLog.size(); ++i) {
-            jsonOfs << "    {\n";
-            jsonOfs << "      \"time\": " << std::fixed << std::setprecision(3) << data.perfLog[i].time << ",\n";
-            jsonOfs << "      \"fps\": " << std::fixed << std::setprecision(2) << data.perfLog[i].fps << ",\n";
-            jsonOfs << "      \"memory_mb\": " << std::fixed << std::setprecision(2) << data.perfLog[i].memory << ",\n";
-            jsonOfs << "      \"vram_mb\": " << std::fixed << std::setprecision(2) << data.perfLog[i].vram << "\n";
-            jsonOfs << "    }" << (i == data.perfLog.size() - 1 ? "" : ",") << "\n";
-        }
-
-        jsonOfs << "  ],\n";
-        jsonOfs << "  \"system_logs\": [\n";
-        for (size_t i = 0; i < data.logMessages.size(); ++i) {
-            jsonOfs << "    \"" << EscapeJsonString(data.logMessages[i]) << "\"" << (i == data.logMessages.size() - 1 ? "" : ",") << "\n";
-        }
-        jsonOfs << "  ]\n";
-        jsonOfs << "}\n";
-        jsonOfs.close();
-
-        // 正常に書き込み完了したら、目的のファイル名にアトミック置換
-        std::error_code ec;
-        std::filesystem::rename(tmpJsonPath, data.jsonPath, ec);
-        if (ec) {
-            std::filesystem::copy_file(tmpJsonPath, data.jsonPath, std::filesystem::copy_options::overwrite_existing, ec);
-            std::filesystem::remove(tmpJsonPath, ec);
-        }
+    if (!jsonOfs.is_open()) {
+        return;
     }
 
+    jsonOfs << "{\n";
+    jsonOfs << "  \"reason\": \"" << data.reason << "\",\n";
+    jsonOfs << "  \"detail\": \"" << data.detail << "\",\n";
+    char timeBuffer[64];
+    std::strftime(timeBuffer, sizeof(timeBuffer), "%Y-%m-%d %H:%M:%S", &data.tm_info);
+    jsonOfs << "  \"time_triggered\": \"" << timeBuffer << "\",\n";
+    jsonOfs << "  \"resolution\": \"" << data.width << "x" << data.height << "\",\n";
+    jsonOfs << "  \"logs\": [\n";
+
+    for (size_t i = 0; i < data.perfLog.size(); ++i) {
+        jsonOfs << "    {\n";
+        jsonOfs << "      \"time\": " << std::fixed << std::setprecision(3) << data.perfLog[i].time << ",\n";
+        jsonOfs << "      \"fps\": " << std::fixed << std::setprecision(2) << data.perfLog[i].fps << ",\n";
+        jsonOfs << "      \"memory_mb\": " << std::fixed << std::setprecision(2) << data.perfLog[i].memory << ",\n";
+        jsonOfs << "      \"vram_mb\": " << std::fixed << std::setprecision(2) << data.perfLog[i].vram << "\n";
+        jsonOfs << "    }" << (i == data.perfLog.size() - 1 ? "" : ",") << "\n";
+    }
+
+    jsonOfs << "  ],\n";
+    jsonOfs << "  \"system_logs\": [\n";
+    for (size_t i = 0; i < data.logMessages.size(); ++i) {
+        jsonOfs << "    \"" << EscapeJsonString(data.logMessages[i]) << "\""
+                << (i == data.logMessages.size() - 1 ? "" : ",") << "\n";
+    }
+    jsonOfs << "  ]\n";
+    jsonOfs << "}\n";
+    jsonOfs.close();
+
+    // 正常に書き込み完了したら、目的のファイル名にアトミック置換
+    std::error_code ec;
+    std::filesystem::rename(tmpJsonPath, data.jsonPath, ec);
+    if (ec) {
+        std::filesystem::copy_file(tmpJsonPath, data.jsonPath, std::filesystem::copy_options::overwrite_existing, ec);
+        std::filesystem::remove(tmpJsonPath, ec);
+    }
+}
+
+void PerformanceReporter::WriteAnalysisPromptMarkdown(const DumpData& data) {
     // ログから低速処理や警告を抽出
     std::vector<std::string> heavyLoads;
     std::vector<std::string> warningsAndErrors;
 
     for (const auto& logMsg : data.logMessages) {
-        if (logMsg.find("低速ロード") != std::string::npos || logMsg.find("ロード完了") != std::string::npos || 
+        if (logMsg.find("低速ロード") != std::string::npos || logMsg.find("ロード完了") != std::string::npos ||
             logMsg.find("コンパイル完了") != std::string::npos) {
             heavyLoads.push_back(logMsg);
         }
-        if (logMsg.find("[警告]") != std::string::npos || logMsg.find("error") != std::string::npos || 
+        if (logMsg.find("[警告]") != std::string::npos || logMsg.find("error") != std::string::npos ||
             logMsg.find("failed") != std::string::npos || logMsg.find("エラー") != std::string::npos ||
             logMsg.find("ERROR") != std::string::npos || logMsg.find("WARNING") != std::string::npos) {
             if (logMsg.find("パフォーマンスレポートとMP4動画") == std::string::npos) {
@@ -767,12 +763,14 @@ void PerformanceReporter::ExecuteDumpThread(DumpData data) {
     }
 
     auto CleanLogPrefix = [](const std::string& log) -> std::string {
+        constexpr size_t kTreePrefixLen = 5;
+        constexpr size_t kBracketSuffixLen = 2;
         size_t idx = log.find("├─ ");
         if (idx == std::string::npos) {
             idx = log.find("└─ ");
         }
         if (idx != std::string::npos) {
-            return log.substr(idx + 5);
+            return log.substr(idx + kTreePrefixLen);
         }
 
         idx = log.find("[警告]");
@@ -782,131 +780,136 @@ void PerformanceReporter::ExecuteDumpThread(DumpData data) {
 
         size_t gameIdx = log.find("] ");
         if (gameIdx != std::string::npos) {
-            size_t secondClose = log.find("] ", gameIdx + 2);
+            size_t secondClose = log.find("] ", gameIdx + kBracketSuffixLen);
             if (secondClose != std::string::npos) {
-                return log.substr(secondClose + 2);
+                return log.substr(secondClose + kBracketSuffixLen);
             }
         }
         return log;
     };
 
-    // 4. prompt.md (LLM 解析依頼用プロンプト) の出力
     std::ofstream promptOfs(data.promptPath);
-    if (promptOfs.is_open()) {
-        promptOfs << "あなたはC++およびDirectX12ゲームエンジンのパフォーマンス最適化の超一流エキスパートエンジニアです。\n";
-        promptOfs << "以下の実行時パフォーマンスデータおよび添付されたリプレイ画像をもとに、FPS低下が発生した原因を推測し、考えられるボトルネックの特定と具体的なコードレベルでの修正案（最適化案）を日本語で提示してください。\n\n";
-        
-        promptOfs << "# 【AI解析依頼】パフォーマンス低下スパイクの調査\n\n";
-        promptOfs << "## 1. 発生時の詳細コンテキスト\n";
-        promptOfs << "- **検知トリガー理由**: `" << data.reason << "`\n";
-        promptOfs << "- **詳細情報**: " << data.detail << "\n";
-        char timeBuffer[64];
-        std::strftime(timeBuffer, sizeof(timeBuffer), "%Y-%m-%d %H:%M:%S", &data.tm_info);
-        promptOfs << "- **発生日時**: " << timeBuffer << "\n";
-        promptOfs << "- **画面解像度**: " << data.width << "x" << data.height << "\n";
-        
+    if (!promptOfs.is_open()) {
+        return;
+    }
+
+    promptOfs << "あなたはC++およびDirectX12ゲームエンジンのパフォーマンス最適化の超一流エキスパートエンジニアです。\n";
+    promptOfs << "以下の実行時パフォーマンスデータおよび添付されたリプレイ画像をもとに、FPS低下が発生した原因を推測し、"
+              << "考えられるボトルネックの特定と具体的なコードレベルでの修正案（最適化案）を日本語で提示してください。\n\n";
+
+    promptOfs << "# 【AI解析依頼】パフォーマンス低下スパイクの調査\n\n";
+    promptOfs << "## 1. 発生時の詳細コンテキスト\n";
+    promptOfs << "- **検知トリガー理由**: `" << data.reason << "`\n";
+    promptOfs << "- **詳細情報**: " << data.detail << "\n";
+    char timeBuffer[64];
+    std::strftime(timeBuffer, sizeof(timeBuffer), "%Y-%m-%d %H:%M:%S", &data.tm_info);
+    promptOfs << "- **発生日時**: " << timeBuffer << "\n";
+    promptOfs << "- **画面解像度**: " << data.width << "x" << data.height << "\n";
+
+    if (!data.customMetaData.empty()) {
+        for (const auto& [key, value] : data.customMetaData) {
+            promptOfs << "- **" << key << "**: " << value << "\n";
+        }
+    }
+    promptOfs << "\n";
+
+    promptOfs << "## 2. パフォーマンスログデータ (時系列)\n";
+    promptOfs << "| 経過時間 (秒) | FPS | CPUメモリ (MB) | GPU VRAM (MB) |\n";
+    promptOfs << "| :--- | :--- | :--- | :--- |\n";
+
+    size_t step = std::max<size_t>(1, data.perfLog.size() / kPromptPerfLogSampleCount);
+    for (size_t i = 0; i < data.perfLog.size(); i += step) {
+        promptOfs << "| " << std::fixed << std::setprecision(2) << data.perfLog[i].time << "s | "
+                  << std::fixed << std::setprecision(1) << data.perfLog[i].fps << " | "
+                  << std::fixed << std::setprecision(1) << data.perfLog[i].memory << " MB | "
+                  << std::fixed << std::setprecision(1) << data.perfLog[i].vram << " MB |\n";
+    }
+    promptOfs << "\n";
+
+    promptOfs << "## 3. 同梱のリプレイデータについて\n";
+    promptOfs << "- スパイク発生の直前3秒間を記録したMP4動画ファイル（`replay.mp4`）および静止画（`screenshot.png`）がこのフォルダに保存されています。\n";
+    promptOfs << "- ビューワー上で動画として再生・シーク可能です。\n\n";
+
+    promptOfs << "## 4. 直近のログから検出された具体的な処理・警告（ボトルネックのヒント）\n";
+    if (!heavyLoads.empty()) {
+        promptOfs << "### 高負荷なロード・コンパイル処理 (0.1秒以上)\n";
+        for (const auto& loadLog : heavyLoads) {
+            promptOfs << "- " << loadLog << "\n";
+        }
+        promptOfs << "\n";
+    } else {
+        promptOfs << "### 高負荷なロード・コンパイル処理\n- ログ上に0.1秒以上かかったロードやコンパイル処理は検出されませんでした。\n\n";
+    }
+
+    if (!warningsAndErrors.empty()) {
+        promptOfs << "### 警告・エラーログ\n";
+        for (const auto& warnLog : warningsAndErrors) {
+            promptOfs << "- " << warnLog << "\n";
+        }
+        promptOfs << "\n";
+    } else {
+        promptOfs << "### 警告・エラーログ\n- ログ上に警告やエラーは検出されませんでした。\n\n";
+    }
+
+    promptOfs << "## 5. あなた（LLM）への調査指示事項\n";
+    promptOfs << "以下の仮説とポイントを重点的に検証してください：\n";
+    promptOfs << "1. **CPU/GPUボトルネックの判定**: 時系列ログでFPSが落ち込んでいる瞬間、メモリ使用量（CPU/GPU）に急激なスパイクやリークは見られますか？\n";
+    promptOfs << "2. **描画負荷との連動**: 添付された画像・動画において、FPSが低下しているフレームに「大量のオブジェクト」「パーティクルの密集」「特定のUI」などが描画されていませんか？\n";
+
+    if (!heavyLoads.empty()) {
+        promptOfs << "3. **検出された具体的な高負荷アセットの最適化検討**: 実行ログより、特に以下のファイルロード・処理においてストールが発生していることが確認されました。"
+                  << "これらのアセット（ファイル）について、どのように軽量化・非同期化すべきか具体的な最適化策を提示してください：\n";
+        for (const auto& loadLog : heavyLoads) {
+            promptOfs << "   - 「" << CleanLogPrefix(loadLog) << "」\n";
+        }
+    } else {
+        promptOfs << "3. **コード側の懸念箇所（非ロード時FPS低下）**: 今回はアセットロードなどのファイルI/O関連のボトルネックは検出されませんでした。"
+                  << "したがって、**毎フレームの描画・更新負荷（CPUロジックまたはGPUの描画過多）**が原因である可能性が極めて高いです。"
+                  << "リプレイ動画の視覚情報、および以下のカスタム情報をもとに原因を分析してください：\n";
         if (!data.customMetaData.empty()) {
             for (const auto& [key, value] : data.customMetaData) {
-                promptOfs << "- **" << key << "**: " << value << "\n";
-            }
-        }
-        promptOfs << "\n";
-
-        promptOfs << "## 2. パフォーマンスログデータ (時系列)\n";
-        promptOfs << "| 経過時間 (秒) | FPS | CPUメモリ (MB) | GPU VRAM (MB) |\n";
-        promptOfs << "| :--- | :--- | :--- | :--- |\n";
-        
-        size_t step = std::max<size_t>(1, data.perfLog.size() / 30);
-        for (size_t i = 0; i < data.perfLog.size(); i += step) {
-            promptOfs << "| " << std::fixed << std::setprecision(2) << data.perfLog[i].time << "s | "
-                      << std::fixed << std::setprecision(1) << data.perfLog[i].fps << " | "
-                      << std::fixed << std::setprecision(1) << data.perfLog[i].memory << " MB | "
-                      << std::fixed << std::setprecision(1) << data.perfLog[i].vram << " MB |\n";
-        }
-        promptOfs << "\n";
-
-        promptOfs << "## 3. 同梱のリプレイデータについて\n";
-        promptOfs << "- スパイク発生の直前3秒間を記録したMP4動画ファイル（`replay.mp4`）および静止画（`screenshot.bmp`）がこのフォルダに保存されています。\n";
-        promptOfs << "- ビューワー上で動画として再生・シーク可能です。\n\n";
-
-        promptOfs << "## 4. 直近のログから検出された具体的な処理・警告（ボトルネック of ヒント）\n";
-        if (!heavyLoads.empty()) {
-            promptOfs << "### 高負荷なロード・コンパイル処理 (0.1秒以上)\n";
-            for (const auto& loadLog : heavyLoads) {
-                promptOfs << "- " << loadLog << "\n";
-            }
-            promptOfs << "\n";
-        } else {
-            promptOfs << "### 高負荷なロード・コンパイル処理\n- ログ上に0.1秒以上かかったロードやコンパイル処理は検出されませんでした。\n\n";
-        }
-
-        if (!warningsAndErrors.empty()) {
-            promptOfs << "### 警告・エラーログ\n";
-            for (const auto& warnLog : warningsAndErrors) {
-                promptOfs << "- " << warnLog << "\n";
-            }
-            promptOfs << "\n";
-        } else {
-            promptOfs << "### 警告・エラーログ\n- ログ上に警告やエラーは検出されませんでした。\n\n";
-        }
-
-        promptOfs << "## 5. あなた（LLM）への調査指示事項\n";
-        promptOfs << "以下の仮説とポイントを重点的に検証してください：\n";
-        promptOfs << "1. **CPU/GPUボトルネックの判定**: 時系列ログでFPSが落ち込んでいる瞬間、メモリ使用量（CPU/GPU）に急激なスパイクやリークは見られますか？\n";
-        promptOfs << "2. **描画負荷との連動**: 添付された画像・動画において、FPSが低下しているフレームに「大量のオブジェクト」「パーティクルの密集」「特定のUI」などが描画されていませんか？\n";
-        
-        if (!heavyLoads.empty()) {
-            promptOfs << "3. **検出された具体的な高負荷アセットの最適化検討**: 実行ログより、特に以下のファイルロード・処理においてストールが発生していることが確認されました。これらのアセット（ファイル）について、どのように軽量化・非同期化すべきか具体的な最適化策を提示してください：\n";
-            for (const auto& loadLog : heavyLoads) {
-                promptOfs << "   - 「" << CleanLogPrefix(loadLog) << "」\n";
-            }
-        } else {
-            promptOfs << "3. **コード側の懸念箇所（非ロード時FPS低下）**: 今回はアセットロードなどのファイルI/O関連 of ボトルネックは検出されませんでした。したがって、**毎フレームの描画・更新負荷（CPUロジックまたはGPUの描画過多）**が原因である可能性が極めて高いです。リプレイ動画の視覚情報、および以下のカスタム情報をもとに原因を分析してください：\n";
-            if (!data.customMetaData.empty()) {
-                for (const auto& [key, value] : data.customMetaData) {
-                    promptOfs << "   - 「" << key << " = " << value << "」\n";
-                }
-            }
-        }
-
-        if (!warningsAndErrors.empty()) {
-            promptOfs << "4. **発生した警告・エラーの要因分析**: 今回の実行中に以下の警告・エラーが検知されています。これらがFPS低下とどう連動しているか、あるいは別の不具合を引き起こしていないか分析してください：\n";
-            for (const auto& warnLog : warningsAndErrors) {
-                promptOfs << "   - 「" << CleanLogPrefix(warnLog) << "」\n";
+                promptOfs << "   - 「" << key << " = " << value << "」\n";
             }
         }
     }
 
-    std::cout << "[PerformanceReporter] Async report output success to: " << data.folderName << std::endl;
+    if (!warningsAndErrors.empty()) {
+        promptOfs << "4. **発生した警告・エラーの要因分析**: 今回の実行中に以下の警告・エラーが検知されています。"
+                  << "これらがFPS低下とどう連動しているか、あるいは別の不具合を引き起こしていないか分析してください：\n";
+        for (const auto& warnLog : warningsAndErrors) {
+            promptOfs << "   - 「" << CleanLogPrefix(warnLog) << "」\n";
+        }
+    }
+}
 
-    // --- 外部ツールへ最新レポートパスを通知 (リアルタイム同期) ---
+void PerformanceReporter::NotifyOrLaunchViewer(const std::string& folderName) {
     bool isServerNotified = false;
-    
+
     WSADATA wsaData;
     if (WSAStartup(MAKEWORD(2, 2), &wsaData) == 0) {
         SOCKET sock = socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
         if (sock != INVALID_SOCKET) {
             sockaddr_in addr{};
             addr.sin_family = AF_INET;
-            addr.sin_port = htons(8080);
+            addr.sin_port = htons(kViewerServerPort);
             inet_pton(AF_INET, "127.0.0.1", &addr.sin_addr);
 
-            DWORD timeout = 100;
-            setsockopt(sock, SOL_SOCKET, SO_SNDTIMEO, (char*)&timeout, sizeof(timeout));
-            setsockopt(sock, SOL_SOCKET, SO_RCVTIMEO, (char*)&timeout, sizeof(timeout));
+            DWORD timeout = kViewerSocketTimeoutMs;
+            setsockopt(sock, SOL_SOCKET, SO_SNDTIMEO, reinterpret_cast<const char*>(&timeout), sizeof(timeout));
+            setsockopt(sock, SOL_SOCKET, SO_RCVTIMEO, reinterpret_cast<const char*>(&timeout), sizeof(timeout));
 
             if (connect(sock, reinterpret_cast<sockaddr*>(&addr), sizeof(addr)) != SOCKET_ERROR) {
                 // スラッシュ等をエスケープ (URLエンコード相当)
-                std::string escapedPath = data.folderName;
+                std::string escapedPath = folderName;
                 size_t pos = 0;
                 while ((pos = escapedPath.find("/", pos)) != std::string::npos) {
                     escapedPath.replace(pos, 1, "%2F");
-                    pos += 3;
+                    pos += kUrlEncodedSlashLen;
                 }
                 pos = 0;
                 while ((pos = escapedPath.find("\\", pos)) != std::string::npos) {
                     escapedPath.replace(pos, 1, "%2F");
-                    pos += 3;
+                    pos += kUrlEncodedSlashLen;
                 }
 
                 std::string req = std::format(
@@ -916,11 +919,11 @@ void PerformanceReporter::ExecuteDumpThread(DumpData data) {
                     escapedPath
                 );
 
-                send(sock, req.c_str(), (int)req.size(), 0);
-                
+                send(sock, req.c_str(), static_cast<int>(req.size()), 0);
+
                 char recvBuf[128];
                 recv(sock, recvBuf, sizeof(recvBuf), 0);
-                
+
                 isServerNotified = true;
                 std::cout << "[PerformanceReporter] Successfully notified live viewer server." << std::endl;
             }
@@ -932,32 +935,45 @@ void PerformanceReporter::ExecuteDumpThread(DumpData data) {
     // サーバーへ通知できなかった（未起動の）場合のみ、新しくツールをキックする
     if (!isServerNotified) {
         std::cout << "[PerformanceReporter] Viewer server not running. Launching new viewer instance..." << std::endl;
-        
-        std::string targetExe = "";
-        std::string workDir = "";
-        
-        if (std::filesystem::exists("externals/PerformanceViewer/PerformanceViewer.exe")) {
-            targetExe = std::filesystem::absolute("externals/PerformanceViewer/PerformanceViewer.exe").string();
-            workDir = std::filesystem::absolute("externals/PerformanceViewer").string();
-        } else if (std::filesystem::exists("externals/PerformanceViewer/bin/Debug/PerformanceViewer.exe")) {
-            targetExe = std::filesystem::absolute("externals/PerformanceViewer/bin/Debug/PerformanceViewer.exe").string();
-            workDir = std::filesystem::absolute("externals/PerformanceViewer").string();
-        } else if (std::filesystem::exists("externals/PerformanceViewer/bin/Release/PerformanceViewer.exe")) {
-            targetExe = std::filesystem::absolute("externals/PerformanceViewer/bin/Release/PerformanceViewer.exe").string();
-            workDir = std::filesystem::absolute("externals/PerformanceViewer").string();
-        } else if (std::filesystem::exists("PerformanceViewer.exe")) {
-            targetExe = std::filesystem::absolute("PerformanceViewer.exe").string();
-            workDir = std::filesystem::current_path().string();
-        }
-        
-        if (!targetExe.empty()) {
-            ShellExecuteA(NULL, "open", targetExe.c_str(), NULL, workDir.c_str(), SW_SHOW);
-        } else {
-            std::cout << "[PerformanceReporter] PerformanceViewer.exe was not found. Please build the PerformanceViewer project in Visual Studio." << std::endl;
+        LaunchViewerIfInstalled();
+    }
+}
+
+void PerformanceReporter::LaunchViewerIfInstalled() {
+    std::string targetExe = "";
+    std::string workDir = "";
+
+    char modulePathBuf[MAX_PATH];
+    std::string exeDir = "";
+    if (GetModuleFileNameA(NULL, modulePathBuf, MAX_PATH) > 0) {
+        exeDir = std::filesystem::path(modulePathBuf).parent_path().string();
+    }
+
+    const std::vector<std::string> searchPaths = {
+        "externals/PerformanceViewer/PerformanceViewer.exe",
+        "externals/PerformanceViewer/bin/Debug/PerformanceViewer.exe",
+        "externals/PerformanceViewer/bin/Release/PerformanceViewer.exe",
+        "PerformanceViewer.exe",
+        exeDir + "/externals/PerformanceViewer/PerformanceViewer.exe",
+        exeDir + "/externals/PerformanceViewer/bin/Release/PerformanceViewer.exe",
+        exeDir + "/../externals/PerformanceViewer/PerformanceViewer.exe",
+        exeDir + "/../../externals/PerformanceViewer/PerformanceViewer.exe"
+    };
+
+    for (const auto& pathStr : searchPaths) {
+        if (std::filesystem::exists(pathStr)) {
+            targetExe = std::filesystem::absolute(pathStr).string();
+            workDir = std::filesystem::path(targetExe).parent_path().string();
+            break;
         }
     }
 
-    isDumping_ = false;
+    if (!targetExe.empty()) {
+        ShellExecuteA(NULL, "open", targetExe.c_str(), NULL, workDir.c_str(), SW_SHOW);
+    } else {
+        std::cout << "[PerformanceReporter] PerformanceViewer.exe was not found. "
+                  << "Please build the PerformanceViewer project in Visual Studio." << std::endl;
+    }
 }
 
 std::wstring PerformanceReporter::ConvertToWstring(const std::string& str) {
@@ -968,7 +984,11 @@ std::wstring PerformanceReporter::ConvertToWstring(const std::string& str) {
     return wstrTo;
 }
 
-void PerformanceReporter::SaveMp4File(const std::wstring& filePath, const std::vector<std::vector<BYTE>>& rawFrames, UINT width, UINT height) {
+void PerformanceReporter::SaveMp4File(
+    const std::wstring& filePath,
+    const std::vector<std::vector<BYTE>>& rawFrames,
+    UINT width,
+    UINT height) {
     if (rawFrames.empty()) return;
 
     HRESULT hr = MFStartup(MF_VERSION);
@@ -1034,7 +1054,7 @@ void PerformanceReporter::SaveMp4File(const std::wstring& filePath, const std::v
             UINT srcY = height - 1 - y;
             const BYTE* srcRow = frameData.data() + (srcY * width * 4);
             BYTE* dstRow = rgbaBuffer.data() + (y * width * 4);
-            
+
             for (UINT x = 0; x < width; ++x) {
                 UINT srcIdx = x * 4;
                 UINT dstIdx = x * 4;

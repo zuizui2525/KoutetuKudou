@@ -1,6 +1,7 @@
 #include "Engine/Component/Components/RotatorComponent.h"
 #include "Engine/Component/GameObject.h"
 #include <cmath>
+#include <numbers>
 
 #ifdef _USEIMGUI
 #include <imgui.h>
@@ -12,9 +13,10 @@ namespace {
 
     // インスペクター編集用定数
     constexpr float kDragSpeed = 0.01f;
-    constexpr float kRadToDeg = 180.0f / 3.1415926535f;
-    constexpr float kDegToRad = 3.1415926535f / 180.0f;
-    constexpr float kTwoPi = 6.283185307f;
+    constexpr float kPi = std::numbers::pi_v<float>;
+    constexpr float kRadToDeg = 180.0f / kPi;
+    constexpr float kDegToRad = kPi / 180.0f;
+    constexpr float kTwoPi = kPi * 2.0f;
 }
 
 void RotatorComponent::Update() {
@@ -32,9 +34,15 @@ void RotatorComponent::Update() {
     currentRot.z += deltaRot.z;
 
     // 角度のラップ処理（-2π〜2πに収めて数値膨張を抑制）
-    if (std::abs(currentRot.x) > kTwoPi) currentRot.x = std::fmod(currentRot.x, kTwoPi);
-    if (std::abs(currentRot.y) > kTwoPi) currentRot.y = std::fmod(currentRot.y, kTwoPi);
-    if (std::abs(currentRot.z) > kTwoPi) currentRot.z = std::fmod(currentRot.z, kTwoPi);
+    if (std::abs(currentRot.x) > kTwoPi) {
+        currentRot.x = std::fmod(currentRot.x, kTwoPi);
+    }
+    if (std::abs(currentRot.y) > kTwoPi) {
+        currentRot.y = std::fmod(currentRot.y, kTwoPi);
+    }
+    if (std::abs(currentRot.z) > kTwoPi) {
+        currentRot.z = std::fmod(currentRot.z, kTwoPi);
+    }
 
     owner_->SetRotate(currentRot);
 }

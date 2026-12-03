@@ -8,8 +8,10 @@
 #include "Engine/Base/Log/Log.h"
 #include "Engine/Base/Utils/StringUtility.h"
 #include <random>
-#include <imgui.h>
 #include <format>
+#ifdef _USEIMGUI
+#include <imgui.h>
+#endif
 
 EffectManager* EffectManager::GetInstance() {
     static EffectManager instance;
@@ -88,17 +90,17 @@ void EffectManager::RegisterEffect(const EffectSetting& setting) {
     } else {
         particle = std::make_unique<SpriteParticleObject>();
     }
-    
+
     particle->SetSetting(setting);
     particle->Initialize();
     particle->SetEmitterMode(false); // 初期状態はOFF
-    
+
     if (effectMap_.find(setting.name) == effectMap_.end()) {
         effectDrawOrder_.push_back(setting.name);
     }
     effectMap_[setting.name] = std::move(particle);
 
-    Log::Write(std::format(L" ├─ 【エフェクト登録完了】 名前:「{}」 | メッシュタイプ:「{}」 | テクスチャ:「{}」", 
+    Log::Write(std::format(L" ├─ 【エフェクト登録完了】 名前:「{}」 | メッシュタイプ:「{}」 | テクスチャ:「{}」",
         ConvertString(setting.name), ConvertString(setting.meshType), ConvertString(setting.textureName)));
 }
 
@@ -199,14 +201,24 @@ void EffectManager::ImGuiControl(const std::string& name) {
 
                 if (ImGui::CollapsingHeader(effectName.c_str())) {
                     std::string label = "##" + effectName;
-                    
+
                     ImGui::Text("基本設定");
                     int emitMin = setting.emitCountMin;
                     int emitMax = setting.emitCountMax;
-                    if (ImGui::DragInt(("最小放出数" + label).c_str(), &emitMin, 1, kEmitCountMinLimit, kEmitCountMaxLimit)) setting.emitCountMin = emitMin;
-                    if (ImGui::DragInt(("最大放出数" + label).c_str(), &emitMax, 1, kEmitCountMinLimit, kEmitCountMaxLimit)) setting.emitCountMax = emitMax;
-                    ImGui::DragFloat(("最小寿命 (秒)" + label).c_str(), &setting.lifeTimeMin, kFloatDragSpeed, kLifeTimeMinLimit, kLifeTimeMaxLimit);
-                    ImGui::DragFloat(("最大寿命 (秒)" + label).c_str(), &setting.lifeTimeMax, kFloatDragSpeed, kLifeTimeMinLimit, kLifeTimeMaxLimit);
+                    if (ImGui::DragInt(
+                            ("最小放出数" + label).c_str(), &emitMin, 1, kEmitCountMinLimit, kEmitCountMaxLimit)) {
+                        setting.emitCountMin = emitMin;
+                    }
+                    if (ImGui::DragInt(
+                            ("最大放出数" + label).c_str(), &emitMax, 1, kEmitCountMinLimit, kEmitCountMaxLimit)) {
+                        setting.emitCountMax = emitMax;
+                    }
+                    ImGui::DragFloat(
+                        ("最小寿命 (秒)" + label).c_str(), &setting.lifeTimeMin,
+                        kFloatDragSpeed, kLifeTimeMinLimit, kLifeTimeMaxLimit);
+                    ImGui::DragFloat(
+                        ("最大寿命 (秒)" + label).c_str(), &setting.lifeTimeMax,
+                        kFloatDragSpeed, kLifeTimeMinLimit, kLifeTimeMaxLimit);
 
                     ImGui::SeparatorText("トランスフォーム (座標・サイズ・回転)");
                     ImGui::DragFloat3(("位置オフセット" + label).c_str(), &setting.positionOffset.x, kFloatDragSpeed);
@@ -225,7 +237,9 @@ void EffectManager::ImGuiControl(const std::string& name) {
                     ImGui::Checkbox(("ビルボード (常にカメラを向く)" + label).c_str(), &setting.isBillboard);
                     ImGui::Checkbox(("エミッターモード (継続放出)" + label).c_str(), &setting.isEmitter);
                     if (setting.isEmitter) {
-                        ImGui::DragFloat(("放出周期 (秒)" + label).c_str(), &setting.emitFrequency, kFloatDragSpeed, kFreqMinLimit, kFreqMaxLimit);
+                        ImGui::DragFloat(
+                            ("放出周期 (秒)" + label).c_str(), &setting.emitFrequency,
+                            kFloatDragSpeed, kFreqMinLimit, kFreqMaxLimit);
                     }
 
                     ImGui::SeparatorText("カラーグラデーション");

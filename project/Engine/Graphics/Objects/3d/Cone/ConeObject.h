@@ -1,5 +1,4 @@
 #pragma once
-#define _USE_MATH_DEFINES
 #include <cmath>
 #include <cassert>
 #include <wrl.h>
@@ -8,27 +7,35 @@
 #include "Engine/Graphics/Objects/3d/Object3D.h"
 #include "Engine/Math/MathStructs.h"
 
+/// <summary>
+/// 3D円錐プリミティブメッシュを生成・描画するオブジェクトクラス
+/// </summary>
 class ConeObject : public Object3D {
 public:
     ConeObject() = default;
     ~ConeObject() = default;
 
+    /// <summary>円錐メッシュおよび定数バッファを初期化します。</summary>
     void Initialize(int lightingMode = 2);
 
-    // 更新処理
+    /// <summary>パラメータ変更時のメッシュ再生成とWVP行列の更新を行います。</summary>
     void Update();
 
-    // 描画処理
+    /// <summary>指定テクスチャ・環境マップを用いて円錐を描画します。</summary>
     void Draw(const std::string& textureKey = "white", const std::string& envMapKey = "");
 
-    // Getter
+    /// <summary>底面の半径を取得します。</summary>
     float GetRadius() const { return radius_; }
+    /// <summary>円錐の高さを取得します。</summary>
     float GetHeight() const { return height_; }
+    /// <summary>円周の分割数を取得します。</summary>
     uint32_t GetSubdivision() const { return subdivision_; }
 
-    // Setter
+    /// <summary>底面の半径を設定し、次回更新時にメッシュを再生成します。</summary>
     void SetRadius(float radius) { radius_ = radius; needsUpdate_ = true; }
+    /// <summary>円錐の高さを設定し、次回更新時にメッシュを再生成します。</summary>
     void SetHeight(float height) { height_ = height; needsUpdate_ = true; }
+    /// <summary>円周の分割数を設定し、次回更新時にメッシュを再生成します。</summary>
     void SetSubdivision(uint32_t subdiv) { subdivision_ = subdiv; needsUpdate_ = true; }
 
 private:

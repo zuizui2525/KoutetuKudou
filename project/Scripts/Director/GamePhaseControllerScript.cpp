@@ -30,6 +30,8 @@
 #include <imgui.h>
 #endif
 
+REGISTER_SCRIPT(GamePhaseControllerScript)
+
 namespace {
     constexpr float kZero = 0.0f;
     constexpr float kOne = 1.0f;
@@ -38,8 +40,6 @@ namespace {
     constexpr Vector3 kDefaultPlayerForward = { 0.0f, 0.0f, 1.0f };
     constexpr const char* kPlayerObjectName = "Player";
 }
-
-REGISTER_SCRIPT(GamePhaseControllerScript)
 
 GamePhaseControllerScript::GamePhaseControllerScript()
     : ScriptComponent("GamePhaseControllerScript") {
@@ -69,42 +69,51 @@ void GamePhaseControllerScript::Start() {
 }
 
 void GamePhaseControllerScript::ResolveReferences() {
+    auto resolveIfNull = [](auto*& target, auto* candidate) {
+        if (!target && candidate) {
+            target = candidate;
+        }
+    };
+
     if (owner_) {
-        if (!routeMgr_) routeMgr_ = owner_->GetComponent<RouteManagerScript>();
-        if (!spawnMgr_) spawnMgr_ = owner_->GetComponent<EnemySpawnManagerScript>();
-        if (!drawRouteCam_) drawRouteCam_ = owner_->GetComponent<DrawRouteCameraScript>();
-        if (!drawRouteHud_) drawRouteHud_ = owner_->GetComponent<DrawRouteHudScript>();
-        if (!countdownDirector_) countdownDirector_ = owner_->GetComponent<CountdownDirectorScript>();
-        if (!combatHud_) combatHud_ = owner_->GetComponent<CombatHudScript>();
-        if (!upgradeHud_) upgradeHud_ = owner_->GetComponent<UpgradeHudScript>();
-        if (!areaClearCinematic_) areaClearCinematic_ = owner_->GetComponent<AreaClearCinematicScript>();
+        resolveIfNull(routeMgr_, owner_->GetComponent<RouteManagerScript>());
+        resolveIfNull(spawnMgr_, owner_->GetComponent<EnemySpawnManagerScript>());
+        resolveIfNull(drawRouteCam_, owner_->GetComponent<DrawRouteCameraScript>());
+        resolveIfNull(drawRouteHud_, owner_->GetComponent<DrawRouteHudScript>());
+        resolveIfNull(countdownDirector_, owner_->GetComponent<CountdownDirectorScript>());
+        resolveIfNull(combatHud_, owner_->GetComponent<CombatHudScript>());
+        resolveIfNull(upgradeHud_, owner_->GetComponent<UpgradeHudScript>());
+        resolveIfNull(areaClearCinematic_, owner_->GetComponent<AreaClearCinematicScript>());
     }
-    if (!drawRouteCam_) drawRouteCam_ = DrawRouteCameraScript::GetInstance();
-    if (!drawRouteHud_) drawRouteHud_ = DrawRouteHudScript::GetInstance();
-    if (!countdownDirector_) countdownDirector_ = CountdownDirectorScript::GetInstance();
-    if (!combatHud_) combatHud_ = CombatHudScript::GetInstance();
-    if (!upgradeHud_) upgradeHud_ = UpgradeHudScript::GetInstance();
-    if (!areaClearCinematic_) areaClearCinematic_ = AreaClearCinematicScript::GetInstance();
+    resolveIfNull(drawRouteCam_, DrawRouteCameraScript::GetInstance());
+    resolveIfNull(drawRouteHud_, DrawRouteHudScript::GetInstance());
+    resolveIfNull(countdownDirector_, CountdownDirectorScript::GetInstance());
+    resolveIfNull(combatHud_, CombatHudScript::GetInstance());
+    resolveIfNull(upgradeHud_, UpgradeHudScript::GetInstance());
+    resolveIfNull(areaClearCinematic_, AreaClearCinematicScript::GetInstance());
 
     auto* scene = dynamic_cast<Scene*>(SceneManager::GetInstance()->GetCurrentScene());
     if (scene && scene->GetDirector()) {
-        if (!routeMgr_) routeMgr_ = scene->GetDirector()->GetScript<RouteManagerScript>();
-        if (!spawnMgr_) spawnMgr_ = scene->GetDirector()->GetScript<EnemySpawnManagerScript>();
-        if (!drawRouteCam_) drawRouteCam_ = scene->GetDirector()->GetScript<DrawRouteCameraScript>();
-        if (!drawRouteHud_) drawRouteHud_ = scene->GetDirector()->GetScript<DrawRouteHudScript>();
-        if (!countdownDirector_) countdownDirector_ = scene->GetDirector()->GetScript<CountdownDirectorScript>();
-        if (!combatHud_) combatHud_ = scene->GetDirector()->GetScript<CombatHudScript>();
-        if (!upgradeHud_) upgradeHud_ = scene->GetDirector()->GetScript<UpgradeHudScript>();
-        if (!areaClearCinematic_) areaClearCinematic_ = scene->GetDirector()->GetScript<AreaClearCinematicScript>();
+        auto* director = scene->GetDirector();
+        resolveIfNull(routeMgr_, director->GetScript<RouteManagerScript>());
+        resolveIfNull(spawnMgr_, director->GetScript<EnemySpawnManagerScript>());
+        resolveIfNull(drawRouteCam_, director->GetScript<DrawRouteCameraScript>());
+        resolveIfNull(drawRouteHud_, director->GetScript<DrawRouteHudScript>());
+        resolveIfNull(countdownDirector_, director->GetScript<CountdownDirectorScript>());
+        resolveIfNull(combatHud_, director->GetScript<CombatHudScript>());
+        resolveIfNull(upgradeHud_, director->GetScript<UpgradeHudScript>());
+        resolveIfNull(areaClearCinematic_, director->GetScript<AreaClearCinematicScript>());
     }
-    if (scene && (!playerScript_ || !playerGhostVacuumScript_ || !playerHealthScript_ || !playerUpgradeScript_ || !playerGunViewModelScript_)) {
+    const bool needsPlayerRefs = !playerScript_ || !playerGhostVacuumScript_ ||
+                                 !playerHealthScript_ || !playerUpgradeScript_ || !playerGunViewModelScript_;
+    if (scene && needsPlayerRefs) {
         for (const auto& obj : scene->GetGameObjects()) {
             if (obj && (obj->GetName() == kPlayerObjectName || obj->GetComponent<PlayerControllerScript>())) {
-                if (!playerScript_) playerScript_ = obj->GetComponent<PlayerControllerScript>();
-                if (!playerGhostVacuumScript_) playerGhostVacuumScript_ = obj->GetComponent<PlayerGhostVacuumScript>();
-                if (!playerHealthScript_) playerHealthScript_ = obj->GetComponent<PlayerHealthScript>();
-                if (!playerUpgradeScript_) playerUpgradeScript_ = obj->GetComponent<PlayerUpgradeScript>();
-                if (!playerGunViewModelScript_) playerGunViewModelScript_ = obj->GetComponent<PlayerGunViewModelScript>();
+                resolveIfNull(playerScript_, obj->GetComponent<PlayerControllerScript>());
+                resolveIfNull(playerGhostVacuumScript_, obj->GetComponent<PlayerGhostVacuumScript>());
+                resolveIfNull(playerHealthScript_, obj->GetComponent<PlayerHealthScript>());
+                resolveIfNull(playerUpgradeScript_, obj->GetComponent<PlayerUpgradeScript>());
+                resolveIfNull(playerGunViewModelScript_, obj->GetComponent<PlayerGunViewModelScript>());
                 break;
             }
         }
@@ -471,7 +480,13 @@ void GamePhaseControllerScript::OnInspectorGUI() {
     if (playerScript_) {
         playerMoveSpeed_ = playerScript_->GetMoveSpeed();
     }
-    if (ImGui::DragFloat("ルート走行速度##PlayerMoveSpeed", &playerMoveSpeed_, kMoveSpeedDragStep, kMinPlayerMoveSpeed, kMaxPlayerMoveSpeed, "%.3f")) {
+    if (ImGui::DragFloat(
+            "ルート走行速度##PlayerMoveSpeed",
+            &playerMoveSpeed_,
+            kMoveSpeedDragStep,
+            kMinPlayerMoveSpeed,
+            kMaxPlayerMoveSpeed,
+            "%.3f")) {
         if (playerScript_) {
             playerScript_->SetMoveSpeed(playerMoveSpeed_);
         }

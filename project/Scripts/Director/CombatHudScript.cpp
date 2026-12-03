@@ -1,4 +1,5 @@
 #include "Scripts/Director/CombatHudScript.h"
+#include "Scripts/Director/Hud2DUtils.h"
 #include "Scripts/Director/GamePhaseControllerScript.h"
 #include "Scripts/Director/AreaClearCinematicScript.h"
 #include "Scripts/Route/RouteManagerScript.h"
@@ -24,9 +25,12 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <numbers>
 #ifdef _USEIMGUI
 #include <imgui.h>
 #endif
+
+REGISTER_SCRIPT(CombatHudScript)
 
 namespace {
     constexpr float kZero = 0.0f;
@@ -38,8 +42,8 @@ namespace {
     constexpr float kOverlayAlphaThreshold = 0.005f;
     constexpr float kMinRouteDistanceEpsilon = 0.001f;
     constexpr int kTextBufferSize = 64;
-    constexpr int kFontWeightRegular = 0;
-    constexpr int kFontWeightMedium = 1;
+    constexpr int kTextAlignLeft = 0;
+    constexpr int kTextAlignCenter = 1;
 
     // 共通パネル＆テキストカラー
     constexpr Vector4 kDxPanelBgColor = { 14.0f / 255.0f, 18.0f / 255.0f, 28.0f / 255.0f, 230.0f / 255.0f };
@@ -84,8 +88,8 @@ namespace {
     constexpr int kCompassMaxDeg = 180;
     constexpr int kCompassTickStepDeg = 15;
     constexpr int kCompassMajorTickStepDeg = 45;
-    constexpr float kPi = 3.1415926535f;
-    constexpr float kTwoPi = 6.283185307f;
+    constexpr float kPi = std::numbers::pi_v<float>;
+    constexpr float kTwoPi = kPi * kDouble;
     constexpr float kHalfCircleDeg = 180.0f;
     constexpr float kFullCircleDeg = 360.0f;
     constexpr Vector3 kDefaultForwardDir = { 0.0f, 0.0f, 1.0f };
@@ -121,8 +125,6 @@ namespace {
     constexpr const char* kWhiteTextureName = "white";
     constexpr const char* kPlayerObjectName = "Player";
 }
-
-REGISTER_SCRIPT(CombatHudScript)
 
 CombatHudScript::CombatHudScript()
     : ScriptComponent("CombatHudScript") {
@@ -214,17 +216,29 @@ void CombatHudScript::ResolveReferences() {
 
     auto* scene = dynamic_cast<Scene*>(SceneManager::GetInstance()->GetCurrentScene());
     if (scene && scene->GetDirector()) {
-        if (!phaseCtrl_) phaseCtrl_ = scene->GetDirector()->GetScript<GamePhaseControllerScript>();
-        if (!routeMgr_) routeMgr_ = scene->GetDirector()->GetScript<RouteManagerScript>();
-        if (!areaClearCinematic_) areaClearCinematic_ = scene->GetDirector()->GetScript<AreaClearCinematicScript>();
+        if (!phaseCtrl_) {
+            phaseCtrl_ = scene->GetDirector()->GetScript<GamePhaseControllerScript>();
+        }
+        if (!routeMgr_) {
+            routeMgr_ = scene->GetDirector()->GetScript<RouteManagerScript>();
+        }
+        if (!areaClearCinematic_) {
+            areaClearCinematic_ = scene->GetDirector()->GetScript<AreaClearCinematicScript>();
+        }
     }
 
     if (scene && (!playerScript_ || !playerHealthScript_ || !playerWeaponScript_)) {
         for (const auto& obj : scene->GetGameObjects()) {
             if (obj && (obj->GetName() == kPlayerObjectName || obj->GetComponent<PlayerControllerScript>())) {
-                if (!playerScript_) playerScript_ = obj->GetComponent<PlayerControllerScript>();
-                if (!playerHealthScript_) playerHealthScript_ = obj->GetComponent<PlayerHealthScript>();
-                if (!playerWeaponScript_) playerWeaponScript_ = obj->GetComponent<PlayerWeaponScript>();
+                if (!playerScript_) {
+                    playerScript_ = obj->GetComponent<PlayerControllerScript>();
+                }
+                if (!playerHealthScript_) {
+                    playerHealthScript_ = obj->GetComponent<PlayerHealthScript>();
+                }
+                if (!playerWeaponScript_) {
+                    playerWeaponScript_ = obj->GetComponent<PlayerWeaponScript>();
+                }
                 break;
             }
         }
@@ -273,105 +287,51 @@ void CombatHudScript::Init2DObjects() {
     constexpr float kRenderHeight = static_cast<float>(WindowApp::kClientHeight);
 
     // 1. 自機HPパネル用パーツ
-    hudHpBgSprite_ = std::make_unique<SpriteObject>();
-    hudHpBgSprite_->Initialize();
-    SceneHierarchy::GetInstance()->Unregister(hudHpBgSprite_.get());
+    hudHpBgSprite_ = Hud2DUtils::CreateSprite();
     hudHpBgSprite_->SetSize(kHudHpPanelWidth, kHudHpPanelHeight);
     hudHpBgSprite_->GetMaterialData()->color = kDxPanelBgColor;
 
-    hudHpBarBgSprite_ = std::make_unique<SpriteObject>();
-    hudHpBarBgSprite_->Initialize();
-    SceneHierarchy::GetInstance()->Unregister(hudHpBarBgSprite_.get());
+    hudHpBarBgSprite_ = Hud2DUtils::CreateSprite();
     hudHpBarBgSprite_->SetSize(kHudHpPanelWidth - kHudHpBarPadding * kDouble, kHudHpBarHeight);
     hudHpBarBgSprite_->GetMaterialData()->color = kDxHudHpBarBg;
 
-    hudHpBarFillSprite_ = std::make_unique<SpriteObject>();
-    hudHpBarFillSprite_->Initialize();
-    SceneHierarchy::GetInstance()->Unregister(hudHpBarFillSprite_.get());
+    hudHpBarFillSprite_ = Hud2DUtils::CreateSprite();
     hudHpBarFillSprite_->SetSize(kHudHpPanelWidth - kHudHpBarPadding * kDouble, kHudHpBarHeight);
     hudHpBarFillSprite_->GetMaterialData()->color = kDxHpGreen;
 
-    for (int i = 0; i < kBorderCount; ++i) {
-        hudHpBorders_[i] = std::make_unique<Line2DObject>();
-        hudHpBorders_[i]->Initialize();
-        SceneHierarchy::GetInstance()->Unregister(hudHpBorders_[i].get());
-        hudHpBorders_[i]->SetThickness(kHudBorderThickness);
-        hudHpBorders_[i]->GetMaterialData()->color = kDxPanelBorderColor;
-    }
-
-    hudHpTextObj_ = std::make_unique<TextObject2D>();
-    hudHpTextObj_->Initialize();
-    SceneHierarchy::GetInstance()->Unregister(hudHpTextObj_.get());
+    Hud2DUtils::InitBorders(hudHpBorders_, kHudBorderThickness);
+    hudHpTextObj_ = Hud2DUtils::CreateText();
     hudHpTextGen_ = std::make_unique<TextTextureGenerator>();
 
     // 2. 残弾数パネル用パーツ
-    hudAmmoBgSprite_ = std::make_unique<SpriteObject>();
-    hudAmmoBgSprite_->Initialize();
-    SceneHierarchy::GetInstance()->Unregister(hudAmmoBgSprite_.get());
+    hudAmmoBgSprite_ = Hud2DUtils::CreateSprite();
     hudAmmoBgSprite_->SetSize(kHudAmmoPanelWidth, kHudAmmoPanelHeight);
     hudAmmoBgSprite_->GetMaterialData()->color = kDxPanelBgColor;
-
-    for (int i = 0; i < kBorderCount; ++i) {
-        hudAmmoBorders_[i] = std::make_unique<Line2DObject>();
-        hudAmmoBorders_[i]->Initialize();
-        SceneHierarchy::GetInstance()->Unregister(hudAmmoBorders_[i].get());
-        hudAmmoBorders_[i]->SetThickness(kHudBorderThickness);
-        hudAmmoBorders_[i]->GetMaterialData()->color = kDxPanelBorderColor;
-    }
-
-    hudAmmoTextObj_ = std::make_unique<TextObject2D>();
-    hudAmmoTextObj_->Initialize();
-    SceneHierarchy::GetInstance()->Unregister(hudAmmoTextObj_.get());
+    Hud2DUtils::InitBorders(hudAmmoBorders_, kHudBorderThickness);
+    hudAmmoTextObj_ = Hud2DUtils::CreateText();
     hudAmmoTextGen_ = std::make_unique<TextTextureGenerator>();
 
     // 3. エリア進行度パネル用パーツ
-    hudAreaBgSprite_ = std::make_unique<SpriteObject>();
-    hudAreaBgSprite_->Initialize();
-    SceneHierarchy::GetInstance()->Unregister(hudAreaBgSprite_.get());
+    hudAreaBgSprite_ = Hud2DUtils::CreateSprite();
     hudAreaBgSprite_->SetSize(kHudAreaPanelWidth, kHudAreaPanelHeight);
     hudAreaBgSprite_->GetMaterialData()->color = kDxPanelBgColor;
-
-    for (int i = 0; i < kBorderCount; ++i) {
-        hudAreaBorders_[i] = std::make_unique<Line2DObject>();
-        hudAreaBorders_[i]->Initialize();
-        SceneHierarchy::GetInstance()->Unregister(hudAreaBorders_[i].get());
-        hudAreaBorders_[i]->SetThickness(kHudBorderThickness);
-        hudAreaBorders_[i]->GetMaterialData()->color = kDxPanelBorderColor;
-    }
-
-    hudAreaTextObj_ = std::make_unique<TextObject2D>();
-    hudAreaTextObj_->Initialize();
-    SceneHierarchy::GetInstance()->Unregister(hudAreaTextObj_.get());
+    Hud2DUtils::InitBorders(hudAreaBorders_, kHudBorderThickness);
+    hudAreaTextObj_ = Hud2DUtils::CreateText();
     hudAreaTextGen_ = std::make_unique<TextTextureGenerator>();
 
     // 4. 画面上部コンパスHUD（方位バー）用パーツ
-    compassBgSprite_ = std::make_unique<SpriteObject>();
-    compassBgSprite_->Initialize();
-    SceneHierarchy::GetInstance()->Unregister(compassBgSprite_.get());
+    compassBgSprite_ = Hud2DUtils::CreateSprite();
     compassBgSprite_->SetSize(kCompassBarWidth, kCompassBarHeight);
     compassBgSprite_->GetMaterialData()->color = kCompassBgColor;
+    Hud2DUtils::InitBorders(compassBorders_, kCompassBorderThickness);
 
-    for (int i = 0; i < kBorderCount; ++i) {
-        compassBorders_[i] = std::make_unique<Line2DObject>();
-        compassBorders_[i]->Initialize();
-        SceneHierarchy::GetInstance()->Unregister(compassBorders_[i].get());
-        compassBorders_[i]->SetThickness(kCompassBorderThickness);
-        compassBorders_[i]->GetMaterialData()->color = kCompassBorderColor;
-    }
-
-    compassCenterMarker_ = std::make_unique<Line2DObject>();
-    compassCenterMarker_->Initialize();
-    SceneHierarchy::GetInstance()->Unregister(compassCenterMarker_.get());
-    compassCenterMarker_->SetThickness(kCompassCenterMarkerThickness);
+    compassCenterMarker_ = Hud2DUtils::CreateLine(kCompassCenterMarkerThickness);
     compassCenterMarker_->GetMaterialData()->color = kCompassCenterMarkerColor;
 
     compassTickLines_.clear();
     compassTickLines_.reserve(kCompassTickPoolSize);
     for (int i = 0; i < kCompassTickPoolSize; ++i) {
-        auto line = std::make_unique<Line2DObject>();
-        line->Initialize();
-        SceneHierarchy::GetInstance()->Unregister(line.get());
-        line->SetThickness(kCompassTickThickness);
+        auto line = Hud2DUtils::CreateLine(kCompassTickThickness);
         line->GetMaterialData()->color = kCompassTickColor;
         compassTickLines_.push_back(std::move(line));
     }
@@ -394,11 +354,9 @@ void CombatHudScript::Init2DObjects() {
         item.angleDeg = def.angle;
         item.text = def.text;
         item.color = def.color;
-        item.textObj = std::make_unique<TextObject2D>();
-        item.textObj->Initialize();
-        SceneHierarchy::GetInstance()->Unregister(item.textObj.get());
+        item.textObj = Hud2DUtils::CreateText();
         item.textGen = std::make_unique<TextTextureGenerator>();
-        if (item.textGen->Generate(def.text, kUiFontName, kCompassLabelFontSize, kFontWeightMedium, true, false, false)) {
+        if (item.textGen->Generate(def.text, kUiFontName, kCompassLabelFontSize, kTextAlignCenter, true, false, false)) {
             item.textWidth = static_cast<float>(item.textGen->GetWidth());
             item.textHeight = static_cast<float>(item.textGen->GetHeight());
             item.textObj->SetSize(item.textWidth, item.textHeight);
@@ -407,77 +365,46 @@ void CombatHudScript::Init2DObjects() {
     }
 
     // 5. 拘束停止円トラップ警告HUDパーツ
-    restraintPanelBgSprite_ = std::make_unique<SpriteObject>();
-    restraintPanelBgSprite_->Initialize();
-    SceneHierarchy::GetInstance()->Unregister(restraintPanelBgSprite_.get());
+    restraintPanelBgSprite_ = Hud2DUtils::CreateSprite();
     restraintPanelBgSprite_->SetSize(kRestraintPanelWidth, kRestraintPanelHeight);
+    Hud2DUtils::InitBorders(restraintPanelBorders_, kRestraintBorderThickness);
+    Hud2DUtils::InitBorders(restraintScreenEdges_, kRestraintEdgeThickness);
+    restraintBarBgSprite_ = Hud2DUtils::CreateSprite();
+    restraintBarFillSprite_ = Hud2DUtils::CreateSprite();
 
-    for (int i = 0; i < kBorderCount; ++i) {
-        restraintPanelBorders_[i] = std::make_unique<Line2DObject>();
-        restraintPanelBorders_[i]->Initialize();
-        SceneHierarchy::GetInstance()->Unregister(restraintPanelBorders_[i].get());
-        restraintPanelBorders_[i]->SetThickness(kRestraintBorderThickness);
-
-        restraintScreenEdges_[i] = std::make_unique<Line2DObject>();
-        restraintScreenEdges_[i]->Initialize();
-        SceneHierarchy::GetInstance()->Unregister(restraintScreenEdges_[i].get());
-        restraintScreenEdges_[i]->SetThickness(kRestraintEdgeThickness);
-    }
-
-    restraintBarBgSprite_ = std::make_unique<SpriteObject>();
-    restraintBarBgSprite_->Initialize();
-    SceneHierarchy::GetInstance()->Unregister(restraintBarBgSprite_.get());
-
-    restraintBarFillSprite_ = std::make_unique<SpriteObject>();
-    restraintBarFillSprite_->Initialize();
-    SceneHierarchy::GetInstance()->Unregister(restraintBarFillSprite_.get());
-
-    restraintTitleTextObj_ = std::make_unique<TextObject2D>();
-    restraintTitleTextObj_->Initialize();
-    SceneHierarchy::GetInstance()->Unregister(restraintTitleTextObj_.get());
+    restraintTitleTextObj_ = Hud2DUtils::CreateText();
     restraintTitleTextGen_ = std::make_unique<TextTextureGenerator>();
-    if (restraintTitleTextGen_->Generate("! MOVEMENT LOCKED - 拘束中 !", kUiFontName, kRestraintTitleFontSize, kFontWeightRegular, true, false, false)) {
+    if (restraintTitleTextGen_->Generate(
+            "! MOVEMENT LOCKED - 拘束中 !", kUiFontName, kRestraintTitleFontSize, kTextAlignLeft, true, false, false)) {
         cachedRestraintTitleWidth_ = static_cast<float>(restraintTitleTextGen_->GetWidth());
         cachedRestraintTitleHeight_ = static_cast<float>(restraintTitleTextGen_->GetHeight());
         restraintTitleTextObj_->SetSize(cachedRestraintTitleWidth_, cachedRestraintTitleHeight_);
     }
     restraintRushTitleTextGen_ = std::make_unique<TextTextureGenerator>();
-    if (restraintRushTitleTextGen_->Generate("! LOCKED - ENEMY RUSH 周囲警戒 !", kUiFontName, kRestraintTitleFontSize, kFontWeightRegular, true, false, false)) {
+    if (restraintRushTitleTextGen_->Generate(
+            "! LOCKED - ENEMY RUSH 周囲警戒 !", kUiFontName, kRestraintTitleFontSize, kTextAlignLeft, true, false, false)) {
         cachedRestraintRushTitleWidth_ = static_cast<float>(restraintRushTitleTextGen_->GetWidth());
         cachedRestraintRushTitleHeight_ = static_cast<float>(restraintRushTitleTextGen_->GetHeight());
     }
 
-    restraintTimerTextObj_ = std::make_unique<TextObject2D>();
-    restraintTimerTextObj_->Initialize();
-    SceneHierarchy::GetInstance()->Unregister(restraintTimerTextObj_.get());
+    restraintTimerTextObj_ = Hud2DUtils::CreateText();
     restraintTimerTextGen_ = std::make_unique<TextTextureGenerator>();
 
     // 6. HUDポップアップパーツ
-    hudPopupBgSprite_ = std::make_unique<SpriteObject>();
-    hudPopupBgSprite_->Initialize();
-    SceneHierarchy::GetInstance()->Unregister(hudPopupBgSprite_.get());
-
-    hudPopupTextObj_ = std::make_unique<TextObject2D>();
-    hudPopupTextObj_->Initialize();
-    SceneHierarchy::GetInstance()->Unregister(hudPopupTextObj_.get());
+    hudPopupBgSprite_ = Hud2DUtils::CreateSprite();
+    hudPopupTextObj_ = Hud2DUtils::CreateText();
     hudPopupTextGen_ = std::make_unique<TextTextureGenerator>();
 
     // 7. 全画面オーバーレイ用スプライト（建物スモーク・白フラッシュ・新エリア明転黒フェードイン）
-    buildingBlindSprite_ = std::make_unique<SpriteObject>();
-    buildingBlindSprite_->Initialize();
-    SceneHierarchy::GetInstance()->Unregister(buildingBlindSprite_.get());
+    buildingBlindSprite_ = Hud2DUtils::CreateSprite();
     buildingBlindSprite_->SetSize(kRenderWidth, kRenderHeight);
     buildingBlindSprite_->GetMaterialData()->color = kBuildingSmokeRgb;
 
-    flashSprite_ = std::make_unique<SpriteObject>();
-    flashSprite_->Initialize();
-    SceneHierarchy::GetInstance()->Unregister(flashSprite_.get());
+    flashSprite_ = Hud2DUtils::CreateSprite();
     flashSprite_->SetSize(kRenderWidth, kRenderHeight);
     flashSprite_->GetMaterialData()->color = kWhiteRgb;
 
-    transitionBlackSprite_ = std::make_unique<SpriteObject>();
-    transitionBlackSprite_->Initialize();
-    SceneHierarchy::GetInstance()->Unregister(transitionBlackSprite_.get());
+    transitionBlackSprite_ = Hud2DUtils::CreateSprite();
     transitionBlackSprite_->SetSize(kRenderWidth, kRenderHeight);
     transitionBlackSprite_->GetMaterialData()->color = kBlackRgb;
 
@@ -490,72 +417,53 @@ void CombatHudScript::RenderPlayHUDDirectX() {
     constexpr float kRenderWidth = static_cast<float>(WindowApp::kClientWidth);
     constexpr float kRenderHeight = static_cast<float>(WindowApp::kClientHeight);
 
-    // 1. 自機HPパネル描画（画面左下）
-    float hpPanelX = kHudHpMarginLeft;
-    float hpPanelY = kRenderHeight - kHudHpMarginBottom - kHudHpPanelHeight;
+    RenderHpPanelDirectX(kRenderHeight);
+    RenderAmmoPanelDirectX(kRenderWidth, kRenderHeight);
+    RenderAreaPanelDirectX(kRenderWidth);
 
-    hudHpBgSprite_->SetPosition({ hpPanelX, hpPanelY, kZero });
-    hudHpBgSprite_->SetSize(kHudHpPanelWidth, kHudHpPanelHeight);
-    hudHpBgSprite_->GetMaterialData()->color = kDxPanelBgColor;
-    hudHpBgSprite_->Update();
-    hudHpBgSprite_->Draw(kWhiteTextureName, true);
-
-    hudHpBorders_[0]->SetPoints({ hpPanelX, hpPanelY }, { hpPanelX + kHudHpPanelWidth, hpPanelY });
-    hudHpBorders_[1]->SetPoints({ hpPanelX, hpPanelY + kHudHpPanelHeight }, { hpPanelX + kHudHpPanelWidth, hpPanelY + kHudHpPanelHeight });
-    hudHpBorders_[2]->SetPoints({ hpPanelX, hpPanelY }, { hpPanelX, hpPanelY + kHudHpPanelHeight });
-    hudHpBorders_[3]->SetPoints({ hpPanelX + kHudHpPanelWidth, hpPanelY }, { hpPanelX + kHudHpPanelWidth, hpPanelY + kHudHpPanelHeight });
-    for (int i = 0; i < kBorderCount; ++i) {
-        hudHpBorders_[i]->Update();
-        hudHpBorders_[i]->Draw(kWhiteTextureName, true);
+    if (isCompassEnabled_) {
+        RenderCompassDirectX();
     }
+}
+
+void CombatHudScript::RenderHpPanelDirectX(float renderHeight) {
+    float hpPanelX = kHudHpMarginLeft;
+    float hpPanelY = renderHeight - kHudHpMarginBottom - kHudHpPanelHeight;
+
+    Hud2DUtils::DrawSprite(hudHpBgSprite_.get(), hpPanelX, hpPanelY, kHudHpPanelWidth, kHudHpPanelHeight, kDxPanelBgColor);
+    Hud2DUtils::DrawBorders(hudHpBorders_, hpPanelX, hpPanelY, kHudHpPanelWidth, kHudHpPanelHeight, kDxPanelBorderColor);
 
     float barX = hpPanelX + kHudHpBarPadding;
     float barY = hpPanelY + kHudHpPanelHeight - kHudHpBarPadding - kHudHpBarHeight;
     float barFullWidth = kHudHpPanelWidth - kHudHpBarPadding * kDouble;
-    hudHpBarBgSprite_->SetPosition({ barX, barY, kZero });
-    hudHpBarBgSprite_->SetSize(barFullWidth, kHudHpBarHeight);
-    hudHpBarBgSprite_->Update();
-    hudHpBarBgSprite_->Draw(kWhiteTextureName, true);
+    Hud2DUtils::DrawSprite(hudHpBarBgSprite_.get(), barX, barY, barFullWidth, kHudHpBarHeight, kDxHudHpBarBg);
 
     int hp = playerHealthScript_ ? playerHealthScript_->GetHp() : 0;
     int maxHp = playerHealthScript_ ? playerHealthScript_->GetMaxHp() : 0;
     float hpRatio = (maxHp > 0) ? std::clamp(static_cast<float>(hp) / static_cast<float>(maxHp), kZero, kOne) : kZero;
     float barCurrentWidth = barFullWidth * hpRatio;
     if (barCurrentWidth > kZero) {
-        hudHpBarFillSprite_->SetPosition({ barX, barY, kZero });
-        hudHpBarFillSprite_->SetSize(barCurrentWidth, kHudHpBarHeight);
-        Vector4 hpColor = (hpRatio > kHpHighRatioThreshold) ? kDxHpGreen : ((hpRatio > kHpMidRatioThreshold) ? kDxHpYellow : kDxHpRed);
-        hudHpBarFillSprite_->GetMaterialData()->color = hpColor;
-        hudHpBarFillSprite_->Update();
-        hudHpBarFillSprite_->Draw(kWhiteTextureName, true);
+        Vector4 hpColor = (hpRatio > kHpHighRatioThreshold)
+            ? kDxHpGreen
+            : ((hpRatio > kHpMidRatioThreshold) ? kDxHpYellow : kDxHpRed);
+        Hud2DUtils::DrawSprite(hudHpBarFillSprite_.get(), barX, barY, barCurrentWidth, kHudHpBarHeight, hpColor);
     }
 
-    if (hudHpTextGen_->Generate("HP", kUiFontName, kHpLabelFontSize, kFontWeightRegular, true, false, false)) {
+    if (hudHpTextGen_->Generate("HP", kUiFontName, kHpLabelFontSize, kTextAlignLeft, true, false, false)) {
         hudHpTextObj_->SetSize(static_cast<float>(hudHpTextGen_->GetWidth()), static_cast<float>(hudHpTextGen_->GetHeight()));
     }
     hudHpTextObj_->SetPosition({ barX, hpPanelY + kHpLabelOffsetY, kZero });
     hudHpTextObj_->SetColor(kDxTextColor);
     hudHpTextObj_->Update();
     hudHpTextObj_->Draw(hudHpTextGen_->GetGpuHandle(), true);
+}
 
-    // 2. 残弾数パネル描画（画面右下）
-    float ammoPanelX = kRenderWidth - kHudAmmoMarginRight - kHudAmmoPanelWidth;
-    float ammoPanelY = kRenderHeight - kHudAmmoMarginBottom - kHudAmmoPanelHeight;
+void CombatHudScript::RenderAmmoPanelDirectX(float renderWidth, float renderHeight) {
+    float ammoPanelX = renderWidth - kHudAmmoMarginRight - kHudAmmoPanelWidth;
+    float ammoPanelY = renderHeight - kHudAmmoMarginBottom - kHudAmmoPanelHeight;
 
-    hudAmmoBgSprite_->SetPosition({ ammoPanelX, ammoPanelY, kZero });
-    hudAmmoBgSprite_->SetSize(kHudAmmoPanelWidth, kHudAmmoPanelHeight);
-    hudAmmoBgSprite_->GetMaterialData()->color = kDxPanelBgColor;
-    hudAmmoBgSprite_->Update();
-    hudAmmoBgSprite_->Draw(kWhiteTextureName, true);
-
-    hudAmmoBorders_[0]->SetPoints({ ammoPanelX, ammoPanelY }, { ammoPanelX + kHudAmmoPanelWidth, ammoPanelY });
-    hudAmmoBorders_[1]->SetPoints({ ammoPanelX, ammoPanelY + kHudAmmoPanelHeight }, { ammoPanelX + kHudAmmoPanelWidth, ammoPanelY + kHudAmmoPanelHeight });
-    hudAmmoBorders_[2]->SetPoints({ ammoPanelX, ammoPanelY }, { ammoPanelX, ammoPanelY + kHudAmmoPanelHeight });
-    hudAmmoBorders_[3]->SetPoints({ ammoPanelX + kHudAmmoPanelWidth, ammoPanelY }, { ammoPanelX + kHudAmmoPanelWidth, ammoPanelY + kHudAmmoPanelHeight });
-    for (int i = 0; i < kBorderCount; ++i) {
-        hudAmmoBorders_[i]->Update();
-        hudAmmoBorders_[i]->Draw(kWhiteTextureName, true);
-    }
+    Hud2DUtils::DrawSprite(hudAmmoBgSprite_.get(), ammoPanelX, ammoPanelY, kHudAmmoPanelWidth, kHudAmmoPanelHeight, kDxPanelBgColor);
+    Hud2DUtils::DrawBorders(hudAmmoBorders_, ammoPanelX, ammoPanelY, kHudAmmoPanelWidth, kHudAmmoPanelHeight, kDxPanelBorderColor);
 
     bool isReloading = playerWeaponScript_ ? playerWeaponScript_->IsReloading() : false;
     int ammo = playerWeaponScript_ ? playerWeaponScript_->GetAmmo() : 0;
@@ -566,7 +474,9 @@ void CombatHudScript::RenderPlayHUDDirectX() {
     if (isReloading) {
         int rTimer = playerWeaponScript_ ? playerWeaponScript_->GetReloadTimer() : 0;
         int rDuration = playerWeaponScript_ ? playerWeaponScript_->GetReloadDuration() : 0;
-        float reloadProgress = (rDuration > 0) ? std::clamp(kOne - static_cast<float>(rTimer) / static_cast<float>(rDuration), kZero, kOne) : kZero;
+        float reloadProgress = (rDuration > 0)
+            ? std::clamp(kOne - static_cast<float>(rTimer) / static_cast<float>(rDuration), kZero, kOne)
+            : kZero;
         int reloadPercent = static_cast<int>(reloadProgress * kPercentScale);
         snprintf(ammoBuf, sizeof(ammoBuf), "RELOADING... %d%%", reloadPercent);
         float blink = kBlinkBase + kBlinkAmp * std::sin(hudBlinkTimer_ * kReloadBlinkFreq);
@@ -580,34 +490,17 @@ void CombatHudScript::RenderPlayHUDDirectX() {
         ammoColor = (ammo <= kAmmoLowAlertThreshold) ? kDxAmmoAlert : kDxTextColor;
     }
 
-    if (hudAmmoTextGen_->Generate(ammoBuf, kUiFontName, kAmmoFontSize, kFontWeightMedium, true, false, false)) {
-        hudAmmoTextObj_->SetSize(static_cast<float>(hudAmmoTextGen_->GetWidth()), static_cast<float>(hudAmmoTextGen_->GetHeight()));
-    }
-    float ammoTextX = ammoPanelX + (kHudAmmoPanelWidth - hudAmmoTextGen_->GetWidth()) * kHalf;
-    float ammoTextY = ammoPanelY + (kHudAmmoPanelHeight - hudAmmoTextGen_->GetHeight()) * kHalf;
-    hudAmmoTextObj_->SetPosition({ ammoTextX, ammoTextY, kZero });
-    hudAmmoTextObj_->SetColor(ammoColor);
-    hudAmmoTextObj_->Update();
-    hudAmmoTextObj_->Draw(hudAmmoTextGen_->GetGpuHandle(), true);
+    Hud2DUtils::DrawTextCentered(
+        hudAmmoTextObj_.get(), hudAmmoTextGen_.get(), ammoBuf, kUiFontName, kAmmoFontSize,
+        ammoPanelX, ammoPanelY, kHudAmmoPanelWidth, kHudAmmoPanelHeight, ammoColor);
+}
 
-    // 3. エリア進行度パネル描画（画面上部中央）
-    float areaPanelX = (kRenderWidth - kHudAreaPanelWidth) * kHalf;
+void CombatHudScript::RenderAreaPanelDirectX(float renderWidth) {
+    float areaPanelX = (renderWidth - kHudAreaPanelWidth) * kHalf;
     float areaPanelY = isCompassEnabled_ ? (kCompassBarY + kCompassBarHeight + kHudAreaBelowCompassGap) : kHudAreaMarginTop;
 
-    hudAreaBgSprite_->SetPosition({ areaPanelX, areaPanelY, kZero });
-    hudAreaBgSprite_->SetSize(kHudAreaPanelWidth, kHudAreaPanelHeight);
-    hudAreaBgSprite_->GetMaterialData()->color = kDxPanelBgColor;
-    hudAreaBgSprite_->Update();
-    hudAreaBgSprite_->Draw(kWhiteTextureName, true);
-
-    hudAreaBorders_[0]->SetPoints({ areaPanelX, areaPanelY }, { areaPanelX + kHudAreaPanelWidth, areaPanelY });
-    hudAreaBorders_[1]->SetPoints({ areaPanelX, areaPanelY + kHudAreaPanelHeight }, { areaPanelX + kHudAreaPanelWidth, areaPanelY + kHudAreaPanelHeight });
-    hudAreaBorders_[2]->SetPoints({ areaPanelX, areaPanelY }, { areaPanelX, areaPanelY + kHudAreaPanelHeight });
-    hudAreaBorders_[3]->SetPoints({ areaPanelX + kHudAreaPanelWidth, areaPanelY }, { areaPanelX + kHudAreaPanelWidth, areaPanelY + kHudAreaPanelHeight });
-    for (int i = 0; i < kBorderCount; ++i) {
-        hudAreaBorders_[i]->Update();
-        hudAreaBorders_[i]->Draw(kWhiteTextureName, true);
-    }
+    Hud2DUtils::DrawSprite(hudAreaBgSprite_.get(), areaPanelX, areaPanelY, kHudAreaPanelWidth, kHudAreaPanelHeight, kDxPanelBgColor);
+    Hud2DUtils::DrawBorders(hudAreaBorders_, areaPanelX, areaPanelY, kHudAreaPanelWidth, kHudAreaPanelHeight, kDxPanelBorderColor);
 
     float totalLen = routeMgr_ ? routeMgr_->GetTotalDistance() : kZero;
     float progress = (totalLen > kMinRouteDistanceEpsilon)
@@ -615,20 +508,10 @@ void CombatHudScript::RenderPlayHUDDirectX() {
         : kZero;
     char areaBuf[kTextBufferSize];
     snprintf(areaBuf, sizeof(areaBuf), "AREA %d/%d  [ %3.0f%% ]", phaseCtrl_->GetCurrentArea() + 1, phaseCtrl_->GetMaxAreas(), progress);
-    if (hudAreaTextGen_->Generate(areaBuf, kUiFontName, kAreaFontSize, kFontWeightMedium, true, false, false)) {
-        hudAreaTextObj_->SetSize(static_cast<float>(hudAreaTextGen_->GetWidth()), static_cast<float>(hudAreaTextGen_->GetHeight()));
-    }
-    float areaTextX = areaPanelX + (kHudAreaPanelWidth - hudAreaTextGen_->GetWidth()) * kHalf;
-    float areaTextY = areaPanelY + (kHudAreaPanelHeight - hudAreaTextGen_->GetHeight()) * kHalf;
-    hudAreaTextObj_->SetPosition({ areaTextX, areaTextY, kZero });
-    hudAreaTextObj_->SetColor(kDxTextColor);
-    hudAreaTextObj_->Update();
-    hudAreaTextObj_->Draw(hudAreaTextGen_->GetGpuHandle(), true);
 
-    // 4. 画面上部コンパスHUD（方位バー）の描画
-    if (isCompassEnabled_) {
-        RenderCompassDirectX();
-    }
+    Hud2DUtils::DrawTextCentered(
+        hudAreaTextObj_.get(), hudAreaTextGen_.get(), areaBuf, kUiFontName, kAreaFontSize,
+        areaPanelX, areaPanelY, kHudAreaPanelWidth, kHudAreaPanelHeight, kDxTextColor);
 }
 
 void CombatHudScript::RenderCompassDirectX() {
@@ -652,23 +535,8 @@ void CombatHudScript::RenderCompassDirectX() {
     float barTop = kCompassBarY;
     float barBottom = barTop + kCompassBarHeight;
 
-    if (compassBgSprite_) {
-        compassBgSprite_->SetPosition({ barLeft, barTop, kZero });
-        compassBgSprite_->SetSize(kCompassBarWidth, kCompassBarHeight);
-        compassBgSprite_->Update();
-        compassBgSprite_->Draw(kWhiteTextureName, true);
-    }
-
-    if (compassBorders_[0]) {
-        compassBorders_[0]->SetPoints({ barLeft, barTop }, { barRight, barTop });
-        compassBorders_[1]->SetPoints({ barLeft, barBottom }, { barRight, barBottom });
-        compassBorders_[2]->SetPoints({ barLeft, barTop }, { barLeft, barBottom });
-        compassBorders_[3]->SetPoints({ barRight, barTop }, { barRight, barBottom });
-        for (int i = 0; i < kBorderCount; ++i) {
-            compassBorders_[i]->Update();
-            compassBorders_[i]->Draw(kWhiteTextureName, true);
-        }
-    }
+    Hud2DUtils::DrawSprite(compassBgSprite_.get(), barLeft, barTop, kCompassBarWidth, kCompassBarHeight, kCompassBgColor);
+    Hud2DUtils::DrawBorders(compassBorders_, barLeft, barTop, kCompassBarWidth, kCompassBarHeight, kCompassBorderColor);
 
     float pxPerDegree = kCompassBarWidth / kCompassFovDegrees;
     size_t tickIndex = 0;
@@ -725,37 +593,22 @@ void CombatHudScript::RenderRestraintWarningDirectX() {
     // 1. 画面四辺のパルス警告フレーム
     Vector4 edgeColor = kDxRestraintEdgeColor;
     edgeColor.w *= pulse;
-    restraintScreenEdges_[0]->SetPoints({ kRestraintEdgeInset, kRestraintEdgeInset }, { kRenderWidth - kRestraintEdgeInset, kRestraintEdgeInset });
-    restraintScreenEdges_[1]->SetPoints({ kRestraintEdgeInset, kRenderHeight - kRestraintEdgeInset }, { kRenderWidth - kRestraintEdgeInset, kRenderHeight - kRestraintEdgeInset });
-    restraintScreenEdges_[2]->SetPoints({ kRestraintEdgeInset, kRestraintEdgeInset }, { kRestraintEdgeInset, kRenderHeight - kRestraintEdgeInset });
-    restraintScreenEdges_[3]->SetPoints({ kRenderWidth - kRestraintEdgeInset, kRestraintEdgeInset }, { kRenderWidth - kRestraintEdgeInset, kRenderHeight - kRestraintEdgeInset });
-    for (int i = 0; i < kBorderCount; ++i) {
-        restraintScreenEdges_[i]->GetMaterialData()->color = edgeColor;
-        restraintScreenEdges_[i]->Update();
-        restraintScreenEdges_[i]->Draw(kWhiteTextureName, true);
-    }
+    Hud2DUtils::DrawBorders(
+        restraintScreenEdges_,
+        kRestraintEdgeInset,
+        kRestraintEdgeInset,
+        kRenderWidth - kRestraintEdgeInset * kDouble,
+        kRenderHeight - kRestraintEdgeInset * kDouble,
+        edgeColor);
 
     // 2. 画面上部中央の警告パネル背景＆点滅枠線
     float panelX = (kRenderWidth - kRestraintPanelWidth) * kHalf;
     float panelY = kRestraintPanelTopMargin;
-
-    restraintPanelBgSprite_->SetPosition({ panelX, panelY, kZero });
-    restraintPanelBgSprite_->SetSize(kRestraintPanelWidth, kRestraintPanelHeight);
-    restraintPanelBgSprite_->GetMaterialData()->color = kDxRestraintBgColor;
-    restraintPanelBgSprite_->Update();
-    restraintPanelBgSprite_->Draw(kWhiteTextureName, true);
+    Hud2DUtils::DrawSprite(restraintPanelBgSprite_.get(), panelX, panelY, kRestraintPanelWidth, kRestraintPanelHeight, kDxRestraintBgColor);
 
     Vector4 borderColor = kDxRestraintBorderColor;
     borderColor.w *= pulse;
-    restraintPanelBorders_[0]->SetPoints({ panelX, panelY }, { panelX + kRestraintPanelWidth, panelY });
-    restraintPanelBorders_[1]->SetPoints({ panelX, panelY + kRestraintPanelHeight }, { panelX + kRestraintPanelWidth, panelY + kRestraintPanelHeight });
-    restraintPanelBorders_[2]->SetPoints({ panelX, panelY }, { panelX, panelY + kRestraintPanelHeight });
-    restraintPanelBorders_[3]->SetPoints({ panelX + kRestraintPanelWidth, panelY }, { panelX + kRestraintPanelWidth, panelY + kRestraintPanelHeight });
-    for (int i = 0; i < kBorderCount; ++i) {
-        restraintPanelBorders_[i]->GetMaterialData()->color = borderColor;
-        restraintPanelBorders_[i]->Update();
-        restraintPanelBorders_[i]->Draw(kWhiteTextureName, true);
-    }
+    Hud2DUtils::DrawBorders(restraintPanelBorders_, panelX, panelY, kRestraintPanelWidth, kRestraintPanelHeight, borderColor);
 
     // 3. 警告タイトルテキスト
     bool isRushActive = phaseCtrl_->IsRestraintRushActive();
@@ -784,7 +637,7 @@ void CombatHudScript::RenderRestraintWarningDirectX() {
         std::string timerStr(timerBuf);
 
         if (timerStr != lastRenderedRestraintTimerText_) {
-            if (restraintTimerTextGen_->Generate(timerStr, kUiFontName, kRestraintTimerFontSize, kFontWeightRegular, true, false, false)) {
+            if (restraintTimerTextGen_->Generate(timerStr, kUiFontName, kRestraintTimerFontSize, kTextAlignLeft, true, false, false)) {
                 cachedRestraintTimerWidth_ = static_cast<float>(restraintTimerTextGen_->GetWidth());
                 cachedRestraintTimerHeight_ = static_cast<float>(restraintTimerTextGen_->GetHeight());
                 restraintTimerTextObj_->SetSize(cachedRestraintTimerWidth_, cachedRestraintTimerHeight_);
@@ -836,7 +689,7 @@ void CombatHudScript::RenderHudPopupDirectX() {
         : kOne;
     float popupY = kHudPopupBaseY - progress * kHudPopupRiseDist;
 
-    hudPopupTextGen_->Generate(hudPopupText_, kUiFontName, kPopupFontSize, kFontWeightMedium, true, false, false);
+    hudPopupTextGen_->Generate(hudPopupText_, kUiFontName, kPopupFontSize, kTextAlignCenter, true, false, false);
     float tw = static_cast<float>(hudPopupTextGen_->GetWidth());
     float th = static_cast<float>(hudPopupTextGen_->GetHeight());
 
@@ -868,11 +721,8 @@ void CombatHudScript::RenderScreenOverlaysDirectX() {
     // 1. 建物突入時の視界悪化スモーク
     float buildingBlindAlpha = phaseCtrl_->GetBuildingBlindAlpha();
     if (buildingBlindSprite_ && buildingBlindAlpha > kOverlayAlphaThreshold) {
-        buildingBlindSprite_->SetPosition({ kZero, kZero, kZero });
-        buildingBlindSprite_->SetSize(kRenderWidth, kRenderHeight);
-        buildingBlindSprite_->GetMaterialData()->color = { kBuildingSmokeRgb.x, kBuildingSmokeRgb.y, kBuildingSmokeRgb.z, buildingBlindAlpha };
-        buildingBlindSprite_->Update();
-        buildingBlindSprite_->Draw(kWhiteTextureName, true);
+        const Vector4 smokeColor = { kBuildingSmokeRgb.x, kBuildingSmokeRgb.y, kBuildingSmokeRgb.z, buildingBlindAlpha };
+        Hud2DUtils::DrawSprite(buildingBlindSprite_.get(), kZero, kZero, kRenderWidth, kRenderHeight, smokeColor);
     }
 
     // 2. 発進・強化祝福の白フラッシュ

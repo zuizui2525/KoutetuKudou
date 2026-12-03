@@ -83,28 +83,36 @@ void SpriteRendererComponent::RecreateShapeObject() {
         spriteObject_ = std::make_unique<SpriteObject>();
         spriteObject_->Initialize();
         spriteObject_->SetSize(size_.x, size_.y);
-        if (auto* mat = spriteObject_->GetMaterialData()) mat->color = color_;
+        if (auto* mat = spriteObject_->GetMaterialData()) {
+            mat->color = color_;
+        }
         SceneHierarchy::GetInstance()->Unregister(spriteObject_.get());
         break;
     case ShapeType::Triangle:
         triangleObject_ = std::make_unique<Triangle2DObject>();
         triangleObject_->Initialize();
         triangleObject_->SetSize(size_.x, size_.y);
-        if (auto* mat = triangleObject_->GetMaterialData()) mat->color = color_;
+        if (auto* mat = triangleObject_->GetMaterialData()) {
+            mat->color = color_;
+        }
         SceneHierarchy::GetInstance()->Unregister(triangleObject_.get());
         break;
     case ShapeType::Circle:
         circleObject_ = std::make_unique<Circle2DObject>();
         circleObject_->Initialize();
         circleObject_->SetRadius(radius_);
-        if (auto* mat = circleObject_->GetMaterialData()) mat->color = color_;
+        if (auto* mat = circleObject_->GetMaterialData()) {
+            mat->color = color_;
+        }
         SceneHierarchy::GetInstance()->Unregister(circleObject_.get());
         break;
     case ShapeType::Ring:
         ringObject_ = std::make_unique<Ring2DObject>();
         ringObject_->Initialize();
         ringObject_->SetRadii(radius_, innerRadius_);
-        if (auto* mat = ringObject_->GetMaterialData()) mat->color = color_;
+        if (auto* mat = ringObject_->GetMaterialData()) {
+            mat->color = color_;
+        }
         SceneHierarchy::GetInstance()->Unregister(ringObject_.get());
         break;
     case ShapeType::Line:
@@ -112,7 +120,9 @@ void SpriteRendererComponent::RecreateShapeObject() {
         lineObject_->Initialize();
         lineObject_->SetPoints(lineStart_, lineEnd_);
         lineObject_->SetThickness(lineThickness_);
-        if (auto* mat = lineObject_->GetMaterialData()) mat->color = color_;
+        if (auto* mat = lineObject_->GetMaterialData()) {
+            mat->color = color_;
+        }
         SceneHierarchy::GetInstance()->Unregister(lineObject_.get());
         break;
     }
@@ -169,19 +179,29 @@ void SpriteRendererComponent::SetLineThickness(float thickness) {
 void SpriteRendererComponent::SetColor(const Vector4& color) {
     color_ = color;
     if (spriteObject_) {
-        if (auto* mat = spriteObject_->GetMaterialData()) mat->color = color_;
+        if (auto* mat = spriteObject_->GetMaterialData()) {
+            mat->color = color_;
+        }
     }
     if (triangleObject_) {
-        if (auto* mat = triangleObject_->GetMaterialData()) mat->color = color_;
+        if (auto* mat = triangleObject_->GetMaterialData()) {
+            mat->color = color_;
+        }
     }
     if (circleObject_) {
-        if (auto* mat = circleObject_->GetMaterialData()) mat->color = color_;
+        if (auto* mat = circleObject_->GetMaterialData()) {
+            mat->color = color_;
+        }
     }
     if (ringObject_) {
-        if (auto* mat = ringObject_->GetMaterialData()) mat->color = color_;
+        if (auto* mat = ringObject_->GetMaterialData()) {
+            mat->color = color_;
+        }
     }
     if (lineObject_) {
-        if (auto* mat = lineObject_->GetMaterialData()) mat->color = color_;
+        if (auto* mat = lineObject_->GetMaterialData()) {
+            mat->color = color_;
+        }
     }
 }
 
@@ -189,7 +209,11 @@ void SpriteRendererComponent::Update() {
     if (!owner_) return;
     const auto& tr = owner_->GetTransform();
     Transform combinedTr{};
-    combinedTr.translate = { tr.translate.x + offset_.translate.x, tr.translate.y + offset_.translate.y, tr.translate.z + offset_.translate.z };
+    combinedTr.translate = {
+        tr.translate.x + offset_.translate.x,
+        tr.translate.y + offset_.translate.y,
+        tr.translate.z + offset_.translate.z
+    };
     combinedTr.rotate = { tr.rotate.x + offset_.rotate.x, tr.rotate.y + offset_.rotate.y, tr.rotate.z + offset_.rotate.z };
     combinedTr.scale = { tr.scale.x * offset_.scale.x, tr.scale.y * offset_.scale.y, tr.scale.z * offset_.scale.z };
     bool vis = owner_->IsVisible() && isActive_;
@@ -221,7 +245,11 @@ void SpriteRendererComponent::Draw2D() {
     if (!isActive_ || !owner_ || !owner_->IsVisible()) return;
     const auto& tr = owner_->GetTransform();
     Transform combinedTr{};
-    combinedTr.translate = { tr.translate.x + offset_.translate.x, tr.translate.y + offset_.translate.y, tr.translate.z + offset_.translate.z };
+    combinedTr.translate = {
+        tr.translate.x + offset_.translate.x,
+        tr.translate.y + offset_.translate.y,
+        tr.translate.z + offset_.translate.z
+    };
     combinedTr.rotate = { tr.rotate.x + offset_.rotate.x, tr.rotate.y + offset_.rotate.y, tr.rotate.z + offset_.rotate.z };
     combinedTr.scale = { tr.scale.x * offset_.scale.x, tr.scale.y * offset_.scale.y, tr.scale.z * offset_.scale.z };
 

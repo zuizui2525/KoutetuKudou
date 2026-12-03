@@ -417,7 +417,9 @@ void RestraintTrapScript::OnInspectorGUI() {
     if (IsTriggerRushOnActivate()) {
         ImGui::Checkbox("敵数から拘束時間を自動算出 (敵1体につき秒数指定)", &autoCalcDurationByEnemyCount_);
         if (autoCalcDurationByEnemyCount_) {
-            if (ImGui::SliderFloat("敵1体あたりの拘束時間 (秒)", &durationPerEnemySec_, kMinDurationPerEnemySec, kMaxDurationPerEnemySec, "%.1f 秒/体")) {
+            if (ImGui::SliderFloat(
+                    "敵1体あたりの拘束時間 (秒)",
+                    &durationPerEnemySec_, kMinDurationPerEnemySec, kMaxDurationPerEnemySec, "%.1f 秒/体")) {
                 SetDurationPerEnemySec(durationPerEnemySec_);
             }
             restraintDurationSec_ = GetEffectiveRestraintDurationSec();

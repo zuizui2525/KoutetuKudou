@@ -32,6 +32,9 @@ public:
     void Draw2D() override;
     void OnInspectorGUI() override;
 
+    /// <summary>
+    /// シーン上でアクティブな CombatHudScript のインスタンスを取得します。
+    /// </summary>
     static CombatHudScript* GetInstance() { return sInstance_; }
 
     /// <summary>
@@ -59,7 +62,14 @@ public:
     /// </summary>
     void ResetForPlay();
 
+    /// <summary>
+    /// 画面上部のコンパスHUD（方位バー）が有効であるかを取得します。
+    /// </summary>
     bool IsCompassEnabled() const { return isCompassEnabled_; }
+
+    /// <summary>
+    /// 画面上部のコンパスHUD（方位バー）の表示有無を設定します。
+    /// </summary>
     void SetCompassEnabled(bool enabled) { isCompassEnabled_ = enabled; }
 
 private:
@@ -77,6 +87,21 @@ private:
     /// 走行戦闘中にHPバー、残弾数、エリア進行度および上部コンパスを描画します。
     /// </summary>
     void RenderPlayHUDDirectX();
+
+    /// <summary>
+    /// 画面左下の自機HPパネルおよびHPバーを描画します。
+    /// </summary>
+    void RenderHpPanelDirectX(float renderHeight);
+
+    /// <summary>
+    /// 画面右下の残弾数・リロード状態パネルを描画します。
+    /// </summary>
+    void RenderAmmoPanelDirectX(float renderWidth, float renderHeight);
+
+    /// <summary>
+    /// 画面上部中央のエリア進行度パネルを描画します。
+    /// </summary>
+    void RenderAreaPanelDirectX(float renderWidth);
 
     /// <summary>
     /// 画面上部中央の水平スクロール式方位バー（自機進行方向基準のコンパスHUD）を描画します。

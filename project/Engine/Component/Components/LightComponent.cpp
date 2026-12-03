@@ -3,13 +3,16 @@
 #include "Engine/Graphics/Objects/Light/Manager/LightManager.h"
 #include "Engine/Base/BaseResource.h"
 #include "Engine/Math/Matrix/Matrix.h"
-#include "externals/imgui/imgui.h"
 #include <cmath>
 #include <algorithm>
+#include <numbers>
+#ifdef _USEIMGUI
+#include <imgui.h>
+#endif
 
 namespace {
     // 角度変換定数
-    constexpr float kPi = 3.14159265358979323846f;
+    constexpr float kPi = std::numbers::pi_v<float>;
     constexpr float kDegToRad = kPi / 180.0f;
 
     // デフォルト値定数 (マジックナンバー排除)

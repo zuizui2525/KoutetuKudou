@@ -5,7 +5,9 @@
 #include "Engine/Graphics/Texture/TextureManager.h"
 #include "Engine/Base/Utils/DxUtils.h"
 #include "Engine/Base/DeferredRelease/DeferredReleaseManager.h"
+#ifdef _USEIMGUI
 #include <imgui.h>
+#endif
 
 Triangle2DObject::~Triangle2DObject() {
     auto deferredMgr = DeferredReleaseManager::GetInstance();

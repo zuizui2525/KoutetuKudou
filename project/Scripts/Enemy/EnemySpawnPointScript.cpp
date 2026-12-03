@@ -107,21 +107,39 @@ void EnemySpawnPointScript::SetShowHazardZone(bool show) {
 
 EnemySpawnPointScript::HazardZoneColorTheme EnemySpawnPointScript::GetVisualColorTheme() const {
     if (isBoss_ || prefabName_ == kBossEnemyPrefab) {
-        return { kBossRingEditorColor, kBossCylinderEditorColor, kBossDiscEditorColor, kBossRingPlayColor, kBossDiscPlayColor, kBossTextColor };
+        return {
+            kBossRingEditorColor, kBossCylinderEditorColor, kBossDiscEditorColor,
+            kBossRingPlayColor, kBossDiscPlayColor, kBossTextColor
+        };
     }
     if (prefabName_.find("Fast") != std::string::npos || prefabName_.find("Rush") != std::string::npos) {
-        return { kFastRingEditorColor, kFastCylinderEditorColor, kFastDiscEditorColor, kFastRingPlayColor, kFastDiscPlayColor, kFastTextColor };
+        return {
+            kFastRingEditorColor, kFastCylinderEditorColor, kFastDiscEditorColor,
+            kFastRingPlayColor, kFastDiscPlayColor, kFastTextColor
+        };
     }
     if (prefabName_.find("Shoot") != std::string::npos || prefabName_.find("Range") != std::string::npos) {
-        return { kShooterRingEditorColor, kShooterCylinderEditorColor, kShooterDiscEditorColor, kShooterRingPlayColor, kShooterDiscPlayColor, kShooterTextColor };
+        return {
+            kShooterRingEditorColor, kShooterCylinderEditorColor, kShooterDiscEditorColor,
+            kShooterRingPlayColor, kShooterDiscPlayColor, kShooterTextColor
+        };
     }
     if (prefabName_.find("Heavy") != std::string::npos || prefabName_.find("Tank") != std::string::npos) {
-        return { kHeavyRingEditorColor, kHeavyCylinderEditorColor, kHeavyDiscEditorColor, kHeavyRingPlayColor, kHeavyDiscPlayColor, kHeavyTextColor };
+        return {
+            kHeavyRingEditorColor, kHeavyCylinderEditorColor, kHeavyDiscEditorColor,
+            kHeavyRingPlayColor, kHeavyDiscPlayColor, kHeavyTextColor
+        };
     }
     if (prefabName_.find("Bomber") != std::string::npos || prefabName_.find("Bomb") != std::string::npos) {
-        return { kBomberRingEditorColor, kBomberCylinderEditorColor, kBomberDiscEditorColor, kBomberRingPlayColor, kBomberDiscPlayColor, kBomberTextColor };
+        return {
+            kBomberRingEditorColor, kBomberCylinderEditorColor, kBomberDiscEditorColor,
+            kBomberRingPlayColor, kBomberDiscPlayColor, kBomberTextColor
+        };
     }
-    return { kNormalRingEditorColor, kNormalCylinderEditorColor, kNormalDiscEditorColor, kNormalRingPlayColor, kNormalDiscPlayColor, kNormalTextColor };
+    return {
+        kNormalRingEditorColor, kNormalCylinderEditorColor, kNormalDiscEditorColor,
+        kNormalRingPlayColor, kNormalDiscPlayColor, kNormalTextColor
+    };
 }
 
 std::string EnemySpawnPointScript::GetSpawnCountLevelText() const {

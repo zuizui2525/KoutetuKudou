@@ -1,12 +1,15 @@
 #pragma once
 #include "EffectSetting.h"
+#include <numbers>
 
-// Ring(FlatRing)を使った斬撃エフェクトの設定
+/// <summary>
+/// Ring（FlatRing）を使った斬撃エフェクトの設定
+/// </summary>
 struct RingSlashEffectSetting : public EffectSetting {
     RingSlashEffectSetting() {
         name = "RingSlash";
         textureName = "slashTex";
-        meshType = "flat_ring"; 
+        meshType = "flat_ring";
 
         emitCountMin = 1;
         emitCountMax = 1;
@@ -24,9 +27,10 @@ struct RingSlashEffectSetting : public EffectSetting {
 
         // 三日月型のテクスチャ(slashTex)を使うことで「らせんがん」ではなく「斬撃」になるため、
         // どの角度から出てもカッコいい斬撃として見えます。
-        // Z軸(画面上のナナメ): -3.14〜3.14で完全にランダムな角度から斬る！
-        rotationMin = { 0.2f, -0.2f, -3.14f };
-        rotationMax = { 0.4f,  0.2f,  3.14f };
+        // Z軸(画面上のナナメ): -π〜πで完全にランダムな角度から斬る！
+        constexpr float kPi = std::numbers::pi_v<float>;
+        rotationMin = { 0.2f, -0.2f, -kPi };
+        rotationMax = { 0.4f,  0.2f,  kPi };
 
         // 色（鋭い白〜水色）
         colorStartMin = { 0.8f, 0.9f, 1.0f, 1.0f };

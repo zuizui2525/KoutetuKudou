@@ -1,5 +1,8 @@
 #pragma once
 
+/// <summary>
+/// ゲーム起動時に使用するテクスチャ・3Dモデルなどの共通アセットを一括ロードするローダクラス
+/// </summary>
 class ResourceLoader {
 public:
     /// <summary>

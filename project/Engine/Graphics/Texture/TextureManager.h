@@ -6,6 +6,9 @@
 #include <cstdint>
 #include "Engine/Graphics/Texture/Texture.h"
 
+/// <summary>
+/// エンジン全体のテクスチャ読み込み・キャッシュ管理およびSRVディスクリプタヒープ割り当てを統括するクラス
+/// </summary>
 class TextureManager {
 public:
     // --- SRVディスクリプタヒープ領域設定 (マジックナンバー排除) ---
@@ -33,28 +36,28 @@ public:
     TextureManager() = default;
     ~TextureManager();
 
-    // 初期化
+    /// <summary>D3D12デバイス・コマンドリスト・SRVヒープ参照を取得して初期化します。</summary>
     void Initialize();
 
-    // テクスチャをロードして登録（同じ名前ならスキップ）
+    /// <summary>指定キー名でテクスチャをロードして登録します（同名登録済みならスキップ）。</summary>
     void LoadTexture(const std::string& name, const std::string& filePath);
 
-    // ファイルパスから直接ロードして登録（パスそのものをキーとして利用、既にロード済みならスキップ）
+    /// <summary>ファイルパスそのものをキーとしてテクスチャをロード・登録します（既にロード済みならスキップ）。</summary>
     std::string LoadTextureByPath(const std::string& filePath);
 
-    // テクスチャが登録済みかどうか
+    /// <summary>指定キー名のテクスチャが登録済みかどうかを返します。</summary>
     bool HasTexture(const std::string& name) const;
 
-    // 更新処理
+    /// <summary>登録済み全テクスチャの更新処理を呼び出します。</summary>
     void Update();
 
-    // GPUハンドル取得
+    /// <summary>指定キー名に対応するSRV GPUディスクリプタハンドルを取得します。</summary>
     D3D12_GPU_DESCRIPTOR_HANDLE GetGpuHandle(const std::string& name) const;
 
-    // 動的テクスチャ・バッファ等のために空きディスクリプタインデックスを払い出す
+    /// <summary>動的テクスチャ・バッファ用に空きのSRVディスクリプタインデックスを払い出します。</summary>
     uint32_t AllocateDescriptorIndex();
 
-    // 不要になったディスクリプタインデックスを返却して再利用可能にする
+    /// <summary>不要になったSRVディスクリプタインデックスを返却して再利用可能にします。</summary>
     void FreeDescriptorIndex(uint32_t index);
 
 private:

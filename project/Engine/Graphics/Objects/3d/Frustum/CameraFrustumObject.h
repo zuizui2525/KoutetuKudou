@@ -33,9 +33,13 @@ public:
     /// </summary>
     void SetParameters(float fov, float aspectRatio, float nearZ = 0.2f, float farZ = 3.0f);
 
+    /// <summary>視錐台の垂直視野角（FOV・ラジアン）を取得します。</summary>
     float GetFov() const { return fov_; }
+    /// <summary>視錐台のアスペクト比を取得します。</summary>
     float GetAspectRatio() const { return aspectRatio_; }
+    /// <summary>視錐台のニアクリップ距離を取得します。</summary>
     float GetNearZ() const { return nearZ_; }
+    /// <summary>視錐台のファークリップ距離を取得します。</summary>
     float GetFarZ() const { return farZ_; }
 
 private:

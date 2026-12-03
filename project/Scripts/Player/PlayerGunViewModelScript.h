@@ -67,6 +67,7 @@ public:
 private:
     void EnsureGunModel();
     void UpdateGunTransform();
+    Vector3 ComputeMuzzleWorldPosition(bool includeRecoil) const;
     void ResetVisualSettings();
 
 private:

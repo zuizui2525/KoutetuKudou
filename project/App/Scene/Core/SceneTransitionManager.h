@@ -25,6 +25,9 @@ enum class TransitionPhase {
 /// </summary>
 class SceneTransitionManager {
 public:
+    /// <summary>
+    /// SceneTransitionManager のシングルトンインスタンスを取得します。
+    /// </summary>
     static SceneTransitionManager* GetInstance();
 
     /// <summary>
@@ -101,12 +104,12 @@ public:
     void SetConfig(const std::string& sceneName, const SceneTransitionConfig& config);
 
     /// <summary>
-    /// シーン設定をJSONファイルへ保存
+    /// 全シーンのトランジション設定をINI設定ファイルへ保存します。
     /// </summary>
     void SaveConfigToFile(const std::string& sceneName);
 
     /// <summary>
-    /// シーン設定をJSONファイルから読み込み
+    /// INI設定ファイルから全シーンのトランジション設定を再読み込みします。
     /// </summary>
     void LoadConfigFromFile(const std::string& sceneName);
 

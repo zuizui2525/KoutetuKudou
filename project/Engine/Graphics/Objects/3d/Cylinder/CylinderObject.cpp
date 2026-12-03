@@ -7,6 +7,7 @@
 #include "Engine/Graphics/Objects/Light/Manager/LightManager.h"
 #include "Engine/Graphics/Texture/TextureManager.h"
 #include "Engine/Math/Matrix/Matrix.h"
+#include <numbers>
 
 void CylinderObject::Initialize(int lightingMode) {
     Object3D::Initialize(lightingMode);
@@ -46,7 +47,7 @@ void CylinderObject::CreateMesh() {
     vertexResource_->Map(0, nullptr, reinterpret_cast<void**>(&vtx));
 
     float halfHeight = height_ / 2.0f;
-    float thetaStep = static_cast<float>(M_PI * 2.0f / subdivision_);
+    float thetaStep = (std::numbers::pi_v<float> * 2.0f) / static_cast<float>(subdivision_);
 
     uint32_t vIndex = 0;
 

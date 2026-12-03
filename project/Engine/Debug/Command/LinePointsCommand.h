@@ -8,7 +8,12 @@
 /// </summary>
 class LinePointsCommand : public IEditorCommand {
 public:
-    LinePointsCommand(const std::string& objectName, const Vector2& beforeStart, const Vector2& beforeEnd, const Vector2& afterStart, const Vector2& afterEnd);
+    LinePointsCommand(
+        const std::string& objectName,
+        const Vector2& beforeStart,
+        const Vector2& beforeEnd,
+        const Vector2& afterStart,
+        const Vector2& afterEnd);
 
     void Execute() override;
     void Undo() override;

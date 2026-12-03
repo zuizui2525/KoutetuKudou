@@ -40,18 +40,31 @@ namespace {
         if (key.rfind(prefix, 0) != 0) return;
         std::string subKey = key.substr(prefix.length());
         try {
-            if (subKey == "enabled") s.enabled = (std::stoi(val) != 0);
-            else if (subKey == "type") s.effectType = static_cast<TransitionEffectType>(std::stoi(val));
-            else if (subKey == "duration") s.duration = std::stof(val);
-            else if (subKey == "colorR") s.color.x = std::stof(val);
-            else if (subKey == "colorG") s.color.y = std::stof(val);
-            else if (subKey == "colorB") s.color.z = std::stof(val);
-            else if (subKey == "colorA") s.color.w = std::stof(val);
-            else if (subKey == "blurStrength") s.blurStrength = std::stof(val);
-            else if (subKey == "edgeColorR") s.edgeColor.x = std::stof(val);
-            else if (subKey == "edgeColorG") s.edgeColor.y = std::stof(val);
-            else if (subKey == "edgeColorB") s.edgeColor.z = std::stof(val);
-            else if (subKey == "edgeWidth") s.edgeWidth = std::stof(val);
+            if (subKey == "enabled") {
+                s.enabled = (std::stoi(val) != 0);
+            } else if (subKey == "type") {
+                s.effectType = static_cast<TransitionEffectType>(std::stoi(val));
+            } else if (subKey == "duration") {
+                s.duration = std::stof(val);
+            } else if (subKey == "colorR") {
+                s.color.x = std::stof(val);
+            } else if (subKey == "colorG") {
+                s.color.y = std::stof(val);
+            } else if (subKey == "colorB") {
+                s.color.z = std::stof(val);
+            } else if (subKey == "colorA") {
+                s.color.w = std::stof(val);
+            } else if (subKey == "blurStrength") {
+                s.blurStrength = std::stof(val);
+            } else if (subKey == "edgeColorR") {
+                s.edgeColor.x = std::stof(val);
+            } else if (subKey == "edgeColorG") {
+                s.edgeColor.y = std::stof(val);
+            } else if (subKey == "edgeColorB") {
+                s.edgeColor.z = std::stof(val);
+            } else if (subKey == "edgeWidth") {
+                s.edgeWidth = std::stof(val);
+            }
         } catch (...) {}
     }
 }
@@ -325,7 +338,9 @@ void SceneTransitionManager::ApplyPostEffects(float progress, const SingleTransi
 
     case TransitionEffectType::GaussianBlur: {
         postProcess_->SetGaussianBlurActive(true);
-        int32_t radius = (std::max)(kMinGaussianRadius, static_cast<int32_t>(progress * TransitionConstants::kMaxGaussianRadius * setting.blurStrength));
+        const int32_t scaledRadius = static_cast<int32_t>(
+            progress * TransitionConstants::kMaxGaussianRadius * setting.blurStrength);
+        int32_t radius = (std::max)(kMinGaussianRadius, scaledRadius);
         float sigma = progress * TransitionConstants::kMaxGaussianSigma * setting.blurStrength;
         postProcess_->SetGaussianBlurParams(radius, sigma);
         break;
@@ -373,7 +388,7 @@ void SceneTransitionManager::DrawEditorOverlay(ImDrawList* drawList, const Vecto
 
     // 設定された最大アルファ値と進行度を乗算
     float currentAlpha = (std::clamp)(currentActiveSetting_.color.w * currentProgress_, kMinProgress, kMaxProgress);
-    
+
     uint32_t r = static_cast<uint32_t>((std::clamp)(currentActiveSetting_.color.x, 0.0f, 1.0f) * kColorScale);
     uint32_t g = static_cast<uint32_t>((std::clamp)(currentActiveSetting_.color.y, 0.0f, 1.0f) * kColorScale);
     uint32_t b = static_cast<uint32_t>((std::clamp)(currentActiveSetting_.color.z, 0.0f, 1.0f) * kColorScale);

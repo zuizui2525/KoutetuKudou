@@ -1,5 +1,4 @@
 #pragma once
-#define _USE_MATH_DEFINES
 #include <cmath>
 #include <cassert>
 #include <wrl.h>
@@ -8,23 +7,27 @@
 #include "Engine/Graphics/Objects/3d/Object3D.h"
 #include "Engine/Math/MathStructs.h"
 
+/// <summary>
+/// 3D平面板（Square / Plane）プリミティブメッシュを生成・描画するオブジェクトクラス
+/// </summary>
 class SquareObject : public Object3D {
 public:
     SquareObject() = default;
     ~SquareObject() = default;
 
+    /// <summary>平面板メッシュおよび定数バッファを初期化します。</summary>
     void Initialize(int lightingMode = 2);
 
-    // 更新処理
+    /// <summary>パラメータ変更時のメッシュ再生成とWVP行列の更新を行います。</summary>
     void Update();
 
-    // 描画処理
+    /// <summary>指定テクスチャ・環境マップ・PSOキーを用いて平面板を描画します。</summary>
     void Draw(const std::string& textureKey = "white", const std::string& envMapKey = "", const std::string& psoKey = "Object3D");
 
-    // Getter
+    /// <summary>平面板の幅・高さを取得します。</summary>
     Vector2 GetSize() const { return size_; }
 
-    // Setter
+    /// <summary>平面板の幅・高さを設定し、次回更新時にメッシュを再生成します。</summary>
     void SetSize(const Vector2& size) { size_ = size; needsUpdate_ = true; }
 
 private:

@@ -2,6 +2,7 @@
 #include "Engine/Component/GameObject.h"
 #include "Engine/Component/Components/CameraComponent.h"
 #include <cmath>
+#include <numbers>
 
 #ifdef _USEIMGUI
 #include <imgui.h>
@@ -14,7 +15,8 @@ namespace {
     // インスペクター編集用定数
     constexpr float kDragSpeed = 0.05f;
     constexpr float kAngleDragSpeed = 0.02f;
-    constexpr float kTwoPi = 6.283185307f;
+    constexpr float kPi = std::numbers::pi_v<float>;
+    constexpr float kTwoPi = kPi * 2.0f;
 }
 
 void CameraOrbitComponent::Initialize() {
@@ -85,7 +87,7 @@ void CameraOrbitComponent::DrawInspector() {
     }
 
     float angle = currentAngle_;
-    if (ImGui::DragFloat(("Current Angle" + idPrefix).c_str(), &angle, kAngleDragSpeed, -3.14f, 3.14f, "%.2f")) {
+    if (ImGui::DragFloat(("Current Angle" + idPrefix).c_str(), &angle, kAngleDragSpeed, -kPi, kPi, "%.2f")) {
         currentAngle_ = angle;
     }
 #endif

@@ -98,7 +98,9 @@ bool TextTextureGenerator::Generate(
 
     // フォントサイズの高さ計算（pt -> logical pixels）
     int fontHeight = static_cast<int>(fontSize * kPointsToPixelsFactor);
-    if (fontHeight <= 0) fontHeight = static_cast<int>(fontSize);
+    if (fontHeight <= 0) {
+        fontHeight = static_cast<int>(fontSize);
+    }
 
     HFONT hFont = CreateFontW(
         -fontHeight,
@@ -137,8 +139,12 @@ bool TextTextureGenerator::Generate(
     uint32_t bmpWidth = contentWidth + totalPadding * 2;
     uint32_t bmpHeight = contentHeight + totalPadding * 2;
 
-    if (bmpWidth < kMinTextureDimension) bmpWidth = kMinTextureDimension;
-    if (bmpHeight < kMinTextureDimension) bmpHeight = kMinTextureDimension;
+    if (bmpWidth < kMinTextureDimension) {
+        bmpWidth = kMinTextureDimension;
+    }
+    if (bmpHeight < kMinTextureDimension) {
+        bmpHeight = kMinTextureDimension;
+    }
 
     // 32bpp DIB Section（トップダウン）を作成
     BITMAPINFO bmi = {};

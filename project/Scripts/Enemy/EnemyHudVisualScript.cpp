@@ -17,6 +17,7 @@
 #include "Engine/Zuizui.h"
 #include <algorithm>
 #include <cmath>
+#include <numbers>
 #ifdef _USEIMGUI
 #include <imgui.h>
 #endif
@@ -29,9 +30,9 @@ namespace {
     constexpr float kOne = 1.0f;
     constexpr float kDouble = 2.0f;
     constexpr float kEpsilon = 0.0001f;
-    constexpr float kPi = 3.1415926535f;
-    constexpr float kHalfPi = 1.5707963f;
-    constexpr float kTwoPi = 6.283185307f;
+    constexpr float kPi = std::numbers::pi_v<float>;
+    constexpr float kHalfPi = kPi * kHalf;
+    constexpr float kTwoPi = kPi * kDouble;
     constexpr int kUnlitLightingMode = 0;
 
     constexpr float kNearClipW = 0.05f;
@@ -403,7 +404,8 @@ void EnemyHudVisualScript::DrawTargetSight() {
     Vector3 targetWorldPos = { enemyPos.x, enemyPos.y + centerYOffset, enemyPos.z };
 
     Matrix4x4 viewProj = Math::Multiply(camera->GetViewMatrix(), camera->GetProjectionMatrix());
-    float w = targetWorldPos.x * viewProj.m[0][3] + targetWorldPos.y * viewProj.m[1][3] + targetWorldPos.z * viewProj.m[2][3] + viewProj.m[3][3];
+    float w = targetWorldPos.x * viewProj.m[0][3] + targetWorldPos.y * viewProj.m[1][3] +
+              targetWorldPos.z * viewProj.m[2][3] + viewProj.m[3][3];
     if (w <= kNearClipW) {
         offscreenFrames_++;
         if (offscreenFrames_ >= kReLockOffscreenFrames) {
@@ -413,8 +415,12 @@ void EnemyHudVisualScript::DrawTargetSight() {
     }
 
     float invW = kOne / w;
-    float ndcX = (targetWorldPos.x * viewProj.m[0][0] + targetWorldPos.y * viewProj.m[1][0] + targetWorldPos.z * viewProj.m[2][0] + viewProj.m[3][0]) * invW;
-    float ndcY = (targetWorldPos.x * viewProj.m[0][1] + targetWorldPos.y * viewProj.m[1][1] + targetWorldPos.z * viewProj.m[2][1] + viewProj.m[3][1]) * invW;
+    float ndcX = (
+        targetWorldPos.x * viewProj.m[0][0] + targetWorldPos.y * viewProj.m[1][0] +
+        targetWorldPos.z * viewProj.m[2][0] + viewProj.m[3][0]) * invW;
+    float ndcY = (
+        targetWorldPos.x * viewProj.m[0][1] + targetWorldPos.y * viewProj.m[1][1] +
+        targetWorldPos.z * viewProj.m[2][1] + viewProj.m[3][1]) * invW;
 
     float screenX = (ndcX * kHalf + kHalf) * kScreenWidth;
     float screenY = (-ndcY * kHalf + kHalf) * kScreenHeight;
@@ -460,18 +466,79 @@ void EnemyHudVisualScript::DrawTargetSight() {
     }
 
     auto aiState = enemyAI_->GetAiState();
-    float baseRadius = isBoss ? kBossTargetRadius : (isHeavy ? kHeavyTargetRadius : (isBomber ? kBomberTargetRadius : (isFast ? kFastTargetRadius : kNormalTargetRadius)));
+    float baseRadius = isBoss ? kBossTargetRadius
+        : (isHeavy ? kHeavyTargetRadius
+            : (isBomber ? kBomberTargetRadius
+                : (isFast ? kFastTargetRadius : kNormalTargetRadius)));
     if (aiState == EnemyAIScript::AiState::AttackCharge) {
         baseRadius += std::sin(markerPulseTimer_ * kChargeShakeFreqMul) * kChargeShakeRadiusAmp;
     } else if (aiState == EnemyAIScript::AiState::PounceStrike) {
         baseRadius *= EnemyAIScript::kAirborneBaseScaleMultiplier;
     }
 
-    // 1. 下地ベースリング（ロックオン収束中は大きく開いた状態からキュッと締まる）
+    // 1. 下地ベースリング＆動的円形HPバー
     const float ringRadiusScale = kOne + (kLockOnStartRadiusScale - kOne) * (kOne - snapEase) * kHalf;
     const float drawBaseRadius = baseRadius * ringRadiusScale;
-    float barRadialHeight = isBoss ? kBossHpBarRadialHeight : (isHeavy ? kHeavyHpBarRadialHeight : kNormalHpBarRadialHeight);
-    float halfBarRadialH = barRadialHeight * kHalf;
+    const float barRadialHeight = isBoss ? kBossHpBarRadialHeight : (isHeavy ? kHeavyHpBarRadialHeight : kNormalHpBarRadialHeight);
+    const float halfBarRadialH = barRadialHeight * kHalf;
+    DrawTargetSightHpRing(screenX, screenY, drawBaseRadius, halfBarRadialH, isBoss, isIntroActive, hpRevealT, lockOnFlashPulse);
+
+    // 2. 攻撃状態に応じたクロスヘア＆チャージ色の決定
+    const bool isAttackingSequence = (aiState == EnemyAIScript::AiState::AttackCharge ||
+                                      aiState == EnemyAIScript::AiState::PounceStrike);
+    const float attackProgress = enemyAI_->GetOverallAttackProgress();
+    const bool isAttackImminent = enemyAI_->IsAttackImminent();
+    const float imminentRatio = enemyAI_->GetAttackImminentRatio();
+
+    Vector4 crossColor = isBoss ? kCrosshairBossColor
+        : (isHeavy ? kCrosshairHeavyColor
+            : (isBomber ? kCrosshairBomberColor
+                : (isFast ? kCrosshairFastColor
+                    : (isShooter ? kCrosshairShooterColor : kCrosshairNormalColor))));
+    Vector4 chargeColor = kMarkerYellowColor;
+    if (aiState == EnemyAIScript::AiState::Stun) {
+        crossColor = kCrosshairStunnedColor;
+    } else if (isAttackingSequence) {
+        if (isAttackImminent || attackProgress >= kCriticalProgressThreshold) {
+            bool blink = (static_cast<int>(markerPulseTimer_ * kImminentBlinkFreqMul) % kBlinkModulo) == 0;
+            chargeColor = blink ? kMarkerWhiteFlash : kMarkerRedColor;
+            crossColor = chargeColor;
+        } else if (attackProgress >= kMidChargeProgressThreshold) {
+            chargeColor = kMarkerOrangeColor;
+            crossColor = kMarkerOrangeColor;
+        } else {
+            chargeColor = kMarkerYellowColor;
+            crossColor = kMarkerYellowColor;
+        }
+    }
+
+    // 3. 四隅L字ロックオンブラケット＆確定フラッシュリング
+    DrawTargetSightLockOnBrackets(
+        screenX, screenY, baseRadius, halfBarRadialH,
+        isIntroActive, isAttackingSequence, introT, snapEase, lockOnFlashPulse, crossColor);
+
+    // 4. 照準中心ドット＆4方向クロスヘア
+    DrawTargetSightCrosshair(
+        screenX, screenY, baseRadius, isAttackingSequence, isAttackImminent, imminentRatio, crossColor);
+
+    // 5. 攻撃チャージ時計回り一周ゲージ＆発射直前クロス閃光
+    if (isAttackingSequence) {
+        DrawTargetSightChargeAndFlash(
+            screenX, screenY, baseRadius + kChargeGaugeRadiusOffset,
+            attackProgress, isAttackImminent, imminentRatio, chargeColor);
+    }
+}
+
+void EnemyHudVisualScript::DrawTargetSightHpRing(
+    float screenX,
+    float screenY,
+    float drawBaseRadius,
+    float halfBarRadialH,
+    bool isBoss,
+    bool isIntroActive,
+    float hpRevealT,
+    float lockOnFlashPulse
+) {
     float outerBaseR = drawBaseRadius + halfBarRadialH + kBaseRingOuterPad;
     float innerBaseR = (std::max)(kMinRingRadius, drawBaseRadius - halfBarRadialH - kBaseRingOuterPad);
     Vector4 baseRingColor = kTargetBaseRingColor;
@@ -489,7 +556,6 @@ void EnemyHudVisualScript::DrawTargetSight() {
     targetBaseRing_->Update();
     targetBaseRing_->Draw(kWhiteTextureName, true);
 
-    // 2. 最大HP連動の動的円形HPバー（HP1＝1本・初回ロックオン時は時計回りに高速展開＆確定フラッシュ）
     float hpRatio = healthScript_ ? healthScript_->GetHpRatio() : kZero;
     int rawMaxHp = healthScript_ ? (std::max)(kMinHpSegmentCount, healthScript_->GetMaxHp()) : kDefaultHpSegmentCount;
     int rawCurHp = healthScript_ ? std::clamp(healthScript_->GetHp(), 0, rawMaxHp) : 0;
@@ -552,103 +618,97 @@ void EnemyHudVisualScript::DrawTargetSight() {
         seg->Update();
         seg->Draw(kWhiteTextureName, true);
     }
+}
 
-    // 3. 照準十字クロスヘア＆中心ドット
-    bool isAttackingSequence = (aiState == EnemyAIScript::AiState::AttackCharge ||
-                                aiState == EnemyAIScript::AiState::PounceStrike);
-    float attackProgress = enemyAI_->GetOverallAttackProgress();
-    bool isAttackImminent = enemyAI_->IsAttackImminent();
-    float imminentRatio = enemyAI_->GetAttackImminentRatio();
+void EnemyHudVisualScript::DrawTargetSightLockOnBrackets(
+    float screenX,
+    float screenY,
+    float baseRadius,
+    float halfBarRadialH,
+    bool isIntroActive,
+    bool isAttackingSequence,
+    float introT,
+    float snapEase,
+    float lockOnFlashPulse,
+    const Vector4& crossColor
+) {
+    const float restBracketR = baseRadius + halfBarRadialH + kLockOnBracketRestOffset;
+    const float bracketR = restBracketR * (kLockOnStartRadiusScale + (kOne - kLockOnStartRadiusScale) * snapEase);
+    const float rotOffset = kLockOnStartRotationRad * (kOne - snapEase);
+    const float armLen = baseRadius * kLockOnBracketArmRatio * (kOne + (kOne - snapEase) * kHalf);
+    const float bracketThickDelta = kLockOnBracketIntroThickness - kLockOnBracketBaseThickness;
+    const float bracketThick = isIntroActive
+        ? (kLockOnBracketBaseThickness + bracketThickDelta * (kOne - snapEase + lockOnFlashPulse))
+        : kLockOnBracketBaseThickness;
 
-    Vector4 crossColor = isBoss ? kCrosshairBossColor : (isHeavy ? kCrosshairHeavyColor : (isBomber ? kCrosshairBomberColor : (isFast ? kCrosshairFastColor : (isShooter ? kCrosshairShooterColor : kCrosshairNormalColor))));
-    Vector4 chargeColor = kMarkerYellowColor;
-    if (aiState == EnemyAIScript::AiState::Stun) {
-        crossColor = kCrosshairStunnedColor;
-    } else if (isAttackingSequence) {
-        if (isAttackImminent || attackProgress >= kCriticalProgressThreshold) {
-            bool blink = (static_cast<int>(markerPulseTimer_ * kImminentBlinkFreqMul) % kBlinkModulo) == 0;
-            chargeColor = blink ? kMarkerWhiteFlash : kMarkerRedColor;
-            crossColor = chargeColor;
-        } else if (attackProgress >= kMidChargeProgressThreshold) {
-            chargeColor = kMarkerOrangeColor;
-            crossColor = kMarkerOrangeColor;
-        } else {
-            chargeColor = kMarkerYellowColor;
-            crossColor = kMarkerYellowColor;
-        }
+    Vector4 bracketColor = crossColor;
+    if (lockOnFlashPulse > kZero) {
+        bracketColor = kMarkerWhiteFlash;
+    } else if (isIntroActive) {
+        bracketColor = kLockOnBracketIntroColor;
+    } else if (!isAttackingSequence) {
+        bracketColor.w *= kLockOnBracketRestAlphaMul;
     }
 
-    // 3.5 トランスフォーマーアーケード風 四隅L字ロックオンブラケット（2.8倍＆45度回転からスナップイン収束）
-    {
-        const float restBracketR = baseRadius + halfBarRadialH + kLockOnBracketRestOffset;
-        const float bracketR = restBracketR * (kLockOnStartRadiusScale + (kOne - kLockOnStartRadiusScale) * snapEase);
-        const float rotOffset = kLockOnStartRotationRad * (kOne - snapEase);
-        const float armLen = baseRadius * kLockOnBracketArmRatio * (kOne + (kOne - snapEase) * kHalf);
-        const float bracketThick = isIntroActive
-            ? (kLockOnBracketBaseThickness + (kLockOnBracketIntroThickness - kLockOnBracketBaseThickness) * (kOne - snapEase + lockOnFlashPulse))
-            : kLockOnBracketBaseThickness;
+    const float cornerAngles[kCornerCount] = {
+        -kPi * kHalf * kHalf,
+         kPi * kHalf * kHalf,
+         kPi - kPi * kHalf * kHalf,
+        -kPi + kPi * kHalf * kHalf
+    };
 
-        Vector4 bracketColor = crossColor;
-        if (lockOnFlashPulse > kZero) {
-            bracketColor = kMarkerWhiteFlash;
-        } else if (isIntroActive) {
-            bracketColor = kLockOnBracketIntroColor;
-        } else if (!isAttackingSequence) {
-            bracketColor.w *= kLockOnBracketRestAlphaMul;
-        }
+    for (int c = 0; c < kCornerCount; ++c) {
+        const float ca = cornerAngles[c] + rotOffset;
+        const float cosC = std::cos(ca);
+        const float sinC = std::sin(ca);
+        const Vector2 cornerPt = { screenX + cosC * bracketR, screenY + sinC * bracketR };
 
-        const float cornerAngles[kCornerCount] = {
-            -kPi * kHalf * kHalf,
-             kPi * kHalf * kHalf,
-             kPi - kPi * kHalf * kHalf,
-            -kPi + kPi * kHalf * kHalf
-        };
+        const float dir1Angle = ca + kPi - kLockOnStartRotationRad;
+        const float dir2Angle = ca + kPi + kLockOnStartRotationRad;
+        const Vector2 end1 = { cornerPt.x + std::cos(dir1Angle) * armLen, cornerPt.y + std::sin(dir1Angle) * armLen };
+        const Vector2 end2 = { cornerPt.x + std::cos(dir2Angle) * armLen, cornerPt.y + std::sin(dir2Angle) * armLen };
 
-        for (int c = 0; c < kCornerCount; ++c) {
-            const float ca = cornerAngles[c] + rotOffset;
-            const float cosC = std::cos(ca);
-            const float sinC = std::sin(ca);
-            const Vector2 cornerPt = { screenX + cosC * bracketR, screenY + sinC * bracketR };
+        const int lineIdx0 = c * kLinesPerCorner;
+        const int lineIdx1 = lineIdx0 + 1;
 
-            // 角から内側2方向（回転に追従するL字の2辺）へ線を引く
-            const float dir1Angle = ca + kPi - kLockOnStartRotationRad;
-            const float dir2Angle = ca + kPi + kLockOnStartRotationRad;
-            const Vector2 end1 = { cornerPt.x + std::cos(dir1Angle) * armLen, cornerPt.y + std::sin(dir1Angle) * armLen };
-            const Vector2 end2 = { cornerPt.x + std::cos(dir2Angle) * armLen, cornerPt.y + std::sin(dir2Angle) * armLen };
+        lockOnBrackets_[lineIdx0]->SetPoints(cornerPt, end1);
+        lockOnBrackets_[lineIdx0]->SetThickness(bracketThick);
+        lockOnBrackets_[lineIdx0]->GetMaterialData()->color = bracketColor;
+        lockOnBrackets_[lineIdx0]->Update();
+        lockOnBrackets_[lineIdx0]->Draw(kWhiteTextureName, true);
 
-            const int lineIdx0 = c * kLinesPerCorner;
-            const int lineIdx1 = lineIdx0 + 1;
-
-            lockOnBrackets_[lineIdx0]->SetPoints(cornerPt, end1);
-            lockOnBrackets_[lineIdx0]->SetThickness(bracketThick);
-            lockOnBrackets_[lineIdx0]->GetMaterialData()->color = bracketColor;
-            lockOnBrackets_[lineIdx0]->Update();
-            lockOnBrackets_[lineIdx0]->Draw(kWhiteTextureName, true);
-
-            lockOnBrackets_[lineIdx1]->SetPoints(cornerPt, end2);
-            lockOnBrackets_[lineIdx1]->SetThickness(bracketThick);
-            lockOnBrackets_[lineIdx1]->GetMaterialData()->color = bracketColor;
-            lockOnBrackets_[lineIdx1]->Update();
-            lockOnBrackets_[lineIdx1]->Draw(kWhiteTextureName, true);
-        }
-
-        // ロックオン確定瞬間の外周拡張フラッシュリング
-        if (isIntroActive && introT >= kLockOnFlashStartRatio && lockOnPulseRing_) {
-            const float pulseLocalT = std::clamp(
-                (introT - kLockOnFlashStartRatio) / (kOne - kLockOnFlashStartRatio),
-                kZero, kOne);
-            const float pulseOuterR = baseRadius * (kOne + (kLockOnPulseMaxScale - kOne) * pulseLocalT);
-            const float pulseInnerR = (std::max)(kMinRingRadius, pulseOuterR - kLockOnPulseRingThickness);
-            Vector4 pulseColor = kLockOnPulseRingColor;
-            pulseColor.w *= (kOne - pulseLocalT);
-            lockOnPulseRing_->SetRadii(pulseOuterR, pulseInnerR);
-            lockOnPulseRing_->GetMaterialData()->color = pulseColor;
-            lockOnPulseRing_->SetPosition({ screenX - pulseOuterR, screenY - pulseOuterR, kZero });
-            lockOnPulseRing_->Update();
-            lockOnPulseRing_->Draw(kWhiteTextureName, true);
-        }
+        lockOnBrackets_[lineIdx1]->SetPoints(cornerPt, end2);
+        lockOnBrackets_[lineIdx1]->SetThickness(bracketThick);
+        lockOnBrackets_[lineIdx1]->GetMaterialData()->color = bracketColor;
+        lockOnBrackets_[lineIdx1]->Update();
+        lockOnBrackets_[lineIdx1]->Draw(kWhiteTextureName, true);
     }
 
+    if (isIntroActive && introT >= kLockOnFlashStartRatio && lockOnPulseRing_) {
+        const float pulseLocalT = std::clamp(
+            (introT - kLockOnFlashStartRatio) / (kOne - kLockOnFlashStartRatio),
+            kZero, kOne);
+        const float pulseOuterR = baseRadius * (kOne + (kLockOnPulseMaxScale - kOne) * pulseLocalT);
+        const float pulseInnerR = (std::max)(kMinRingRadius, pulseOuterR - kLockOnPulseRingThickness);
+        Vector4 pulseColor = kLockOnPulseRingColor;
+        pulseColor.w *= (kOne - pulseLocalT);
+        lockOnPulseRing_->SetRadii(pulseOuterR, pulseInnerR);
+        lockOnPulseRing_->GetMaterialData()->color = pulseColor;
+        lockOnPulseRing_->SetPosition({ screenX - pulseOuterR, screenY - pulseOuterR, kZero });
+        lockOnPulseRing_->Update();
+        lockOnPulseRing_->Draw(kWhiteTextureName, true);
+    }
+}
+
+void EnemyHudVisualScript::DrawTargetSightCrosshair(
+    float screenX,
+    float screenY,
+    float baseRadius,
+    bool isAttackingSequence,
+    bool isAttackImminent,
+    float imminentRatio,
+    const Vector4& crossColor
+) {
     float centerDotR = isAttackImminent
         ? (kCenterDotRadius * (kOne + (kImminentCoreDotScale - kOne) * std::sin(imminentRatio * kPi)))
         : kCenterDotRadius;
@@ -671,71 +731,85 @@ void EnemyHudVisualScript::DrawTargetSight() {
         targetCrossLines_[i]->Update();
         targetCrossLines_[i]->Draw(kWhiteTextureName, true);
     }
+}
 
-    // 4. 攻撃チャージ時計回り一周ゲージ（HPゲージ外周に 0% → 100% で満タンになる進捗を表示）
-    if (isAttackingSequence) {
-        float trackOuterR = chargeRadius + kChargeGaugeTrackThickness * kHalf;
-        float trackInnerR = (std::max)(kMinRingRadius, chargeRadius - kChargeGaugeTrackThickness * kHalf);
-        chargeGaugeTrackRing_->SetRadii(trackOuterR, trackInnerR);
-        chargeGaugeTrackRing_->GetMaterialData()->color = kChargeTrackRingColor;
-        chargeGaugeTrackRing_->SetPosition({ screenX - trackOuterR, screenY - trackOuterR, kZero });
-        chargeGaugeTrackRing_->Update();
-        chargeGaugeTrackRing_->Draw(kWhiteTextureName, true);
+void EnemyHudVisualScript::DrawTargetSightChargeAndFlash(
+    float screenX,
+    float screenY,
+    float chargeRadius,
+    float attackProgress,
+    bool isAttackImminent,
+    float imminentRatio,
+    const Vector4& chargeColor
+) {
+    float trackOuterR = chargeRadius + kChargeGaugeTrackThickness * kHalf;
+    float trackInnerR = (std::max)(kMinRingRadius, chargeRadius - kChargeGaugeTrackThickness * kHalf);
+    chargeGaugeTrackRing_->SetRadii(trackOuterR, trackInnerR);
+    chargeGaugeTrackRing_->GetMaterialData()->color = kChargeTrackRingColor;
+    chargeGaugeTrackRing_->SetPosition({ screenX - trackOuterR, screenY - trackOuterR, kZero });
+    chargeGaugeTrackRing_->Update();
+    chargeGaugeTrackRing_->Draw(kWhiteTextureName, true);
 
-        constexpr float kChargeSegAngle = kTwoPi / static_cast<float>(kChargeGaugeSegmentCount);
-        constexpr float kChargeHalfGap = (kChargeSegAngle * kChargeGaugeSegmentGapRatio) * kHalf;
+    constexpr float kStartAngle = -kPi * kHalf;
+    constexpr float kChargeSegAngle = kTwoPi / static_cast<float>(kChargeGaugeSegmentCount);
+    constexpr float kChargeHalfGap = (kChargeSegAngle * kChargeGaugeSegmentGapRatio) * kHalf;
 
-        for (int i = 0; i < kChargeGaugeSegmentCount; ++i) {
-            float segStartFrac = static_cast<float>(i) / static_cast<float>(kChargeGaugeSegmentCount);
-            float segEndFrac = static_cast<float>(i + 1) / static_cast<float>(kChargeGaugeSegmentCount);
-            if (attackProgress <= segStartFrac) {
-                continue;
-            }
-
-            float segFill = std::clamp(
-                (attackProgress - segStartFrac) / (segEndFrac - segStartFrac),
-                kZero, kOne);
-            if (segFill <= kChargeFillSegmentMinSpan) {
-                continue;
-            }
-
-            float segA0 = kStartAngle + (static_cast<float>(i) * kChargeSegAngle) + kChargeHalfGap;
-            float segFullA1 = kStartAngle + (static_cast<float>(i + 1) * kChargeSegAngle) - kChargeHalfGap;
-            float segA1 = segA0 + (segFullA1 - segA0) * segFill;
-
-            Vector2 cp0 = { screenX + std::cos(segA0) * chargeRadius, screenY + std::sin(segA0) * chargeRadius };
-            Vector2 cp1 = { screenX + std::cos(segA1) * chargeRadius, screenY + std::sin(segA1) * chargeRadius };
-
-            chargeGaugeSegments_[i]->SetPoints(cp0, cp1);
-            chargeGaugeSegments_[i]->SetThickness(kChargeGaugeThickness);
-            chargeGaugeSegments_[i]->GetMaterialData()->color = chargeColor;
-            chargeGaugeSegments_[i]->Update();
-            chargeGaugeSegments_[i]->Draw(kWhiteTextureName, true);
+    for (int i = 0; i < kChargeGaugeSegmentCount; ++i) {
+        float segStartFrac = static_cast<float>(i) / static_cast<float>(kChargeGaugeSegmentCount);
+        float segEndFrac = static_cast<float>(i + 1) / static_cast<float>(kChargeGaugeSegmentCount);
+        if (attackProgress <= segStartFrac) {
+            continue;
         }
 
-        // 5. 発射直前クロス閃光（キラーン演出：残り0.6秒で中心から十字＆斜め光条が鋭く明滅）
-        if (isAttackImminent) {
-            float flareEnvelope = std::sin(imminentRatio * kPi);
-            float flareScale = kImminentFlareMinScale + kImminentFlarePeakBoost * flareEnvelope;
-            float primaryHalfLen = kImminentFlashPrimaryLength * flareScale;
-            float diagHalfLen = kImminentFlashDiagonalLength * flareScale * kImminentDiagonalAngleCos;
+        float segFill = std::clamp(
+            (attackProgress - segStartFrac) / (segEndFrac - segStartFrac),
+            kZero, kOne);
+        if (segFill <= kChargeFillSegmentMinSpan) {
+            continue;
+        }
 
-            bool flashPeak = (static_cast<int>(markerPulseTimer_ * kImminentBlinkFreqMul) % kBlinkModulo) == 0;
-            Vector4 primaryFlashColor = flashPeak ? kImminentFlashCoreColor : kImminentFlashSubColor;
-            Vector4 diagFlashColor = flashPeak ? kImminentFlashSubColor : kImminentFlashCoreColor;
+        float segA0 = kStartAngle + (static_cast<float>(i) * kChargeSegAngle) + kChargeHalfGap;
+        float segFullA1 = kStartAngle + (static_cast<float>(i + 1) * kChargeSegAngle) - kChargeHalfGap;
+        float segA1 = segA0 + (segFullA1 - segA0) * segFill;
 
-            imminentFlashLines_[0]->SetPoints({ screenX - primaryHalfLen, screenY }, { screenX + primaryHalfLen, screenY });
-            imminentFlashLines_[1]->SetPoints({ screenX, screenY - primaryHalfLen }, { screenX, screenY + primaryHalfLen });
-            imminentFlashLines_[2]->SetPoints({ screenX - diagHalfLen, screenY - diagHalfLen }, { screenX + diagHalfLen, screenY + diagHalfLen });
-            imminentFlashLines_[3]->SetPoints({ screenX - diagHalfLen, screenY + diagHalfLen }, { screenX + diagHalfLen, screenY - diagHalfLen });
+        Vector2 cp0 = { screenX + std::cos(segA0) * chargeRadius, screenY + std::sin(segA0) * chargeRadius };
+        Vector2 cp1 = { screenX + std::cos(segA1) * chargeRadius, screenY + std::sin(segA1) * chargeRadius };
 
-            for (int i = 0; i < kImminentFlashLineCount; ++i) {
-                bool isPrimary = (i < kBlinkModulo);
-                imminentFlashLines_[i]->SetThickness(isPrimary ? kImminentFlashThickness : (kImminentFlashThickness * kImminentDiagonalThickRatio));
-                imminentFlashLines_[i]->GetMaterialData()->color = isPrimary ? primaryFlashColor : diagFlashColor;
-                imminentFlashLines_[i]->Update();
-                imminentFlashLines_[i]->Draw(kWhiteTextureName, true);
-            }
+        chargeGaugeSegments_[i]->SetPoints(cp0, cp1);
+        chargeGaugeSegments_[i]->SetThickness(kChargeGaugeThickness);
+        chargeGaugeSegments_[i]->GetMaterialData()->color = chargeColor;
+        chargeGaugeSegments_[i]->Update();
+        chargeGaugeSegments_[i]->Draw(kWhiteTextureName, true);
+    }
+
+    if (isAttackImminent) {
+        float flareEnvelope = std::sin(imminentRatio * kPi);
+        float flareScale = kImminentFlareMinScale + kImminentFlarePeakBoost * flareEnvelope;
+        float primaryHalfLen = kImminentFlashPrimaryLength * flareScale;
+        float diagHalfLen = kImminentFlashDiagonalLength * flareScale * kImminentDiagonalAngleCos;
+
+        bool flashPeak = (static_cast<int>(markerPulseTimer_ * kImminentBlinkFreqMul) % kBlinkModulo) == 0;
+        Vector4 primaryFlashColor = flashPeak ? kImminentFlashCoreColor : kImminentFlashSubColor;
+        Vector4 diagFlashColor = flashPeak ? kImminentFlashSubColor : kImminentFlashCoreColor;
+
+        imminentFlashLines_[0]->SetPoints({ screenX - primaryHalfLen, screenY }, { screenX + primaryHalfLen, screenY });
+        imminentFlashLines_[1]->SetPoints({ screenX, screenY - primaryHalfLen }, { screenX, screenY + primaryHalfLen });
+        imminentFlashLines_[2]->SetPoints(
+            { screenX - diagHalfLen, screenY - diagHalfLen },
+            { screenX + diagHalfLen, screenY + diagHalfLen });
+        imminentFlashLines_[3]->SetPoints(
+            { screenX - diagHalfLen, screenY + diagHalfLen },
+            { screenX + diagHalfLen, screenY - diagHalfLen });
+
+        for (int i = 0; i < kImminentFlashLineCount; ++i) {
+            bool isPrimary = (i < kBlinkModulo);
+            const float flashThickness = isPrimary
+                ? kImminentFlashThickness
+                : (kImminentFlashThickness * kImminentDiagonalThickRatio);
+            imminentFlashLines_[i]->SetThickness(flashThickness);
+            imminentFlashLines_[i]->GetMaterialData()->color = isPrimary ? primaryFlashColor : diagFlashColor;
+            imminentFlashLines_[i]->Update();
+            imminentFlashLines_[i]->Draw(kWhiteTextureName, true);
         }
     }
 }
@@ -791,7 +865,8 @@ void EnemyHudVisualScript::DrawThreatIndicator() {
 
                 rOut += extraLen;
                 tickThickness = kTickBaseThickness + kTickProximityThickBonus * proximity;
-                tickColor = { kSoundWaveRgb.x, kSoundWaveRgb.y, kSoundWaveRgb.z, kRadialTickAlpha + kTickProximityAlphaBonus * proximity * distWeight };
+                const float tickAlpha = kRadialTickAlpha + kTickProximityAlphaBonus * proximity * distWeight;
+                tickColor = { kSoundWaveRgb.x, kSoundWaveRgb.y, kSoundWaveRgb.z, tickAlpha };
             }
         }
 

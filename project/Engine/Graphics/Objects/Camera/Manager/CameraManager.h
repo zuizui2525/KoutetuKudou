@@ -6,8 +6,14 @@
 #include <wrl.h>
 #include "Engine/Graphics/Objects/Camera/Base/BaseCamera.h"
 
+/// <summary>
+/// シーン内の全カメラの登録・切り替え・シェイク演出・2D/3D行列およびGPU定数バッファを統括管理するクラス
+/// </summary>
 class CameraManager {
 public:
+    /// <summary>
+    /// シェーダへ転送するカメラ用GPU定数バッファ構造体
+    /// </summary>
     struct CameraForGPU {
         Matrix4x4 view;
         Matrix4x4 projection;
@@ -15,14 +21,20 @@ public:
         float padding;
     };
 
+    /// <summary>GPU定数バッファと2D正射影行列を初期化します。</summary>
     void Initialize();
+    /// <summary>アクティブカメラおよびシェイク演出を更新し、GPU定数バッファへ転送します。</summary>
     void Update();
+    /// <summary>カメラ一覧・切替用のImGuiコントロールを描画します。</summary>
     void ImGuiControl();
+    /// <summary>登録されているカメラ一覧とアクティブカメラ参照をクリアします。</summary>
     void Clear();
 
-    // --- ウィンドウ表示制御 ---
+    /// <summary>カメラ管理ウィンドウ表示フラグへのポインタを取得します。</summary>
     static bool* GetShowWindowPtr() { return &showWindow_; }
+    /// <summary>カメラ管理ウィンドウが開いているかを返します。</summary>
     static bool IsWindowOpen() { return showWindow_; }
+    /// <summary>カメラ管理ウィンドウの開閉状態を設定します。</summary>
     static void SetWindowOpen(bool open) { showWindow_ = open; }
 
     // --- カメラ管理定数 (マジックストリング排除) ---
@@ -32,11 +44,15 @@ public:
     static inline const std::string kMainCameraName = "Main";
     static inline const std::string kMapStudioCameraName = "MapStudioCamera";
 
-    // --- カメラ管理 ---
+    /// <summary>指定名でカメラを登録します。</summary>
     void AddCamera(const std::string& name, std::shared_ptr<BaseCamera> camera);
+    /// <summary>指定名のカメラを登録解除します。</summary>
     void RemoveCamera(const std::string& name);
+    /// <summary>指定名のカメラをアクティブカメラへ切り替えます。</summary>
     void SetActiveCamera(const std::string& name, bool log = true);
+    /// <summary>現在アクティブなカメラポインタを取得します。</summary>
     BaseCamera* GetActiveCamera() { return activeCamera_; }
+    /// <summary>現在アクティブなカメラの登録名を取得します。</summary>
     std::string GetActiveCameraName() const {
         for (const auto& [name, camera] : cameras_) {
             if (camera.get() == activeCamera_) {
@@ -45,9 +61,11 @@ public:
         }
         return "";
     }
+    /// <summary>指定名のカメラが登録済みかを返します。</summary>
     bool HasCamera(const std::string& name) const {
         return cameras_.find(name) != cameras_.end();
     }
+    /// <summary>指定名のカメラポインタを取得します（未登録時は nullptr）。</summary>
     BaseCamera* GetCamera(const std::string& name) {
         auto it = cameras_.find(name);
         return (it != cameras_.end()) ? it->second.get() : nullptr;
@@ -67,10 +85,10 @@ public:
         return "";
     }
 
-    // --- カメラシェイク演出 ---
+    /// <summary>指定強度・継続時間（秒）で画面カメラシェイク演出を開始します。</summary>
     void TriggerShake(float intensity, float duration);
 
-    // --- 3D行列ゲッター (アクティブカメラから取得) ---
+    /// <summary>アクティブカメラの3Dビュー行列（シェイク演出中はシェイク合成後行列）を取得します。</summary>
     const Matrix4x4& GetViewMatrix3D() const {
         if (!activeCamera_) {
             static const Matrix4x4 identity = {
@@ -87,6 +105,7 @@ public:
         }
         return activeCamera_->GetViewMatrix();
     }
+    /// <summary>アクティブカメラの3D射影行列を取得します。</summary>
     const Matrix4x4& GetProjectionMatrix3D() const {
         if (!activeCamera_) {
             static const Matrix4x4 identity = {
@@ -100,13 +119,16 @@ public:
         return activeCamera_->GetProjectionMatrix();
     }
 
-    // --- 2D行列ゲッター/セッター ---
+    /// <summary>2D描画用のビュー行列を取得します。</summary>
     const Matrix4x4& GetViewMatrix2D() const { return viewMatrix2D_; }
+    /// <summary>2D描画用の正射影行列を取得します。</summary>
     const Matrix4x4& GetProjectionMatrix2D() const { return projectionMatrix2D_; }
+    /// <summary>2D描画用の正射影行列を設定します。</summary>
     void SetProjectionMatrix2D(const Matrix4x4& projection) { projectionMatrix2D_ = projection; }
 
-    // GPUアドレス取得
+    /// <summary>カメラ定数バッファのGPU仮想アドレスを取得します。</summary>
     D3D12_GPU_VIRTUAL_ADDRESS GetGPUVirtualAddress() const { return resource_->GetGPUVirtualAddress(); }
+    /// <summary>登録されている全カメラの射影行列を指定アスペクト比で再計算します。</summary>
     void UpdateAllProjection(float aspect);
 
 private:

@@ -2,29 +2,50 @@
 #include <memory>
 #include "Engine/Component/GameObject.h"
 
-// すべてのシーンクラスが継承する基底インターフェース
+/// <summary>
+/// すべてのシーンクラスが実装する基底インターフェース
+/// </summary>
 class IScene {
 public:
-    // 仮想デストラクタ：派生クラスが破棄される際に正しくメモリを解放するために必須
     virtual ~IScene() = default;
 
-    // シーンの初期化（リソース読み込みやオブジェクト生成）
+    /// <summary>
+    /// シーンの初期化（リソース読込やオブジェクト構築）を実行します。
+    /// </summary>
     virtual void Initialize() = 0;
 
-    // 毎フレームの更新処理（ロジック計算）
+    /// <summary>
+    /// 毎フレームのシーン更新処理を実行します。
+    /// </summary>
     virtual void Update() = 0;
 
-    // 毎フレームの描画処理（描画コマンドの発行）
+    /// <summary>
+    /// 毎フレームの3D描画コマンドを発行します。
+    /// </summary>
     virtual void Draw() = 0;
 
-    // 毎フレームの2D/UI描画処理（ポストプロセス適用後の最終テクスチャに対する描画コマンドの発行）
+    /// <summary>
+    /// 毎フレームの2D/UI描画コマンドを発行します（ポストプロセス適用後の最終描画）。
+    /// </summary>
     virtual void Draw2D() {}
 
-    // ImGuiコントロールの処理
+    /// <summary>
+    /// シーン固有のデバッグUI（ImGui）を描画します。
+    /// </summary>
     virtual void ImGuiControl() = 0;
 
-    // GameObject 管理 (Undo/Redo 等でシーンとオブジェクトの着脱に使用)
+    /// <summary>
+    /// シーンへ GameObject の所有権を追加登録します（Undo/Redo・動的生成用）。
+    /// </summary>
     virtual void AddGameObject(std::unique_ptr<GameObject> gameObject) {}
+
+    /// <summary>
+    /// 指定された GameObject をシーンから破棄（または破棄予約）します。
+    /// </summary>
     virtual void DestroyGameObject(GameObject* gameObject) {}
+
+    /// <summary>
+    /// 指定された GameObject を破棄せず所有権を切り離して返却します（Undo/Redo用）。
+    /// </summary>
     virtual std::unique_ptr<GameObject> DetachGameObject(GameObject* gameObject) { return nullptr; }
 };

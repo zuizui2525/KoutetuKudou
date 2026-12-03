@@ -29,6 +29,9 @@ public:
     static constexpr int kUpgradeChoiceCount = 3;
     static constexpr int kExpPerGhostAbsorb = 40; // 幽霊1体吸収時の獲得EXP
 
+    /// <summary>
+    /// 3択アップグレード選択カードおよびバフ一覧に表示する強化項目メタ情報
+    /// </summary>
     struct UpgradeCardInfo {
         UpgradeType type = UpgradeType::MultiShot;
         std::string title;
@@ -53,25 +56,94 @@ public:
     /// </summary>
     void GainExp(int amount);
 
+    /// <summary>
+    /// 現在のプレイヤーレベルを取得します。
+    /// </summary>
     int GetPlayerLevel() const { return playerLevel_; }
+
+    /// <summary>
+    /// 現在レベル内の蓄積済みEXPを取得します。
+    /// </summary>
     int GetCurrentExp() const { return currentExp_; }
+
+    /// <summary>
+    /// 次のレベルアップに必要なEXP総量を取得します。
+    /// </summary>
     int GetExpToNextLevel() const { return expToNextLevel_; }
+
+    /// <summary>
+    /// ゲージ加算待ちキューに残っている未反映EXP量を取得します。
+    /// </summary>
     int GetPendingExpToAdd() const { return pendingExpToAdd_; }
+
+    /// <summary>
+    /// 未消化のレベルアップ3択権利が1回以上残っているかを取得します。
+    /// </summary>
     bool HasPendingLevelUp() const { return pendingLevelUps_ > 0; }
+
+    /// <summary>
+    /// 未消化のレベルアップ3択権利の残回数を取得します。
+    /// </summary>
     int GetPendingLevelUpCount() const { return pendingLevelUps_; }
 
+    /// <summary>
+    /// 指定した強化種別の現在レベルを取得します。
+    /// </summary>
     int GetUpgradeLevel(UpgradeType type) const;
+
+    /// <summary>
+    /// 指定した強化種別の最大レベルを取得します。
+    /// </summary>
     int GetUpgradeMaxLevel(UpgradeType type) const;
+
+    /// <summary>
+    /// 指定した強化種別のカード表示用メタ情報（タイトル・説明・現在/最大Lv・テーマ色）を取得します。
+    /// </summary>
     UpgradeCardInfo GetUpgradeCardInfo(UpgradeType type) const;
+
+    /// <summary>
+    /// 未カンスト強化の中から重複なしで最大3種のアップグレード候補をランダム抽選します。
+    /// </summary>
     std::vector<UpgradeType> RollUpgradeChoices() const;
+
+    /// <summary>
+    /// 選択された強化種別を自機（武器・HP・吸引等）へ適用し、レベルアップ権利を1消費します。
+    /// </summary>
     void ApplyUpgradeChoice(UpgradeType type);
 
+    /// <summary>
+    /// 強化反映済みの自機弾1発あたり基礎ダメージ量を取得します。
+    /// </summary>
     int GetBulletDamage() const { return bulletDamage_; }
+
+    /// <summary>
+    /// 強化反映済みの同時発射弾数（マルチショット数）を取得します。
+    /// </summary>
     int GetMultiShotCount() const { return multiShotCount_; }
+
+    /// <summary>
+    /// 強化反映済みの自機弾の敵貫通回数を取得します。
+    /// </summary>
     int GetBulletPierceCount() const { return bulletPierceCount_; }
+
+    /// <summary>
+    /// 強化反映済みの幽霊吸引ゲージ蓄積速度倍率を取得します。
+    /// </summary>
     float GetVacuumSpeedMultiplier() const { return vacuumSpeedMultiplier_; }
+
+    /// <summary>
+    /// 強化反映済みの幽霊吸引射程の加算距離（m）を取得します。
+    /// </summary>
     float GetVacuumRangeBonus() const { return vacuumRangeBonus_; }
+
+    /// <summary>
+    /// 強化反映済みの幽霊吸引コーン角コサイン緩和量を取得します。
+    /// </summary>
     float GetVacuumConeCosBonus() const { return vacuumConeCosBonus_; }
+
+    /// <summary>
+    /// 取得済みのアップグレード種別一覧を取得順（バフスロット表示順）で取得します。
+    /// </summary>
     const std::vector<UpgradeType>& GetOwnedUpgradeOrder() const { return ownedUpgradeOrder_; }
 
 private:

@@ -58,11 +58,53 @@
     [x] DrawRoute専用3D上空コンパクトIFF識別タグ＆垂直ガイドライン（Play中自動非表示）および2Dミニマップ⇔3D空間＆上空タグのゼロ遅延双方向ホバー連動
     [x] 戦闘HUD（CombatHudScript: HPバー緑→黄→赤・コンパス・拘束警告・ポップアップ）・ターゲットサイト＆脅威レーダー（EnemyHudVisualScript）・BGM／カウントダウン／発進／ブースト／射撃SE
 
+[x] 【コードベース整理・コメント整備・書式統一（2026-12-02 完了：全12ステップ）】
+    [x] 書式規約の明文化・自動強制（ルート直下に .editorconfig および CODING_GUIDELINES.md を新設）
+    [x] 全ソース407ファイル（project/Scripts・Engine・App・main.cpp）の署名なしUTF-8化・Tab/末尾空白/連続空行解消・プリプロセッサ/インクルード/enum class/std::numbers::pi_v<float> 統一
+    [x] 全ヘッダの日本語XMLドキュメントコメント（/// <summary>）整備および旧仕様コメント・EngineHelpData.h の最新化
+    [x] 長大・重複モジュールの責務分割と共通化：
+        ・DrawRouteHudScript を 4モジュールへ分割（DrawRouteHudScript / DrawRouteMinimapView / DrawRouteOverheadTagRenderer / DrawRouteSymbolRenderer）＋ 2D HUD共通ヘルパー Hud2DUtils.h 新設
+        ・DebugEditor から DebugWorkspaceManager / DebugHierarchyPanel を分離し、ヘルプタブの重複ハードコードを EngineHelpDatabase 参照へ一本化
+        ・SceneViewWindow / GameViewWindow の投影・座標変換を ViewportProjectionUtils.h へ共通化し、ギズモ操作を enum class 化・不要コード（SceneManagerWindow 等）を削除
+        ・SceneSerializer / PrefabManager の全15コンポーネントJSON処理を GameObjectSerializer へ共通化し、キー名・項目差異を解消
+        ・PostProcess / PerformanceReporter / ParticleStudioWindow / MapStudioWindow / GPUParticleObject / GenericScene の重複整理・関数分割・マジックナンバー排除
+    [x] 全ソースの単行 if（ガード節除く）ブロック改行化・140文字超過コード折り返し完了（Debug x64 / Release x64 MSBuild フルビルド0エラー・プロジェクト警告0件・ユニットテスト4種全通過）
+
 
 ================================================================================
 ■ 2. 今後の実装計画・進捗管理シート（ROADMAP）
 ================================================================================
-※Step 1 〜 Step 2.6 はすべて完了し上記「実装済み機能一覧」へ統合済み。今後は Step 3（本格レベルデザイン＆ボス戦）および Step 4（総合研磨・最終調整）を推進します。
+※Step 1 〜 Step 2.6 はすべて完了し上記「実装済み機能一覧」へ統合済み。今後は Step 2.7（Editor フォルダ独立化）、Step 3（本格レベルデザイン＆ボス戦）、Step 4（総合研磨・最終調整）を推進します。
+
+--------------------------------------------------------------------------------
+▼ Step 2.7: project/Editor/ 独立化・ディレクトリ再構成（App / Engine / Editor / Scripts 4本柱化）
+--------------------------------------------------------------------------------
+目的: Engine/Debug 配下に混在するエディター専用UI・スタジオツールを project/Editor/ へ独立させ、
+      ランタイム基盤（Engine/Debug: IGameObject / SceneHierarchy / PerformanceReporter）と責務を分離する。
+
+[ ] 2.7-1. スタジオ群の移動（project/Editor/MapStudio/・project/Editor/ParticleStudio/）
+    [ ] MapStudio* 全12ファイルを project/Editor/MapStudio/ へ移動（署名なしUTF-8・文字化け確認）
+    [ ] ParticleStudioWindow.h/.cpp を project/Editor/ParticleStudio/ へ移動
+    [ ] 該当ファイルおよび参照元（DebugEditor 等）の #include パスを Editor/... へ更新
+
+[ ] 2.7-2. ビューポート＆ウィンドウ群の移動（project/Editor/Viewport/・project/Editor/Windows/）
+    [ ] SceneViewWindow.h/.cpp / GameViewWindow.h/.cpp / ViewportProjectionUtils.h を project/Editor/Viewport/ へ移動
+    [ ] ContentBrowserWindow.h/.cpp / PerformanceMonitorWindow.h/.cpp を project/Editor/Windows/ へ移動
+    [ ] App.cpp / DebugEditor.cpp / Scripts/ 内（WorldToScreen 呼び出し等）の #include パスを更新
+
+[ ] 2.7-3. エディター本体＆コマンド群の移動（project/Editor/Core/・project/Editor/Command/）
+    [ ] DebugEditor / DebugHierarchyPanel / DebugWorkspaceManager / EditorNotification / EngineHelpData / PopAnimation（計10ファイル）を project/Editor/Core/ へ移動
+    [ ] Engine/Debug/Command/*（計11ファイル）を project/Editor/Command/ へ移動し、空になった Engine/Debug/Command/ を削除
+    [ ] Zuizui.cpp / App.cpp / SceneManager.cpp / GameObject.cpp / MapStudioWindow.cpp 等の #include パスを更新
+
+[ ] 2.7-4. Zuizui.vcxproj / Zuizui.vcxproj.filters の同期＆フィルタ整備
+    [ ] Zuizui.vcxproj の移動対象44ファイルのパスを Editor\... へ更新
+    [ ] Zuizui.vcxproj.filters に Editor（Core / Command / Viewport / Windows / MapStudio / ParticleStudio）フィルタを追加し全44ファイルを同期
+
+[ ] 2.7-5. 全構成ビルド・整合性監査・ドキュメント更新
+    [ ] ディスク ⇔ Zuizui.vcxproj ⇔ Zuizui.vcxproj.filters の差分0件、全ファイル署名なしUTF-8・書式違反0件を確認
+    [ ] MSBuild にて Debug x64 / Release x64 両構成フルビルド（0エラー・プロジェクト警告0件）を確認
+    [ ] CODING_GUIDELINES.md および GamePlan.txt の構成記述へ Editor/ を反映
 
 --------------------------------------------------------------------------------
 ▼ Step 3: 本格レベルデザインとボス戦の構築
@@ -123,7 +165,50 @@
 
 
 ================================================================================
-■ 3. 更新履歴（CHANGELOG）
+■ 3. コーディング・書式・コメント運用規約（新規ファイル作成・編集時の必読ルール）
+================================================================================
+※詳細仕様はルート直下の「CODING_GUIDELINES.md」および「.editorconfig」を参照すること。
+  今後ファイルを追加・編集する際は、以下のルールを必ず遵守する。
+
+1. 文字コード・改行・空白・行長
+   ・文字コード: 署名なし UTF-8（BOM なし）。追加・移動時は文字化けがないか確認する。
+   ・改行コード: CRLF（Windows / Visual Studio 標準）。
+   ・インデント: スペース 4 つ（Tab 禁止）。行末の余分な空白禁止。ファイル末尾は改行 1 つ。
+   ・連続空行  : 関数・処理ブロック間の空行は 1 行まで（2 行以上の連続空行は禁止）。
+   ・行長目安  : 120 文字以内（上限 140 文字）。超過する場合はカンマ・演算子直後で折り返す。
+
+2. 波括弧・if 文の改行タイミング
+   ・波括弧 `{`: 名前空間・クラス・関数・制御文・ラムダすべて同一行に置く（K&R スタイル）。
+   ・if 文（案 A 統一基準）:
+     - 単純な 1 行ガード節（`if (!owner_) return;` / `if (x < 0) continue;` 等）のみ 1 行記述可。
+     - それ以外の `if`（代入・関数呼び出し・`else` 付き等）は必ず改行＋`{}` ブロックで記述する。
+
+3. 命名規則・定数・型記法
+   ・型・関数: `PascalCase` / ローカル・引数: `camelCase` / private メンバ: `camelCase_` / static メンバ: `sPascalCase_` / 定数: `kPascalCase`。
+   ・マジックナンバー禁止: 数値はヘッダ `static constexpr` または `.cpp` 無名 `namespace` 内の `constexpr` 定数へ定義する。
+   ・列挙型は `enum class` を使用し、円周率は `<numbers>` の `std::numbers::pi_v<float>` を使用する。
+   ・ポインタ・参照は型寄せ（`Type* name`, `const Vector3& pos`）。
+
+4. ヘッダ・インクルード・プリプロセッサ・スクリプト登録
+   ・全ヘッダ 1 行目は `#pragma once`。ファイル全体をガードする場合も `#pragma once` の直下に `#ifdef _USEIMGUI` を置く。
+   ・ImGui は必ず `#ifdef _USEIMGUI` 内で `#include <imgui.h>` と書く。
+   ・`#include` 順: ① 自クラス対応ヘッダ → ② プロジェクト内ヘッダ → ③ C++ 標準ライブラリ → ④ `#ifdef _USEIMGUI` 内 `<imgui.h>`。
+   ・スクリプト登録は `.cpp` 先頭側の `#include` 直後にセミコロンなしで `REGISTER_SCRIPT(ClassName)` を記述する。
+
+5. コメント記述ルール（日本語 XML ドキュメント統一）
+   ・ヘッダ（`.h`）の全クラス・構造体・公開 `enum class`・公開メソッドの直上に日本語の `/// <summary>...</summary>` を記述する
+     （コンストラクタ／デストラクタおよび IComponent 標準ライフサイクル `Awake`/`Start`/`OnUpdate`/`Draw`/`DrawTransparent`/`Draw2D`/`OnDestroy`/`OnInspectorGUI` は省略可）。
+   ・`.cpp` 側には処理の意図や制約を説明する簡潔な `//` コメントのみを記述する（Doxygen 記法・英語コメントは使わない）。
+   ・仕様や定数を変更した際は、同一変更内で古いコメントも必ず更新する。
+
+6. 描画・GPU 安全・ファイルサイズ目安
+   ・半透明 3D 描画は `Draw()` ではなく `DrawTransparent()` に配置する。
+   ・スクリプト側で `dxCommon->FlushGPU()` を呼ぶ場合は必ず `if (!GameObject::IsBatchGpuFlushed())` でガードする。
+   ・1 実装ファイル（`.cpp`）は 600〜700 行以下を目安とし、複数責務が混在する場合は単一責任モジュールへ分割する。
+
+
+================================================================================
+■ 4. 更新履歴（CHANGELOG）
 ================================================================================
 ・2026-11-16: GamePlan.txt 作成・Step 1〜4 ロードマップ策定。
 ・2026-11-18: [Step 1-1] 敵壁押し戻し・空中跳躍AI・3D/2D同期予兆円・レーザー弾・ヒット演出・SE・Draw2D分離を完了。
@@ -156,4 +241,6 @@
 ・2026-11-30: [Step 2.5-7A〜2.5-9 / Step 2.5 全完了] 全敵共通3Dドロップ着地＆着地衝撃波＆トランスフォーマーアーケード風ロックオン収束/HPバー展開演出、遅め放物線＆画面内外超強調表示の空中撃ち落とし爆弾（BombProjectileScript）、遠距離ボマー敵（BomberEnemy / Stage1_Area0 配置）、遠距離スポーン地点の自機通過まで表示維持・鮮烈イエロー色分け・Map Studio 3Dラベル＆2Dミニマップ専用アイコンを実装完了。さらに Debug x64 / Release x64 フルビルド（Game.exe 出力・0エラー/プロジェクト警告0件）、全4エリアJSON往復＆建物重複0件テスト、および新機能単体ロジックテストを全通過し Step 2.5 を完了。
 ・2026-11-30: [Step 2.6 追加] 実プレイ確認のフィードバックを受け、ボマー枠外湧き解消・自機弾/敵弾射程整合・ビルグリッドBFS壁迂回ナビ（2.6-1〜2.6-3）および DrawRoute UI刷新・ミニマップ道路フォーカス・ホバー詳細カード・ルート通過ハイライト・3D上空IFFタグ（2.6-4〜2.6-6）の統合タスクリストをロードマップへ追加。
 ・2026-12-02: [Step 2.6-1〜2.6-7 / Step 2.6 全完了] ボマー円形トリガー統一＆自機弾実効射程96m/敵弾寿命180F整合、MapCollisionService/MapRendererScript の8方向角抜け防止BFS壁迂回ナビ基盤＆全6敵種迂回操舵・スタック脱出・Shooter/Bomber リポジション統合を実装。さらに DrawRoute UIを濃紺ダークグラス・文字はみ出しゼロ・START/GOAL色分離・現在エリア動的凡例・ミニマップ道路自動フォーカス拡大・ミニマップ/凡例/3D上空IFFタグ完全共通アイコン・ホバー詳細カード・ルート通過ハイライト＆脅威サマリー・3D上空IFFタグ＆2D↔3D双方向ホバー連動へ全面刷新。MSBuild Debug x64 / Release x64 フルビルド（0エラー・プロジェクト警告0件）、全4エリアJSON建物重複0件＆ボマー円形統一、BFS壁迂回・射程整合単体テスト、および全21変更ファイル署名なしUTF-8検証を全通過し Step 2.6 を完了。
+・2026-12-02: [コードベース全体整理・書式統一（全12ステップ完了）] .editorconfig および CODING_GUIDELINES.md を新設し、全407ファイル（Scripts/Engine/App/main.cpp）の文字コード（署名なしUTF-8）・空白・プリプロセッサ・型記法・日本語XMLコメント（/// <summary>）・if改行・140文字折り返しを統一。さらに DrawRouteHudScript の4モジュール分割＆Hud2DUtils.h 新設、DebugEditor（DebugWorkspaceManager / DebugHierarchyPanel 分離・ヘルプ一元化）、SceneViewWindow（ViewportProjectionUtils.h 共通化・GizmoOperation enum class化・SceneManagerWindow 削除）、SceneSerializer/PrefabManager の GameObjectSerializer 共通化＆シリアライズ差異解消、PostProcess/PerformanceReporter/ParticleStudioWindow/MapStudioWindow/GPUParticleObject/GenericScene の重複整理・関数分割・マジックナンバー排除を実施。MSBuild Debug x64 / Release x64 フルビルド（0エラー・プロジェクト警告0件）、ユニットテスト4種（verify_maps / verify_nav_bfs / verify_step25 / verify_step26）全通過、全407ファイル書式・文字コード監査0違反を確認し完了。
+・2026-12-02: [ファイル整理・プロジェクト整合性改善] 重複していた project/.editorconfig、古いビルドログ project/build_log.txt、空ディレクトリ Engine/Math/ECS/ を削除し .gitignore へ build_log.txt を追記。Zuizui.vcxproj / Zuizui.vcxproj.filters の二重バックスラッシュ36件を正規化し、壊れた参照（SoapBubbleEffectSetting.h / ReplaySystem）の削除および未登録ヘッダ・フィルタ漏れ19件の補完を完了（全407ファイル差分0件、Debug/Release MSBuild成功）。また、project/Editor/ 独立化タスク（Step 2.7-1〜2.7-5）をロードマップへ追加。
 ================================================================================

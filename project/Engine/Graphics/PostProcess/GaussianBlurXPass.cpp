@@ -65,7 +65,7 @@ void GaussianBlurXPass::Initialize(ID3D12Device* device) {
     desc.PS = shaderProgram_.GetPS();
 
     BlendStateBuilder blendBuilder;
-    blendBuilder.SetBlendMode(kBlendModeNone);
+    blendBuilder.SetBlendMode(BlendMode::None);
     desc.BlendState = blendBuilder.Build();
 
     RasterizerStateBuilder rsb;

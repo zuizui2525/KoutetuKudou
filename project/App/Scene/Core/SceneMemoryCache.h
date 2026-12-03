@@ -11,6 +11,9 @@
 /// </summary>
 class SceneMemoryCache {
 public:
+    /// <summary>
+    /// SceneMemoryCache のシングルトンインスタンスを取得します。
+    /// </summary>
     static SceneMemoryCache* GetInstance();
 
     /// <summary>

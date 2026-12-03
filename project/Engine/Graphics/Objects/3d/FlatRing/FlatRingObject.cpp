@@ -47,7 +47,7 @@ void FlatRingObject::CreateMesh() {
     VertexData* vtx;
     vertexResource_->Map(0, nullptr, reinterpret_cast<void**>(&vtx));
 
-    float radianPerDivide = static_cast<float>(3.14159265f * 2.0f / divide_);
+    float radianPerDivide = (std::numbers::pi_v<float> * 2.0f) / static_cast<float>(divide_);
 
     uint32_t vIndex = 0;
     // index=0からdivide_までループし、端点でUVのUを0.0～1.0にする

@@ -133,4 +133,3 @@ void ScriptComponent::ShakeCamera(float intensity, float duration) {
         cameraMgr->TriggerShake(intensity, duration);
     }
 }
-

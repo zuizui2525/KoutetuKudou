@@ -20,7 +20,8 @@ void TriangularPyramidObject::Update() {
     }
 
     Matrix4x4 world = Math::MakeAffineMatrix(transform_.scale, transform_.rotate, transform_.translate);
-    Matrix4x4 wvp = Math::Multiply(Math::Multiply(world, CameraResource::GetCameraManager()->GetViewMatrix3D()), CameraResource::GetCameraManager()->GetProjectionMatrix3D());
+    auto* camMgr = CameraResource::GetCameraManager();
+    Matrix4x4 wvp = Math::Multiply(Math::Multiply(world, camMgr->GetViewMatrix3D()), camMgr->GetProjectionMatrix3D());
 
     Matrix4x4 worldForNormal = world;
     worldForNormal.m[3][0] = 0.0f;

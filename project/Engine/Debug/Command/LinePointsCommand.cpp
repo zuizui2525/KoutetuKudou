@@ -4,7 +4,12 @@
 #include "Engine/Component/Components/SpriteRendererComponent.h"
 #include "Engine/Graphics/Objects/2d/Line/Line2DObject.h"
 
-LinePointsCommand::LinePointsCommand(const std::string& objectName, const Vector2& beforeStart, const Vector2& beforeEnd, const Vector2& afterStart, const Vector2& afterEnd)
+LinePointsCommand::LinePointsCommand(
+    const std::string& objectName,
+    const Vector2& beforeStart,
+    const Vector2& beforeEnd,
+    const Vector2& afterStart,
+    const Vector2& afterEnd)
     : objectName_(objectName), beforeStart_(beforeStart), beforeEnd_(beforeEnd), afterStart_(afterStart), afterEnd_(afterEnd) {
 }
 

@@ -1,7 +1,9 @@
 #include "Engine/Graphics/Objects/Camera/Base/BaseCamera.h"
 #include "Engine/Base/WindowApp/WindowApp.h"
-#include "ImGuiManager.h"
 #include <cmath>
+#ifdef _USEIMGUI
+#include <imgui.h>
+#endif
 
 void BaseCamera::Initialize() {
     transform_ = { {1.0f,1.0f,1.0f}, {0.0f,0.0f,0.0f}, {0.0f,0.0f,-20.0f} };
@@ -107,4 +109,3 @@ void BaseCamera::CreateRay(const Vector2& screenPos, float windowWidth, float wi
     Vector3 farPos = { farWorld.x, farWorld.y, farWorld.z };
     rayDir = Math::Normalize(Math::Subtract(farPos, rayStart));
 }
-

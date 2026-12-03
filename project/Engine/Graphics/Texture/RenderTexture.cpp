@@ -34,7 +34,7 @@ void RenderTexture::Initialize(
     D3D12_RENDER_TARGET_VIEW_DESC rtvDesc{};
     rtvDesc.Format = format_;
     rtvDesc.ViewDimension = D3D12_RTV_DIMENSION_TEXTURE2D;
-    
+
     device->CreateRenderTargetView(resource_.Get(), &rtvDesc, rtvHandleCPU_);
 
     // 3. SRV（ShaderResourceView）の作成
@@ -75,9 +75,11 @@ void RenderTexture::Recreate(const Vector4& newClearColor) {
     srvDesc.Texture2D.MipLevels = 1;
     device_->CreateShaderResourceView(resource_.Get(), &srvDesc, srvHandleCPU_);
 
-    Log::Write(std::format(L" ├─ 【リソース再生成完了 : {}】 新しいクリアカラー ({:.2f}, {:.2f}, {:.2f}, {:.2f}) でレンダーテクスチャを再作成しました。", name_, clearColor_.x, clearColor_.y, clearColor_.z, clearColor_.w));
+    Log::Write(std::format(
+        L" ├─ 【リソース再生成完了 : {}】 新しいクリアカラー ({:.2f}, {:.2f}, {:.2f}, {:.2f})"
+        L" でレンダーテクスチャを再作成しました。",
+        name_, clearColor_.x, clearColor_.y, clearColor_.z, clearColor_.w));
 }
-
 
 void RenderTexture::PreDraw(ID3D12GraphicsCommandList* commandList, D3D12_CPU_DESCRIPTOR_HANDLE dsvHandle, bool clearDepth) {
     // 描画ターゲットとするために RENDER_TARGET 状態にバリア遷移
@@ -148,4 +150,3 @@ void RenderTexture::Resize(uint32_t width, uint32_t height) {
     height_ = height;
     Recreate(clearColor_);
 }
-

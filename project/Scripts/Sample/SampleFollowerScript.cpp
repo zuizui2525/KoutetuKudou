@@ -7,9 +7,10 @@
 #include "App/Scene/Core/Scene.h"
 #include "Scripts/Player/PlayerControllerScript.h"
 #include <cmath>
+#include <numbers>
 
 #ifdef _USEIMGUI
-#include "externals/imgui/imgui.h"
+#include <imgui.h>
 #endif
 
 // スクリプト自動登録マクロ（エディタに認識させる）
@@ -24,8 +25,8 @@ namespace {
     constexpr float kMinLookAtSpeed = 1.0f;
     constexpr float kMaxLookAtSpeed = 30.0f;
     constexpr float kEpsilonDist = 0.0001f;
-    constexpr float kPi = 3.14159265f;
-    constexpr float kTwoPi = 6.2831853f;
+    constexpr float kPi = std::numbers::pi_v<float>;
+    constexpr float kTwoPi = kPi * 2.0f;
 }
 
 SampleFollowerScript::SampleFollowerScript()

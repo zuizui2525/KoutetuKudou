@@ -18,8 +18,9 @@ public:
     bool IsActive() const override { return isActive_; }
     void SetActive(bool active) override { isActive_ = active; }
 
-    // パラメータアクセサ
+    /// <summary>平滑化カーネル半径を設定します（1: 3x3、2: 5x5 等）。</summary>
     void SetKernelRadius(int32_t radius) { if (paramsData_) { paramsData_->kernelRadius = radius; } }
+    /// <summary>現在の平滑化カーネル半径を取得します。</summary>
     int32_t GetKernelRadius() const { return paramsData_ ? paramsData_->kernelRadius : 1; }
 
 private:

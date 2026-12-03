@@ -21,9 +21,7 @@
 #include "Scripts/Director/GamePhaseControllerScript.h"
 #include <psapi.h> // メモリ取得用（追加）
 
-
 #pragma comment(lib, "psapi.lib") // 追加
-
 
 void App::Initialize() {
     // システム
@@ -81,7 +79,7 @@ void App::Initialize() {
 
     // [Task 2-4] シーンシリアライザの動的コンポーネント着脱・保存・復元の単体テスト
     bool selfTestPassed = SceneSerializer::RunSelfTest();
-    Log::Write(selfTestPassed 
+    Log::Write(selfTestPassed
         ? L" ├─ 【単体テスト成功】 SceneSerializer 動的コンポーネント保存・復元テストに合格しました。"
         : L" ├─ 【単体テスト失敗】 SceneSerializer のテストに失敗しました。");
 }
@@ -100,9 +98,9 @@ void App::Run() {
     static int32_t lastWidth = currentWidth;
     static int32_t lastHeight = currentHeight;
 
-    if (currentWidth > 0 && currentHeight > 0 && 
+    if (currentWidth > 0 && currentHeight > 0 &&
         (currentWidth != lastWidth || currentHeight != lastHeight)) {
-        
+
         // 1. スワップチェーンのみリサイズ（レンダーテクスチャおよび深度バッファは基準解像度1280x720固定）
         engine_->GetDxCommon()->ResizeSwapChain(currentWidth, currentHeight);
 
@@ -135,7 +133,7 @@ void App::Run() {
     auto currentTime = std::chrono::steady_clock::now();
     float deltaTime = std::chrono::duration<float>(currentTime - lastTime).count();
     lastTime = currentTime;
-    
+
     if (deltaTime < 0.0001f) { deltaTime = 0.0001f; }
     if (deltaTime > 1.0f) { deltaTime = 1.0f; }
     float currentFps = 1.0f / deltaTime;
@@ -162,7 +160,10 @@ void App::Run() {
 
 #ifdef _USEIMGUI
     if (currentFps < kSpikeFpsThreshold && spikeWarningCooldown <= 0.0f) {
-        Log::Write(std::format("[警告] ★高負荷スパイク検知: FPSが一時的に低下しました ({:.1f} FPS) | 物理メモリ使用量: {:.2f} MB | フレーム時間: {:.4f} 秒", currentFps, currentMem, deltaTime));
+        Log::Write(std::format(
+            "[警告] ★高負荷スパイク検知: FPSが一時的に低下しました ({:.1f} FPS)"
+            " | 物理メモリ使用量: {:.2f} MB | フレーム時間: {:.4f} 秒",
+            currentFps, currentMem, deltaTime));
         spikeWarningCooldown = kSpikeWarningCooldownMax;
     }
 #endif
@@ -177,10 +178,10 @@ void App::Run() {
     // --- ImGui ---
 #ifdef _USEIMGUI
     engine_->ImGuiBegin();
-    
+
     // ゲーム側（シーン固有）のデバッグUIを描画
     SceneManager::GetInstance()->ImGuiControl();
-    
+
     engine_->ImGuiEnd();
     if (auto debugEditor = engine_->GetDebugEditor()) {
         isGameViewVisible = debugEditor->IsGameViewVisible();
@@ -282,7 +283,6 @@ void App::Run() {
     EditorTab determinedTab = EditorTab::GameView;
 #endif
 
-
     // --- シーン遷移・更新 ---
     // シーン遷移予約がある場合は、即座にシーン切り替えを実行する
     bool sceneChanged = SceneManager::GetInstance()->ProcessPendingSceneChange();
@@ -296,7 +296,9 @@ void App::Run() {
         }
 
         // 2. デバッグカメラの同期（新シーンのゲームカメラ位置・回転に合わせる）
-        if (!sCurrentGameCamera.empty() && cameraMgr_->HasCamera(sCurrentGameCamera) && cameraMgr_->HasCamera(CameraManager::kEditorCameraName)) {
+        if (!sCurrentGameCamera.empty()
+            && cameraMgr_->HasCamera(sCurrentGameCamera)
+            && cameraMgr_->HasCamera(CameraManager::kEditorCameraName)) {
             BaseCamera* gameCam = cameraMgr_->GetCamera(sCurrentGameCamera);
             if (auto* dc = dynamic_cast<DebugCamera*>(cameraMgr_->GetCamera(CameraManager::kEditorCameraName))) {
                 if (gameCam) {
@@ -339,7 +341,9 @@ void App::Run() {
         // ルート手書き描画・敵配置パレット（DrawRouteフェーズ中）は、再生ボタンを押していなくても常に完全動作するよう更新！
         auto* phaseCtrl = GamePhaseControllerScript::GetInstance();
         bool isDrawRouteMode = (phaseCtrl && phaseCtrl->GetCurrentPhase() == GamePhaseControllerScript::Phase::DrawRoute);
-        if (isDrawRouteMode || cameraMgr_->GetActiveCameraName() == CameraManager::kZoomCameraName || sCurrentGameCamera == CameraManager::kZoomCameraName) {
+        if (isDrawRouteMode
+            || cameraMgr_->GetActiveCameraName() == CameraManager::kZoomCameraName
+            || sCurrentGameCamera == CameraManager::kZoomCameraName) {
             SceneManager::GetInstance()->Update();
         }
 

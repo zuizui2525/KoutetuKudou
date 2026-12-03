@@ -8,6 +8,7 @@
 #include "Engine/Graphics/Objects/Effect/Manager/EffectManager.h"
 #include <algorithm>
 #include <cmath>
+#include <numbers>
 #include <string>
 #ifdef _USEIMGUI
 #include <imgui.h>
@@ -20,7 +21,7 @@ namespace {
     constexpr float kPositiveSide = 1.0f;
     constexpr float kNegativeSide = -1.0f;
     constexpr int kEvenParityModulo = 2;
-    constexpr float kDegToRad = 3.1415926535f / 180.0f;
+    constexpr float kDegToRad = std::numbers::pi_v<float> / 180.0f;
     constexpr float kDirEpsilon = 0.0001f;
     const std::string kRushEnemyPrefabName = "Enemy";
 

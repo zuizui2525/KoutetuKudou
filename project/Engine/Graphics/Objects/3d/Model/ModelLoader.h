@@ -1,18 +1,24 @@
-﻿#pragma once
+#pragma once
 #include "Engine/Graphics/RenderStructs.h"
 #include <string>
 
-/// @brief モデルの読み込みを担当するクラス
+/// <summary>
+/// Assimp を用いて外部 3D モデル（.obj / .gltf 等）およびマテリアルファイルを読み込むローダークラス
+/// </summary>
 class ModelLoader {
 public:
-	/// @brief マテリアルテンプレートファイル (.mtl) を読み込む
-	/// @param directoryPath ファイルが存在するディレクトリ
-	/// @param filename ファイル名
-	/// @return 読み込んだマテリアルデータ
-	static MaterialData LoadMaterialTemplateFile(const std::string& directoryPath, const std::string& filename);
+    /// <summary>
+    /// マテリアルテンプレートファイル（.mtl）を読み込みます。
+    /// </summary>
+    /// <param name="directoryPath">ファイルが存在するディレクトリパス</param>
+    /// <param name="filename">ファイル名</param>
+    /// <returns>読み込んだマテリアルデータ</returns>
+    static MaterialData LoadMaterialTemplateFile(const std::string& directoryPath, const std::string& filename);
 
-	/// @brief モデルファイル (.obj 等) を読み込む
-	/// @param filename ファイル名
-	/// @return 読み込んだモデルデータ
-	static ModelData LoadObjFile(const std::string& filename);
+    /// <summary>
+    /// 外部 3D モデルファイル（.obj / .gltf 等）を読み込んで頂点・インデックス・ノード・スキンクラスタを構築します。
+    /// </summary>
+    /// <param name="filename">ファイル名またはパス</param>
+    /// <returns>読み込んだモデルデータ</returns>
+    static ModelData LoadObjFile(const std::string& filename);
 };

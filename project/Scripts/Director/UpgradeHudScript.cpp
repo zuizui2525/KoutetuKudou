@@ -1,4 +1,5 @@
 #include "Scripts/Director/UpgradeHudScript.h"
+#include "Scripts/Director/Hud2DUtils.h"
 #include "Scripts/Director/GamePhaseControllerScript.h"
 #include "Scripts/Director/CountdownDirectorScript.h"
 #include "Scripts/Director/CombatHudScript.h"
@@ -29,6 +30,8 @@
 #include <imgui.h>
 #endif
 
+REGISTER_SCRIPT(UpgradeHudScript)
+
 namespace {
     constexpr float kZero = 0.0f;
     constexpr float kHalf = 0.5f;
@@ -37,7 +40,7 @@ namespace {
     constexpr float kAnimStep = 1.0f / 60.0f;
     constexpr float kInvalidMouseCoord = -1.0f;
     constexpr int kLeftMouseButton = 0;
-    constexpr int kFontWeightMedium = 1;
+    constexpr int kTextAlignCenter = 1;
     constexpr int kMinVisibleBuffSlots = 4;
 
     // SE・フラッシュ演出定数
@@ -132,8 +135,6 @@ namespace {
     constexpr const char* kPlayerObjectName = "Player";
 }
 
-REGISTER_SCRIPT(UpgradeHudScript)
-
 UpgradeHudScript::UpgradeHudScript()
     : ScriptComponent("UpgradeHudScript") {
 }
@@ -184,16 +185,26 @@ void UpgradeHudScript::ResolveReferences() {
 
     auto* scene = dynamic_cast<Scene*>(SceneManager::GetInstance()->GetCurrentScene());
     if (scene && scene->GetDirector()) {
-        if (!phaseCtrl_) phaseCtrl_ = scene->GetDirector()->GetScript<GamePhaseControllerScript>();
-        if (!countdownDirector_) countdownDirector_ = scene->GetDirector()->GetScript<CountdownDirectorScript>();
-        if (!combatHud_) combatHud_ = scene->GetDirector()->GetScript<CombatHudScript>();
+        if (!phaseCtrl_) {
+            phaseCtrl_ = scene->GetDirector()->GetScript<GamePhaseControllerScript>();
+        }
+        if (!countdownDirector_) {
+            countdownDirector_ = scene->GetDirector()->GetScript<CountdownDirectorScript>();
+        }
+        if (!combatHud_) {
+            combatHud_ = scene->GetDirector()->GetScript<CombatHudScript>();
+        }
     }
 
     if (scene && (!playerUpgradeScript_ || !playerGhostVacuumScript_)) {
         for (const auto& obj : scene->GetGameObjects()) {
             if (obj && (obj->GetName() == kPlayerObjectName || obj->GetComponent<PlayerControllerScript>())) {
-                if (!playerUpgradeScript_) playerUpgradeScript_ = obj->GetComponent<PlayerUpgradeScript>();
-                if (!playerGhostVacuumScript_) playerGhostVacuumScript_ = obj->GetComponent<PlayerGhostVacuumScript>();
+                if (!playerUpgradeScript_) {
+                    playerUpgradeScript_ = obj->GetComponent<PlayerUpgradeScript>();
+                }
+                if (!playerGhostVacuumScript_) {
+                    playerGhostVacuumScript_ = obj->GetComponent<PlayerGhostVacuumScript>();
+                }
                 break;
             }
         }
@@ -357,160 +368,63 @@ void UpgradeHudScript::OnInspectorGUI() {
 void UpgradeHudScript::Init2DObjects() {
     if (is2DInitialized_) return;
 
-    expBarBgSprite_ = std::make_unique<SpriteObject>();
-    expBarBgSprite_->Initialize();
-    SceneHierarchy::GetInstance()->Unregister(expBarBgSprite_.get());
+    expBarBgSprite_ = Hud2DUtils::CreateSprite();
+    expBarFillSprite_ = Hud2DUtils::CreateSprite();
+    expBarBottomLine_ = Hud2DUtils::CreateLine(kExpBottomLineThickness);
 
-    expBarFillSprite_ = std::make_unique<SpriteObject>();
-    expBarFillSprite_->Initialize();
-    SceneHierarchy::GetInstance()->Unregister(expBarFillSprite_.get());
-
-    expBarBottomLine_ = std::make_unique<Line2DObject>();
-    expBarBottomLine_->Initialize();
-    SceneHierarchy::GetInstance()->Unregister(expBarBottomLine_.get());
-    expBarBottomLine_->SetThickness(kExpBottomLineThickness);
-
-    lvBadgeBgSprite_ = std::make_unique<SpriteObject>();
-    lvBadgeBgSprite_->Initialize();
-    SceneHierarchy::GetInstance()->Unregister(lvBadgeBgSprite_.get());
-    lvExpBarBgSprite_ = std::make_unique<SpriteObject>();
-    lvExpBarBgSprite_->Initialize();
-    SceneHierarchy::GetInstance()->Unregister(lvExpBarBgSprite_.get());
-    lvExpBarFillSprite_ = std::make_unique<SpriteObject>();
-    lvExpBarFillSprite_->Initialize();
-    SceneHierarchy::GetInstance()->Unregister(lvExpBarFillSprite_.get());
-    lvBadgeTextObj_ = std::make_unique<TextObject2D>();
-    lvBadgeTextObj_->Initialize();
-    SceneHierarchy::GetInstance()->Unregister(lvBadgeTextObj_.get());
+    lvBadgeBgSprite_ = Hud2DUtils::CreateSprite();
+    lvExpBarBgSprite_ = Hud2DUtils::CreateSprite();
+    lvExpBarFillSprite_ = Hud2DUtils::CreateSprite();
+    lvBadgeTextObj_ = Hud2DUtils::CreateText();
     lvBadgeTextGen_ = std::make_unique<TextTextureGenerator>();
 
-    statsPanelBgSprite_ = std::make_unique<SpriteObject>();
-    statsPanelBgSprite_->Initialize();
-    SceneHierarchy::GetInstance()->Unregister(statsPanelBgSprite_.get());
-    statsPanelTextObj_ = std::make_unique<TextObject2D>();
-    statsPanelTextObj_->Initialize();
-    SceneHierarchy::GetInstance()->Unregister(statsPanelTextObj_.get());
+    statsPanelBgSprite_ = Hud2DUtils::CreateSprite();
+    statsPanelTextObj_ = Hud2DUtils::CreateText();
     statsPanelTextGen_ = std::make_unique<TextTextureGenerator>();
 
-    for (int i = 0; i < kBorderCount; ++i) {
-        lvBadgeBorders_[i] = std::make_unique<Line2DObject>();
-        lvBadgeBorders_[i]->Initialize();
-        SceneHierarchy::GetInstance()->Unregister(lvBadgeBorders_[i].get());
-        lvBadgeBorders_[i]->SetThickness(kLvBadgeBorderThickness);
-
-        statsPanelBorders_[i] = std::make_unique<Line2DObject>();
-        statsPanelBorders_[i]->Initialize();
-        SceneHierarchy::GetInstance()->Unregister(statsPanelBorders_[i].get());
-        statsPanelBorders_[i]->SetThickness(kStatsBorderThickness);
-
-        levelUpHeaderBorders_[i] = std::make_unique<Line2DObject>();
-        levelUpHeaderBorders_[i]->Initialize();
-        SceneHierarchy::GetInstance()->Unregister(levelUpHeaderBorders_[i].get());
-        levelUpHeaderBorders_[i]->SetThickness(kHeaderBorderThickness);
-    }
+    Hud2DUtils::InitBorders(lvBadgeBorders_, kLvBadgeBorderThickness);
+    Hud2DUtils::InitBorders(statsPanelBorders_, kStatsBorderThickness);
+    Hud2DUtils::InitBorders(levelUpHeaderBorders_, kHeaderBorderThickness);
 
     for (int s = 0; s < kMaxBuffIconSlots; ++s) {
-        buffSlotBgSprites_[s] = std::make_unique<SpriteObject>();
-        buffSlotBgSprites_[s]->Initialize();
-        SceneHierarchy::GetInstance()->Unregister(buffSlotBgSprites_[s].get());
-
-        for (int b = 0; b < kBorderCount; ++b) {
-            buffSlotBorders_[s][b] = std::make_unique<Line2DObject>();
-            buffSlotBorders_[s][b]->Initialize();
-            SceneHierarchy::GetInstance()->Unregister(buffSlotBorders_[s][b].get());
-            buffSlotBorders_[s][b]->SetThickness(kBuffSlotBorderThickness);
-        }
-
-        buffSlotLvTextObjs_[s] = std::make_unique<TextObject2D>();
-        buffSlotLvTextObjs_[s]->Initialize();
-        SceneHierarchy::GetInstance()->Unregister(buffSlotLvTextObjs_[s].get());
+        buffSlotBgSprites_[s] = Hud2DUtils::CreateSprite();
+        Hud2DUtils::InitBorders(buffSlotBorders_[s], kBuffSlotBorderThickness);
+        buffSlotLvTextObjs_[s] = Hud2DUtils::CreateText();
         buffSlotLvTextGens_[s] = std::make_unique<TextTextureGenerator>();
     }
 
-    levelUpDimSprite_ = std::make_unique<SpriteObject>();
-    levelUpDimSprite_->Initialize();
-    SceneHierarchy::GetInstance()->Unregister(levelUpDimSprite_.get());
-
-    levelUpHeaderBgSprite_ = std::make_unique<SpriteObject>();
-    levelUpHeaderBgSprite_->Initialize();
-    SceneHierarchy::GetInstance()->Unregister(levelUpHeaderBgSprite_.get());
-
-    levelUpHeaderTextObj_ = std::make_unique<TextObject2D>();
-    levelUpHeaderTextObj_->Initialize();
-    SceneHierarchy::GetInstance()->Unregister(levelUpHeaderTextObj_.get());
+    levelUpDimSprite_ = Hud2DUtils::CreateSprite();
+    levelUpHeaderBgSprite_ = Hud2DUtils::CreateSprite();
+    levelUpHeaderTextObj_ = Hud2DUtils::CreateText();
     levelUpHeaderTextGen_ = std::make_unique<TextTextureGenerator>();
-
-    levelUpSubTextObj_ = std::make_unique<TextObject2D>();
-    levelUpSubTextObj_->Initialize();
-    SceneHierarchy::GetInstance()->Unregister(levelUpSubTextObj_.get());
+    levelUpSubTextObj_ = Hud2DUtils::CreateText();
     levelUpSubTextGen_ = std::make_unique<TextTextureGenerator>();
 
     for (int c = 0; c < kLevelUpCardCount; ++c) {
-        choiceCardBgSprites_[c] = std::make_unique<SpriteObject>();
-        choiceCardBgSprites_[c]->Initialize();
-        SceneHierarchy::GetInstance()->Unregister(choiceCardBgSprites_[c].get());
+        choiceCardBgSprites_[c] = Hud2DUtils::CreateSprite();
+        choiceCardTopBandSprites_[c] = Hud2DUtils::CreateSprite();
+        choiceCardIconBoxSprites_[c] = Hud2DUtils::CreateSprite();
+        choiceCardBtnSprites_[c] = Hud2DUtils::CreateSprite();
+        Hud2DUtils::InitBorders(choiceCardBorders_[c], kCardBorderThicknessInit);
+        Hud2DUtils::InitBorders(choiceCardIconBoxBorders_[c], kIconBoxBorderThickness);
 
-        choiceCardTopBandSprites_[c] = std::make_unique<SpriteObject>();
-        choiceCardTopBandSprites_[c]->Initialize();
-        SceneHierarchy::GetInstance()->Unregister(choiceCardTopBandSprites_[c].get());
-
-        choiceCardIconBoxSprites_[c] = std::make_unique<SpriteObject>();
-        choiceCardIconBoxSprites_[c]->Initialize();
-        SceneHierarchy::GetInstance()->Unregister(choiceCardIconBoxSprites_[c].get());
-
-        choiceCardBtnSprites_[c] = std::make_unique<SpriteObject>();
-        choiceCardBtnSprites_[c]->Initialize();
-        SceneHierarchy::GetInstance()->Unregister(choiceCardBtnSprites_[c].get());
-
-        for (int b = 0; b < kBorderCount; ++b) {
-            choiceCardBorders_[c][b] = std::make_unique<Line2DObject>();
-            choiceCardBorders_[c][b]->Initialize();
-            SceneHierarchy::GetInstance()->Unregister(choiceCardBorders_[c][b].get());
-            choiceCardBorders_[c][b]->SetThickness(kCardBorderThicknessInit);
-
-            choiceCardIconBoxBorders_[c][b] = std::make_unique<Line2DObject>();
-            choiceCardIconBoxBorders_[c][b]->Initialize();
-            SceneHierarchy::GetInstance()->Unregister(choiceCardIconBoxBorders_[c][b].get());
-            choiceCardIconBoxBorders_[c][b]->SetThickness(kIconBoxBorderThickness);
-        }
-
-        choiceCardCatTextObjs_[c] = std::make_unique<TextObject2D>();
-        choiceCardCatTextObjs_[c]->Initialize();
-        SceneHierarchy::GetInstance()->Unregister(choiceCardCatTextObjs_[c].get());
+        choiceCardCatTextObjs_[c] = Hud2DUtils::CreateText();
         choiceCardCatTextGens_[c] = std::make_unique<TextTextureGenerator>();
-
-        choiceCardTitleTextObjs_[c] = std::make_unique<TextObject2D>();
-        choiceCardTitleTextObjs_[c]->Initialize();
-        SceneHierarchy::GetInstance()->Unregister(choiceCardTitleTextObjs_[c].get());
+        choiceCardTitleTextObjs_[c] = Hud2DUtils::CreateText();
         choiceCardTitleTextGens_[c] = std::make_unique<TextTextureGenerator>();
-
-        choiceCardLvTextObjs_[c] = std::make_unique<TextObject2D>();
-        choiceCardLvTextObjs_[c]->Initialize();
-        SceneHierarchy::GetInstance()->Unregister(choiceCardLvTextObjs_[c].get());
+        choiceCardLvTextObjs_[c] = Hud2DUtils::CreateText();
         choiceCardLvTextGens_[c] = std::make_unique<TextTextureGenerator>();
-
-        choiceCardDesc1TextObjs_[c] = std::make_unique<TextObject2D>();
-        choiceCardDesc1TextObjs_[c]->Initialize();
-        SceneHierarchy::GetInstance()->Unregister(choiceCardDesc1TextObjs_[c].get());
+        choiceCardDesc1TextObjs_[c] = Hud2DUtils::CreateText();
         choiceCardDesc1TextGens_[c] = std::make_unique<TextTextureGenerator>();
-
-        choiceCardDesc2TextObjs_[c] = std::make_unique<TextObject2D>();
-        choiceCardDesc2TextObjs_[c]->Initialize();
-        SceneHierarchy::GetInstance()->Unregister(choiceCardDesc2TextObjs_[c].get());
+        choiceCardDesc2TextObjs_[c] = Hud2DUtils::CreateText();
         choiceCardDesc2TextGens_[c] = std::make_unique<TextTextureGenerator>();
-
-        choiceCardKeyTextObjs_[c] = std::make_unique<TextObject2D>();
-        choiceCardKeyTextObjs_[c]->Initialize();
-        SceneHierarchy::GetInstance()->Unregister(choiceCardKeyTextObjs_[c].get());
+        choiceCardKeyTextObjs_[c] = Hud2DUtils::CreateText();
         choiceCardKeyTextGens_[c] = std::make_unique<TextTextureGenerator>();
     }
 
     iconLinePool_.reserve(kIconLinePoolSize);
     for (int i = 0; i < kIconLinePoolSize; ++i) {
-        auto ln = std::make_unique<Line2DObject>();
-        ln->Initialize();
-        SceneHierarchy::GetInstance()->Unregister(ln.get());
-        iconLinePool_.push_back(std::move(ln));
+        iconLinePool_.push_back(Hud2DUtils::CreateLine(kIconMinThickness));
     }
     iconCirclePool_.reserve(kIconCirclePoolSize);
     for (int i = 0; i < kIconCirclePoolSize; ++i) {
@@ -528,10 +442,7 @@ void UpgradeHudScript::Init2DObjects() {
     }
     iconSpritePool_.reserve(kIconSpritePoolSize);
     for (int i = 0; i < kIconSpritePoolSize; ++i) {
-        auto sp = std::make_unique<SpriteObject>();
-        sp->Initialize();
-        SceneHierarchy::GetInstance()->Unregister(sp.get());
-        iconSpritePool_.push_back(std::move(sp));
+        iconSpritePool_.push_back(Hud2DUtils::CreateSprite());
     }
 
     is2DInitialized_ = true;
@@ -627,7 +538,11 @@ void UpgradeHudScript::DrawUpgradeIconDirectX(
         constexpr float kL2StartX = -0.46f, kL2StartY = 0.48f, kL2EndX = 0.62f, kL2EndY = -0.42f;
         constexpr float kL3StartX = -0.18f, kL3StartY = 0.78f, kL3EndX = 0.80f, kL3EndY = -0.06f;
         drawLine({ centerX + r * kL1StartX, centerY + r * kL1StartY }, { centerX + r * kL1EndX, centerY + r * kL1EndY }, thick, themeColor);
-        drawLine({ centerX + r * kL2StartX, centerY + r * kL2StartY }, { centerX + r * kL2EndX, centerY + r * kL2EndY }, thick * kMidThickMul, kHighlightWhite);
+        drawLine(
+            { centerX + r * kL2StartX, centerY + r * kL2StartY },
+            { centerX + r * kL2EndX, centerY + r * kL2EndY },
+            thick * kMidThickMul,
+            kHighlightWhite);
         drawLine({ centerX + r * kL3StartX, centerY + r * kL3StartY }, { centerX + r * kL3EndX, centerY + r * kL3EndY }, thick, themeColor);
         break;
     }
@@ -704,88 +619,60 @@ void UpgradeHudScript::RenderExpAndBuffBarDirectX() {
 
     int curExp = playerUpgradeScript_->GetCurrentExp();
     int nextExp = playerUpgradeScript_->GetExpToNextLevel();
-    float expRatio = (nextExp > 0) ? std::clamp(static_cast<float>(curExp) / static_cast<float>(nextExp), kZero, kOne) : kZero;
+    float expRatio = (nextExp > 0)
+        ? std::clamp(static_cast<float>(curExp) / static_cast<float>(nextExp), kZero, kOne)
+        : kZero;
     if (isChoosing_) {
         expRatio = kOne;
     }
 
-    // 1. 画面最上部 フルワイド EXP ゲージバー
-    if (expBarBgSprite_) {
-        expBarBgSprite_->SetPosition({ kZero, kZero, kZero });
-        expBarBgSprite_->SetSize(kRenderWidth, kTopExpBarHeight);
-        expBarBgSprite_->GetMaterialData()->color = kExpTrackColor;
-        expBarBgSprite_->Update();
-        expBarBgSprite_->Draw(kWhiteTextureName, true);
-    }
-    float fillW = kRenderWidth * expRatio;
-    if (expBarFillSprite_ && fillW > kExpFillMinPixelWidth) {
+    RenderTopExpBarDirectX(kRenderWidth, expRatio);
+    RenderLvBadgeDirectX(expRatio);
+    RenderOwnedBuffSlotsDirectX();
+    RenderStatsSummaryDirectX(kRenderWidth);
+}
+
+void UpgradeHudScript::RenderTopExpBarDirectX(float renderWidth, float expRatio) {
+    Hud2DUtils::DrawSprite(expBarBgSprite_.get(), kZero, kZero, renderWidth, kTopExpBarHeight, kExpTrackColor);
+
+    float fillW = renderWidth * expRatio;
+    if (fillW > kExpFillMinPixelWidth) {
         Vector4 barColor = (expRatio >= kExpGoldThresholdRatio || isChoosing_) ? kExpFillGold : kExpFillCyan;
-        expBarFillSprite_->SetPosition({ kZero, kZero, kZero });
-        expBarFillSprite_->SetSize(fillW, kTopExpBarHeight);
-        expBarFillSprite_->GetMaterialData()->color = barColor;
-        expBarFillSprite_->Update();
-        expBarFillSprite_->Draw(kWhiteTextureName, true);
+        Hud2DUtils::DrawSprite(expBarFillSprite_.get(), kZero, kZero, fillW, kTopExpBarHeight, barColor);
     }
+
     if (expBarBottomLine_) {
-        expBarBottomLine_->SetPoints({ kZero, kTopExpBarHeight }, { kRenderWidth, kTopExpBarHeight });
+        expBarBottomLine_->SetPoints({ kZero, kTopExpBarHeight }, { renderWidth, kTopExpBarHeight });
         expBarBottomLine_->GetMaterialData()->color = kExpBottomLineColor;
         expBarBottomLine_->Update();
         expBarBottomLine_->Draw(kWhiteTextureName, true);
     }
+}
 
-    // 2. 画面上部・左: LVバッジ
-    if (lvBadgeBgSprite_) {
-        lvBadgeBgSprite_->SetPosition({ kLvBadgeX, kLvBadgeY, kZero });
-        lvBadgeBgSprite_->SetSize(kLvBadgeWidth, kLvBadgeHeight);
-        lvBadgeBgSprite_->GetMaterialData()->color = kDxPanelBgColor;
-        lvBadgeBgSprite_->Update();
-        lvBadgeBgSprite_->Draw(kWhiteTextureName, true);
-    }
-    lvBadgeBorders_[0]->SetPoints({ kLvBadgeX, kLvBadgeY }, { kLvBadgeX + kLvBadgeWidth, kLvBadgeY });
-    lvBadgeBorders_[1]->SetPoints({ kLvBadgeX, kLvBadgeY + kLvBadgeHeight }, { kLvBadgeX + kLvBadgeWidth, kLvBadgeY + kLvBadgeHeight });
-    lvBadgeBorders_[2]->SetPoints({ kLvBadgeX, kLvBadgeY }, { kLvBadgeX, kLvBadgeY + kLvBadgeHeight });
-    lvBadgeBorders_[3]->SetPoints({ kLvBadgeX + kLvBadgeWidth, kLvBadgeY }, { kLvBadgeX + kLvBadgeWidth, kLvBadgeY + kLvBadgeHeight });
-    for (int i = 0; i < kBorderCount; ++i) {
-        lvBadgeBorders_[i]->GetMaterialData()->color = kLvGoldBorder;
-        lvBadgeBorders_[i]->Update();
-        lvBadgeBorders_[i]->Draw(kWhiteTextureName, true);
-    }
+void UpgradeHudScript::RenderLvBadgeDirectX(float expRatio) {
+    Hud2DUtils::DrawSprite(lvBadgeBgSprite_.get(), kLvBadgeX, kLvBadgeY, kLvBadgeWidth, kLvBadgeHeight, kDxPanelBgColor);
+    Hud2DUtils::DrawBorders(lvBadgeBorders_, kLvBadgeX, kLvBadgeY, kLvBadgeWidth, kLvBadgeHeight, kLvGoldBorder);
 
     char lvBuf[kSmallBufSize];
     snprintf(lvBuf, sizeof(lvBuf), "LV.%d", playerUpgradeScript_->GetPlayerLevel());
-    if (lvBadgeTextGen_ && lvBadgeTextObj_) {
-        lvBadgeTextGen_->Generate(lvBuf, kUiFontName, kLvFontSize, kFontWeightMedium, true, false, false);
-        float tw = static_cast<float>(lvBadgeTextGen_->GetWidth());
-        float th = static_cast<float>(lvBadgeTextGen_->GetHeight());
-        float textAreaH = kLvBadgeHeight - kLvBadgeGaugeHeight - kLvBadgeGaugeBottomPad - kLvTextBottomMargin;
-        lvBadgeTextObj_->SetSize(tw, th);
-        lvBadgeTextObj_->SetPosition({ kLvBadgeX + (kLvBadgeWidth - tw) * kHalf, kLvBadgeY + (textAreaH - th) * kHalf, kZero });
-        lvBadgeTextObj_->SetColor(kExpFillGold);
-        lvBadgeTextObj_->Update();
-        lvBadgeTextObj_->Draw(lvBadgeTextGen_->GetGpuHandle(), true);
-    }
+    float textAreaH = kLvBadgeHeight - kLvBadgeGaugeHeight - kLvBadgeGaugeBottomPad - kLvTextBottomMargin;
+    Hud2DUtils::DrawTextCentered(
+        lvBadgeTextObj_.get(), lvBadgeTextGen_.get(), lvBuf, kUiFontName, kLvFontSize,
+        kLvBadgeX, kLvBadgeY, kLvBadgeWidth, textAreaH, kExpFillGold);
 
     float miniBarX = kLvBadgeX + kLvBadgeGaugePadX;
     float miniBarY = kLvBadgeY + kLvBadgeHeight - kLvBadgeGaugeBottomPad - kLvBadgeGaugeHeight;
     float miniBarFullW = kLvBadgeWidth - kLvBadgeGaugePadX * kDouble;
-    if (lvExpBarBgSprite_) {
-        lvExpBarBgSprite_->SetPosition({ miniBarX, miniBarY, kZero });
-        lvExpBarBgSprite_->SetSize(miniBarFullW, kLvBadgeGaugeHeight);
-        lvExpBarBgSprite_->GetMaterialData()->color = kExpTrackColor;
-        lvExpBarBgSprite_->Update();
-        lvExpBarBgSprite_->Draw(kWhiteTextureName, true);
-    }
-    float miniBarFillW = miniBarFullW * expRatio;
-    if (lvExpBarFillSprite_ && miniBarFillW > kMiniExpFillMinPixelWidth) {
-        Vector4 miniFillColor = (expRatio >= kExpGoldThresholdRatio || isChoosing_) ? kExpFillGold : kExpFillCyan;
-        lvExpBarFillSprite_->SetPosition({ miniBarX, miniBarY, kZero });
-        lvExpBarFillSprite_->SetSize(miniBarFillW, kLvBadgeGaugeHeight);
-        lvExpBarFillSprite_->GetMaterialData()->color = miniFillColor;
-        lvExpBarFillSprite_->Update();
-        lvExpBarFillSprite_->Draw(kWhiteTextureName, true);
-    }
+    Hud2DUtils::DrawSprite(lvExpBarBgSprite_.get(), miniBarX, miniBarY, miniBarFullW, kLvBadgeGaugeHeight, kExpTrackColor);
 
-    // 3. 画面上部・左: 所持バフアイコンバー（最大8スロット横並び）
+    float miniBarFillW = miniBarFullW * expRatio;
+    if (miniBarFillW > kMiniExpFillMinPixelWidth) {
+        Vector4 miniFillColor = (expRatio >= kExpGoldThresholdRatio || isChoosing_) ? kExpFillGold : kExpFillCyan;
+        Hud2DUtils::DrawSprite(lvExpBarFillSprite_.get(), miniBarX, miniBarY, miniBarFillW, kLvBadgeGaugeHeight, miniFillColor);
+    }
+}
+
+void UpgradeHudScript::RenderOwnedBuffSlotsDirectX() {
     const auto& ownedOrder = playerUpgradeScript_->GetOwnedUpgradeOrder();
     int ownedCount = static_cast<int>(ownedOrder.size());
     int displaySlots = (std::min)(kMaxBuffIconSlots, (std::max)(kMinVisibleBuffSlots, ownedCount));
@@ -805,23 +692,8 @@ void UpgradeHudScript::RenderExpAndBuffBarDirectX() {
             edgeCol = info.themeColor;
         }
 
-        if (buffSlotBgSprites_[s]) {
-            buffSlotBgSprites_[s]->SetPosition({ slotX, slotY, kZero });
-            buffSlotBgSprites_[s]->SetSize(kBuffSlotWidth, kBuffSlotHeight);
-            buffSlotBgSprites_[s]->GetMaterialData()->color = bgCol;
-            buffSlotBgSprites_[s]->Update();
-            buffSlotBgSprites_[s]->Draw(kWhiteTextureName, true);
-        }
-
-        buffSlotBorders_[s][0]->SetPoints({ slotX, slotY }, { slotX + kBuffSlotWidth, slotY });
-        buffSlotBorders_[s][1]->SetPoints({ slotX, slotY + kBuffSlotHeight }, { slotX + kBuffSlotWidth, slotY + kBuffSlotHeight });
-        buffSlotBorders_[s][2]->SetPoints({ slotX, slotY }, { slotX, slotY + kBuffSlotHeight });
-        buffSlotBorders_[s][3]->SetPoints({ slotX + kBuffSlotWidth, slotY }, { slotX + kBuffSlotWidth, slotY + kBuffSlotHeight });
-        for (int b = 0; b < kBorderCount; ++b) {
-            buffSlotBorders_[s][b]->GetMaterialData()->color = edgeCol;
-            buffSlotBorders_[s][b]->Update();
-            buffSlotBorders_[s][b]->Draw(kWhiteTextureName, true);
-        }
+        Hud2DUtils::DrawSprite(buffSlotBgSprites_[s].get(), slotX, slotY, kBuffSlotWidth, kBuffSlotHeight, bgCol);
+        Hud2DUtils::DrawBorders(buffSlotBorders_[s], slotX, slotY, kBuffSlotWidth, kBuffSlotHeight, edgeCol);
 
         if (hasBuff) {
             float iconCenterX = slotX + kBuffSlotWidth * kHalf;
@@ -836,38 +708,29 @@ void UpgradeHudScript::RenderExpAndBuffBarDirectX() {
                 snprintf(slotLvBuf, sizeof(slotLvBuf), "Lv%d", info.currentLevel);
             }
             if (buffSlotLvTextGens_[s] && buffSlotLvTextObjs_[s]) {
-                buffSlotLvTextGens_[s]->Generate(slotLvBuf, kMonoFontName, kSlotLvFontSize, kFontWeightMedium, true, false, false);
+                buffSlotLvTextGens_[s]->Generate(slotLvBuf, kMonoFontName, kSlotLvFontSize, kTextAlignCenter, true, false, false);
                 float tw = static_cast<float>(buffSlotLvTextGens_[s]->GetWidth());
                 float th = static_cast<float>(buffSlotLvTextGens_[s]->GetHeight());
                 buffSlotLvTextObjs_[s]->SetSize(tw, th);
-                buffSlotLvTextObjs_[s]->SetPosition({ slotX + (kBuffSlotWidth - tw) * kHalf, slotY + kBuffSlotHeight - th - kSlotLvBottomPad, kZero });
+                buffSlotLvTextObjs_[s]->SetPosition({
+                    slotX + (kBuffSlotWidth - tw) * kHalf,
+                    slotY + kBuffSlotHeight - th - kSlotLvBottomPad,
+                    kZero
+                });
                 buffSlotLvTextObjs_[s]->SetColor(isMax ? kExpFillGold : kSlotLvNormalColor);
                 buffSlotLvTextObjs_[s]->Update();
                 buffSlotLvTextObjs_[s]->Draw(buffSlotLvTextGens_[s]->GetGpuHandle(), true);
             }
         }
     }
+}
 
-    // 4. 画面上部・右: 霊魂カウント ＆ 武器スペック要約パネル
-    float statsX = kRenderWidth - kStatsPanelMarginRight - kStatsPanelWidth;
+void UpgradeHudScript::RenderStatsSummaryDirectX(float renderWidth) {
+    float statsX = renderWidth - kStatsPanelMarginRight - kStatsPanelWidth;
     float statsY = kLvBadgeY;
 
-    if (statsPanelBgSprite_) {
-        statsPanelBgSprite_->SetPosition({ statsX, statsY, kZero });
-        statsPanelBgSprite_->SetSize(kStatsPanelWidth, kStatsPanelHeight);
-        statsPanelBgSprite_->GetMaterialData()->color = kDxPanelBgColor;
-        statsPanelBgSprite_->Update();
-        statsPanelBgSprite_->Draw(kWhiteTextureName, true);
-    }
-    statsPanelBorders_[0]->SetPoints({ statsX, statsY }, { statsX + kStatsPanelWidth, statsY });
-    statsPanelBorders_[1]->SetPoints({ statsX, statsY + kStatsPanelHeight }, { statsX + kStatsPanelWidth, statsY + kStatsPanelHeight });
-    statsPanelBorders_[2]->SetPoints({ statsX, statsY }, { statsX, statsY + kStatsPanelHeight });
-    statsPanelBorders_[3]->SetPoints({ statsX + kStatsPanelWidth, statsY }, { statsX + kStatsPanelWidth, statsY + kStatsPanelHeight });
-    for (int i = 0; i < kBorderCount; ++i) {
-        statsPanelBorders_[i]->GetMaterialData()->color = kDxPanelBorderColor;
-        statsPanelBorders_[i]->Update();
-        statsPanelBorders_[i]->Draw(kWhiteTextureName, true);
-    }
+    Hud2DUtils::DrawSprite(statsPanelBgSprite_.get(), statsX, statsY, kStatsPanelWidth, kStatsPanelHeight, kDxPanelBgColor);
+    Hud2DUtils::DrawBorders(statsPanelBorders_, statsX, statsY, kStatsPanelWidth, kStatsPanelHeight, kDxPanelBorderColor);
 
     char statsBuf[kStatsBufSize];
     int absorbedCount = playerGhostVacuumScript_ ? playerGhostVacuumScript_->GetAbsorbedGhostCount() : 0;
@@ -877,16 +740,9 @@ void UpgradeHudScript::RenderExpAndBuffBarDirectX() {
         playerUpgradeScript_->GetMultiShotCount(),
         playerUpgradeScript_->GetBulletPierceCount());
 
-    if (statsPanelTextGen_ && statsPanelTextObj_) {
-        statsPanelTextGen_->Generate(statsBuf, kMonoFontName, kStatsFontSize, kFontWeightMedium, true, false, false);
-        float tw = static_cast<float>(statsPanelTextGen_->GetWidth());
-        float th = static_cast<float>(statsPanelTextGen_->GetHeight());
-        statsPanelTextObj_->SetSize(tw, th);
-        statsPanelTextObj_->SetPosition({ statsX + (kStatsPanelWidth - tw) * kHalf, statsY + (kStatsPanelHeight - th) * kHalf, kZero });
-        statsPanelTextObj_->SetColor(kDxTextColor);
-        statsPanelTextObj_->Update();
-        statsPanelTextObj_->Draw(statsPanelTextGen_->GetGpuHandle(), true);
-    }
+    Hud2DUtils::DrawTextCentered(
+        statsPanelTextObj_.get(), statsPanelTextGen_.get(), statsBuf, kMonoFontName, kStatsFontSize,
+        statsX, statsY, kStatsPanelWidth, kStatsPanelHeight, kDxTextColor);
 }
 
 void UpgradeHudScript::RenderLevelUpChoiceDirectX() {
@@ -896,59 +752,26 @@ void UpgradeHudScript::RenderLevelUpChoiceDirectX() {
     constexpr float kRenderHeight = static_cast<float>(WindowApp::kClientHeight);
 
     // 1. 全画面ダークオーバーレイ
-    if (levelUpDimSprite_) {
-        levelUpDimSprite_->SetPosition({ kZero, kZero, kZero });
-        levelUpDimSprite_->SetSize(kRenderWidth, kRenderHeight);
-        levelUpDimSprite_->GetMaterialData()->color = kDimColor;
-        levelUpDimSprite_->Update();
-        levelUpDimSprite_->Draw(kWhiteTextureName, true);
-    }
+    Hud2DUtils::DrawSprite(levelUpDimSprite_.get(), kZero, kZero, kRenderWidth, kRenderHeight, kDimColor);
 
     // 2. 上部「★ LEVEL UP!! ★」見出しパネル
     float headerX = (kRenderWidth - kLevelUpHeaderWidth) * kHalf;
     float headerY = kLevelUpHeaderY;
-    if (levelUpHeaderBgSprite_) {
-        levelUpHeaderBgSprite_->SetPosition({ headerX, headerY, kZero });
-        levelUpHeaderBgSprite_->SetSize(kLevelUpHeaderWidth, kLevelUpHeaderHeight);
-        levelUpHeaderBgSprite_->GetMaterialData()->color = kHeaderBgColor;
-        levelUpHeaderBgSprite_->Update();
-        levelUpHeaderBgSprite_->Draw(kWhiteTextureName, true);
-    }
-    levelUpHeaderBorders_[0]->SetPoints({ headerX, headerY }, { headerX + kLevelUpHeaderWidth, headerY });
-    levelUpHeaderBorders_[1]->SetPoints({ headerX, headerY + kLevelUpHeaderHeight }, { headerX + kLevelUpHeaderWidth, headerY + kLevelUpHeaderHeight });
-    levelUpHeaderBorders_[2]->SetPoints({ headerX, headerY }, { headerX, headerY + kLevelUpHeaderHeight });
-    levelUpHeaderBorders_[3]->SetPoints({ headerX + kLevelUpHeaderWidth, headerY }, { headerX + kLevelUpHeaderWidth, headerY + kLevelUpHeaderHeight });
-    for (int i = 0; i < kBorderCount; ++i) {
-        levelUpHeaderBorders_[i]->GetMaterialData()->color = kHeaderGoldColor;
-        levelUpHeaderBorders_[i]->Update();
-        levelUpHeaderBorders_[i]->Draw(kWhiteTextureName, true);
-    }
+    Hud2DUtils::DrawSprite(levelUpHeaderBgSprite_.get(), headerX, headerY, kLevelUpHeaderWidth, kLevelUpHeaderHeight, kHeaderBgColor);
+    Hud2DUtils::DrawBorders(levelUpHeaderBorders_, headerX, headerY, kLevelUpHeaderWidth, kLevelUpHeaderHeight, kHeaderGoldColor);
 
     char headBuf[kMediumBufSize];
     snprintf(headBuf, sizeof(headBuf), "★ LEVEL UP!!  LV.%d ★", playerUpgradeScript_->GetPlayerLevel());
     float headerCursorY = headerY + kHeaderTopPad;
-    if (levelUpHeaderTextGen_ && levelUpHeaderTextObj_) {
-        levelUpHeaderTextGen_->Generate(headBuf, kUiFontName, kHeadFontSize, kFontWeightMedium, true, false, false);
-        float tw = static_cast<float>(levelUpHeaderTextGen_->GetWidth());
-        float th = static_cast<float>(levelUpHeaderTextGen_->GetHeight());
-        levelUpHeaderTextObj_->SetSize(tw, th);
-        levelUpHeaderTextObj_->SetPosition({ headerX + (kLevelUpHeaderWidth - tw) * kHalf, headerCursorY, kZero });
-        levelUpHeaderTextObj_->SetColor(kHeaderGoldColor);
-        levelUpHeaderTextObj_->Update();
-        levelUpHeaderTextObj_->Draw(levelUpHeaderTextGen_->GetGpuHandle(), true);
-        headerCursorY += th + kHeaderLineGap;
-    }
+    float headH = Hud2DUtils::DrawTextCentered(
+        levelUpHeaderTextObj_.get(), levelUpHeaderTextGen_.get(), headBuf, kUiFontName, kHeadFontSize,
+        headerX, headerCursorY, kLevelUpHeaderWidth, kZero, kHeaderGoldColor);
+    headerCursorY += headH + kHeaderLineGap;
 
-    if (levelUpSubTextGen_ && levelUpSubTextObj_) {
-        levelUpSubTextGen_->Generate("強化を1つ選択してください  [ クリック または 1 / 2 / 3 キー ]", kUiFontName, kSubFontSize, kFontWeightMedium, true, false, false);
-        float tw = static_cast<float>(levelUpSubTextGen_->GetWidth());
-        float th = static_cast<float>(levelUpSubTextGen_->GetHeight());
-        levelUpSubTextObj_->SetSize(tw, th);
-        levelUpSubTextObj_->SetPosition({ headerX + (kLevelUpHeaderWidth - tw) * kHalf, headerCursorY, kZero });
-        levelUpSubTextObj_->SetColor(kDescTextColor);
-        levelUpSubTextObj_->Update();
-        levelUpSubTextObj_->Draw(levelUpSubTextGen_->GetGpuHandle(), true);
-    }
+    Hud2DUtils::DrawTextCentered(
+        levelUpSubTextObj_.get(), levelUpSubTextGen_.get(),
+        "強化を1つ選択してください  [ クリック または 1 / 2 / 3 キー ]",
+        kUiFontName, kSubFontSize, headerX, headerCursorY, kLevelUpHeaderWidth, kZero, kDescTextColor);
 
     // 3. 画面中央の3択強化カード横並び描画
     int cardCount = static_cast<int>(currentUpgradeChoices_.size());
@@ -957,168 +780,101 @@ void UpgradeHudScript::RenderLevelUpChoiceDirectX() {
     float startX = (kRenderWidth - totalRowWidth) * kHalf;
 
     for (int i = 0; i < cardCount && i < kLevelUpCardCount; ++i) {
-        auto type = static_cast<PlayerUpgradeScript::UpgradeType>(currentUpgradeChoices_[i]);
-        auto info = playerUpgradeScript_->GetUpgradeCardInfo(type);
-        bool isHovered = (i == hoveredCardIndex_);
-
         float cardX = startX + static_cast<float>(i) * (kChoiceCardWidth + kChoiceCardGap);
-        float cardY = kChoiceCardBaseY - (isHovered ? kChoiceCardHoverLiftY : kZero);
-
-        if (choiceCardBgSprites_[i]) {
-            choiceCardBgSprites_[i]->SetPosition({ cardX, cardY, kZero });
-            choiceCardBgSprites_[i]->SetSize(kChoiceCardWidth, kChoiceCardHeight);
-            choiceCardBgSprites_[i]->GetMaterialData()->color = isHovered ? kCardBgHover : kCardBgNormal;
-            choiceCardBgSprites_[i]->Update();
-            choiceCardBgSprites_[i]->Draw(kWhiteTextureName, true);
-        }
-
-        if (choiceCardTopBandSprites_[i]) {
-            Vector4 bandCol = info.themeColor;
-            bandCol.w = isHovered ? kCardBandAlphaHover : kCardBandAlphaNormal;
-            choiceCardTopBandSprites_[i]->SetPosition({ cardX, cardY, kZero });
-            choiceCardTopBandSprites_[i]->SetSize(kChoiceCardWidth, kChoiceCardBandHeight);
-            choiceCardTopBandSprites_[i]->GetMaterialData()->color = bandCol;
-            choiceCardTopBandSprites_[i]->Update();
-            choiceCardTopBandSprites_[i]->Draw(kWhiteTextureName, true);
-        }
-
-        if (choiceCardCatTextGens_[i] && choiceCardCatTextObjs_[i]) {
-            choiceCardCatTextGens_[i]->Generate(info.categoryLabel, kUiFontName, kCatFontSize, kFontWeightMedium, true, false, false);
-            float tw = static_cast<float>(choiceCardCatTextGens_[i]->GetWidth());
-            float th = static_cast<float>(choiceCardCatTextGens_[i]->GetHeight());
-            choiceCardCatTextObjs_[i]->SetSize(tw, th);
-            choiceCardCatTextObjs_[i]->SetPosition({ cardX + (kChoiceCardWidth - tw) * kHalf, cardY + (kChoiceCardBandHeight - th) * kHalf, kZero });
-            choiceCardCatTextObjs_[i]->SetColor(kDarkInkColor);
-            choiceCardCatTextObjs_[i]->Update();
-            choiceCardCatTextObjs_[i]->Draw(choiceCardCatTextGens_[i]->GetGpuHandle(), true);
-        }
-
-        Vector4 cardBorderCol = isHovered ? kPureWhite : info.themeColor;
-        choiceCardBorders_[i][0]->SetPoints({ cardX, cardY }, { cardX + kChoiceCardWidth, cardY });
-        choiceCardBorders_[i][1]->SetPoints({ cardX, cardY + kChoiceCardHeight }, { cardX + kChoiceCardWidth, cardY + kChoiceCardHeight });
-        choiceCardBorders_[i][2]->SetPoints({ cardX, cardY }, { cardX, cardY + kChoiceCardHeight });
-        choiceCardBorders_[i][3]->SetPoints({ cardX + kChoiceCardWidth, cardY }, { cardX + kChoiceCardWidth, cardY + kChoiceCardHeight });
-        for (int b = 0; b < kBorderCount; ++b) {
-            choiceCardBorders_[i][b]->SetThickness(isHovered ? kCardBorderThicknessHover : kCardBorderThicknessNormal);
-            choiceCardBorders_[i][b]->GetMaterialData()->color = cardBorderCol;
-            choiceCardBorders_[i][b]->Update();
-            choiceCardBorders_[i][b]->Draw(kWhiteTextureName, true);
-        }
-
-        float iconBoxX = cardX + (kChoiceCardWidth - kChoiceCardIconBoxSize) * kHalf;
-        float iconBoxY = cardY + kChoiceCardBandHeight + kIconBoxTopGap;
-        if (choiceCardIconBoxSprites_[i]) {
-            choiceCardIconBoxSprites_[i]->SetPosition({ iconBoxX, iconBoxY, kZero });
-            choiceCardIconBoxSprites_[i]->SetSize(kChoiceCardIconBoxSize, kChoiceCardIconBoxSize);
-            choiceCardIconBoxSprites_[i]->GetMaterialData()->color = kIconBoxBg;
-            choiceCardIconBoxSprites_[i]->Update();
-            choiceCardIconBoxSprites_[i]->Draw(kWhiteTextureName, true);
-        }
-        choiceCardIconBoxBorders_[i][0]->SetPoints({ iconBoxX, iconBoxY }, { iconBoxX + kChoiceCardIconBoxSize, iconBoxY });
-        choiceCardIconBoxBorders_[i][1]->SetPoints({ iconBoxX, iconBoxY + kChoiceCardIconBoxSize }, { iconBoxX + kChoiceCardIconBoxSize, iconBoxY + kChoiceCardIconBoxSize });
-        choiceCardIconBoxBorders_[i][2]->SetPoints({ iconBoxX, iconBoxY }, { iconBoxX, iconBoxY + kChoiceCardIconBoxSize });
-        choiceCardIconBoxBorders_[i][3]->SetPoints({ iconBoxX + kChoiceCardIconBoxSize, iconBoxY }, { iconBoxX + kChoiceCardIconBoxSize, iconBoxY + kChoiceCardIconBoxSize });
-        for (int b = 0; b < kBorderCount; ++b) {
-            choiceCardIconBoxBorders_[i][b]->GetMaterialData()->color = info.themeColor;
-            choiceCardIconBoxBorders_[i][b]->Update();
-            choiceCardIconBoxBorders_[i][b]->Draw(kWhiteTextureName, true);
-        }
-
-        DrawUpgradeIconDirectX(
-            static_cast<int>(info.type),
-            iconBoxX + kChoiceCardIconBoxSize * kHalf,
-            iconBoxY + kChoiceCardIconBoxSize * kHalf,
-            kLargeIconSize,
-            info.themeColor);
-
-        float cursorY = iconBoxY + kChoiceCardIconBoxSize + kCardTextTopGap;
-
-        if (choiceCardTitleTextGens_[i] && choiceCardTitleTextObjs_[i]) {
-            choiceCardTitleTextGens_[i]->Generate(info.title, kUiFontName, kTitleFontSize, kFontWeightMedium, true, false, false);
-            float tw = static_cast<float>(choiceCardTitleTextGens_[i]->GetWidth());
-            float th = static_cast<float>(choiceCardTitleTextGens_[i]->GetHeight());
-            choiceCardTitleTextObjs_[i]->SetSize(tw, th);
-            choiceCardTitleTextObjs_[i]->SetPosition({ cardX + (kChoiceCardWidth - tw) * kHalf, cursorY, kZero });
-            choiceCardTitleTextObjs_[i]->SetColor(kPureWhite);
-            choiceCardTitleTextObjs_[i]->Update();
-            choiceCardTitleTextObjs_[i]->Draw(choiceCardTitleTextGens_[i]->GetGpuHandle(), true);
-            cursorY += th + kTitleBottomGap;
-        }
-
-        char cardLvBuf[kMediumBufSize];
-        if (info.currentLevel == 0) {
-            snprintf(cardLvBuf, sizeof(cardLvBuf), "NEW!  (Lv.1 / %d)", info.maxLevel);
-        } else if (info.currentLevel < info.maxLevel) {
-            snprintf(cardLvBuf, sizeof(cardLvBuf), "Lv.%d  ->  Lv.%d", info.currentLevel, info.currentLevel + 1);
-        } else {
-            snprintf(cardLvBuf, sizeof(cardLvBuf), "BONUS! (MAX強化)");
-        }
-        if (choiceCardLvTextGens_[i] && choiceCardLvTextObjs_[i]) {
-            choiceCardLvTextGens_[i]->Generate(cardLvBuf, kMonoFontName, kCardLvFontSize, kFontWeightMedium, true, false, false);
-            float tw = static_cast<float>(choiceCardLvTextGens_[i]->GetWidth());
-            float th = static_cast<float>(choiceCardLvTextGens_[i]->GetHeight());
-            choiceCardLvTextObjs_[i]->SetSize(tw, th);
-            choiceCardLvTextObjs_[i]->SetPosition({ cardX + (kChoiceCardWidth - tw) * kHalf, cursorY, kZero });
-            choiceCardLvTextObjs_[i]->SetColor(info.themeColor);
-            choiceCardLvTextObjs_[i]->Update();
-            choiceCardLvTextObjs_[i]->Draw(choiceCardLvTextGens_[i]->GetGpuHandle(), true);
-            cursorY += th + kCardLvBottomGap;
-        }
-
-        std::string descLine1 = info.description;
-        std::string descLine2;
-        size_t nlPos = info.description.find('\n');
-        if (nlPos != std::string::npos) {
-            descLine1 = info.description.substr(0, nlPos);
-            descLine2 = info.description.substr(nlPos + 1);
-        }
-
-        if (choiceCardDesc1TextGens_[i] && choiceCardDesc1TextObjs_[i] && !descLine1.empty()) {
-            choiceCardDesc1TextGens_[i]->Generate(descLine1, kUiFontName, kDescFontSize, kFontWeightMedium, true, false, false);
-            float tw = static_cast<float>(choiceCardDesc1TextGens_[i]->GetWidth());
-            float th = static_cast<float>(choiceCardDesc1TextGens_[i]->GetHeight());
-            choiceCardDesc1TextObjs_[i]->SetSize(tw, th);
-            choiceCardDesc1TextObjs_[i]->SetPosition({ cardX + (kChoiceCardWidth - tw) * kHalf, cursorY, kZero });
-            choiceCardDesc1TextObjs_[i]->SetColor(kDescTextColor);
-            choiceCardDesc1TextObjs_[i]->Update();
-            choiceCardDesc1TextObjs_[i]->Draw(choiceCardDesc1TextGens_[i]->GetGpuHandle(), true);
-            cursorY += th + kDescLineGap;
-        }
-        if (choiceCardDesc2TextGens_[i] && choiceCardDesc2TextObjs_[i] && !descLine2.empty()) {
-            choiceCardDesc2TextGens_[i]->Generate(descLine2, kUiFontName, kDescFontSize, kFontWeightMedium, false, false, false);
-            float tw = static_cast<float>(choiceCardDesc2TextGens_[i]->GetWidth());
-            float th = static_cast<float>(choiceCardDesc2TextGens_[i]->GetHeight());
-            choiceCardDesc2TextObjs_[i]->SetSize(tw, th);
-            choiceCardDesc2TextObjs_[i]->SetPosition({ cardX + (kChoiceCardWidth - tw) * kHalf, cursorY, kZero });
-            choiceCardDesc2TextObjs_[i]->SetColor(kDxSubTextColor);
-            choiceCardDesc2TextObjs_[i]->Update();
-            choiceCardDesc2TextObjs_[i]->Draw(choiceCardDesc2TextGens_[i]->GetGpuHandle(), true);
-        }
-
-        float btnX = cardX + kBtnMarginX;
-        float btnW = kChoiceCardWidth - kBtnMarginX * kDouble;
-        float btnY = cardY + kChoiceCardHeight - kChoiceCardBtnHeight - kBtnBottomPad;
-        if (choiceCardBtnSprites_[i]) {
-            Vector4 btnCol = info.themeColor;
-            btnCol.w = isHovered ? kBtnAlphaHover : kBtnAlphaNormal;
-            choiceCardBtnSprites_[i]->SetPosition({ btnX, btnY, kZero });
-            choiceCardBtnSprites_[i]->SetSize(btnW, kChoiceCardBtnHeight);
-            choiceCardBtnSprites_[i]->GetMaterialData()->color = btnCol;
-            choiceCardBtnSprites_[i]->Update();
-            choiceCardBtnSprites_[i]->Draw(kWhiteTextureName, true);
-        }
-
-        char keyBuf[kSmallBufSize];
-        snprintf(keyBuf, sizeof(keyBuf), "[ %d ] この強化を選択", i + 1);
-        if (choiceCardKeyTextGens_[i] && choiceCardKeyTextObjs_[i]) {
-            choiceCardKeyTextGens_[i]->Generate(keyBuf, kUiFontName, kBtnFontSize, kFontWeightMedium, true, false, false);
-            float tw = static_cast<float>(choiceCardKeyTextGens_[i]->GetWidth());
-            float th = static_cast<float>(choiceCardKeyTextGens_[i]->GetHeight());
-            choiceCardKeyTextObjs_[i]->SetSize(tw, th);
-            choiceCardKeyTextObjs_[i]->SetPosition({ btnX + (btnW - tw) * kHalf, btnY + (kChoiceCardBtnHeight - th) * kHalf, kZero });
-            choiceCardKeyTextObjs_[i]->SetColor(isHovered ? kDarkInkColor : kHighlightWhite);
-            choiceCardKeyTextObjs_[i]->Update();
-            choiceCardKeyTextObjs_[i]->Draw(choiceCardKeyTextGens_[i]->GetGpuHandle(), true);
-        }
+        RenderUpgradeCardDirectX(i, cardX);
     }
+}
+
+void UpgradeHudScript::RenderUpgradeCardDirectX(int cardIndex, float cardX) {
+    auto type = static_cast<PlayerUpgradeScript::UpgradeType>(currentUpgradeChoices_[cardIndex]);
+    auto info = playerUpgradeScript_->GetUpgradeCardInfo(type);
+    bool isHovered = (cardIndex == hoveredCardIndex_);
+    float cardY = kChoiceCardBaseY - (isHovered ? kChoiceCardHoverLiftY : kZero);
+
+    Hud2DUtils::DrawSprite(
+        choiceCardBgSprites_[cardIndex].get(), cardX, cardY, kChoiceCardWidth, kChoiceCardHeight,
+        isHovered ? kCardBgHover : kCardBgNormal);
+
+    Vector4 bandCol = info.themeColor;
+    bandCol.w = isHovered ? kCardBandAlphaHover : kCardBandAlphaNormal;
+    Hud2DUtils::DrawSprite(choiceCardTopBandSprites_[cardIndex].get(), cardX, cardY, kChoiceCardWidth, kChoiceCardBandHeight, bandCol);
+
+    Hud2DUtils::DrawTextCentered(
+        choiceCardCatTextObjs_[cardIndex].get(), choiceCardCatTextGens_[cardIndex].get(),
+        info.categoryLabel, kUiFontName, kCatFontSize,
+        cardX, cardY, kChoiceCardWidth, kChoiceCardBandHeight, kDarkInkColor);
+
+    Hud2DUtils::DrawBorders(
+        choiceCardBorders_[cardIndex], cardX, cardY, kChoiceCardWidth, kChoiceCardHeight,
+        isHovered ? kPureWhite : info.themeColor,
+        isHovered ? kCardBorderThicknessHover : kCardBorderThicknessNormal);
+
+    float iconBoxX = cardX + (kChoiceCardWidth - kChoiceCardIconBoxSize) * kHalf;
+    float iconBoxY = cardY + kChoiceCardBandHeight + kIconBoxTopGap;
+    Hud2DUtils::DrawSprite(
+        choiceCardIconBoxSprites_[cardIndex].get(),
+        iconBoxX, iconBoxY, kChoiceCardIconBoxSize, kChoiceCardIconBoxSize, kIconBoxBg);
+    Hud2DUtils::DrawBorders(
+        choiceCardIconBoxBorders_[cardIndex],
+        iconBoxX, iconBoxY, kChoiceCardIconBoxSize, kChoiceCardIconBoxSize, info.themeColor);
+
+    DrawUpgradeIconDirectX(
+        static_cast<int>(info.type),
+        iconBoxX + kChoiceCardIconBoxSize * kHalf,
+        iconBoxY + kChoiceCardIconBoxSize * kHalf,
+        kLargeIconSize,
+        info.themeColor);
+
+    float cursorY = iconBoxY + kChoiceCardIconBoxSize + kCardTextTopGap;
+    float titleH = Hud2DUtils::DrawTextCentered(
+        choiceCardTitleTextObjs_[cardIndex].get(), choiceCardTitleTextGens_[cardIndex].get(),
+        info.title, kUiFontName, kTitleFontSize, cardX, cursorY, kChoiceCardWidth, kZero, kPureWhite);
+    cursorY += titleH + kTitleBottomGap;
+
+    char cardLvBuf[kMediumBufSize];
+    if (info.currentLevel == 0) {
+        snprintf(cardLvBuf, sizeof(cardLvBuf), "NEW!  (Lv.1 / %d)", info.maxLevel);
+    } else if (info.currentLevel < info.maxLevel) {
+        snprintf(cardLvBuf, sizeof(cardLvBuf), "Lv.%d  ->  Lv.%d", info.currentLevel, info.currentLevel + 1);
+    } else {
+        snprintf(cardLvBuf, sizeof(cardLvBuf), "BONUS! (MAX強化)");
+    }
+    float lvH = Hud2DUtils::DrawTextCentered(
+        choiceCardLvTextObjs_[cardIndex].get(), choiceCardLvTextGens_[cardIndex].get(),
+        cardLvBuf, kMonoFontName, kCardLvFontSize, cardX, cursorY, kChoiceCardWidth, kZero, info.themeColor);
+    cursorY += lvH + kCardLvBottomGap;
+
+    std::string descLine1 = info.description;
+    std::string descLine2;
+    size_t nlPos = info.description.find('\n');
+    if (nlPos != std::string::npos) {
+        descLine1 = info.description.substr(0, nlPos);
+        descLine2 = info.description.substr(nlPos + 1);
+    }
+
+    if (!descLine1.empty()) {
+        float d1H = Hud2DUtils::DrawTextCentered(
+            choiceCardDesc1TextObjs_[cardIndex].get(), choiceCardDesc1TextGens_[cardIndex].get(),
+            descLine1, kUiFontName, kDescFontSize, cardX, cursorY, kChoiceCardWidth, kZero, kDescTextColor);
+        cursorY += d1H + kDescLineGap;
+    }
+    if (!descLine2.empty()) {
+        Hud2DUtils::DrawTextCentered(
+            choiceCardDesc2TextObjs_[cardIndex].get(), choiceCardDesc2TextGens_[cardIndex].get(),
+            descLine2, kUiFontName, kDescFontSize, cardX, cursorY, kChoiceCardWidth, kZero, kDxSubTextColor, false);
+    }
+
+    float btnX = cardX + kBtnMarginX;
+    float btnW = kChoiceCardWidth - kBtnMarginX * kDouble;
+    float btnY = cardY + kChoiceCardHeight - kChoiceCardBtnHeight - kBtnBottomPad;
+    Vector4 btnCol = info.themeColor;
+    btnCol.w = isHovered ? kBtnAlphaHover : kBtnAlphaNormal;
+    Hud2DUtils::DrawSprite(choiceCardBtnSprites_[cardIndex].get(), btnX, btnY, btnW, kChoiceCardBtnHeight, btnCol);
+
+    char keyBuf[kSmallBufSize];
+    snprintf(keyBuf, sizeof(keyBuf), "[ %d ] この強化を選択", cardIndex + 1);
+    Hud2DUtils::DrawTextCentered(
+        choiceCardKeyTextObjs_[cardIndex].get(), choiceCardKeyTextGens_[cardIndex].get(),
+        keyBuf, kUiFontName, kBtnFontSize, btnX, btnY, btnW, kChoiceCardBtnHeight,
+        isHovered ? kDarkInkColor : kHighlightWhite);
 }

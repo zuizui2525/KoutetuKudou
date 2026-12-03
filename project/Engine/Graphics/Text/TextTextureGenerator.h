@@ -6,27 +6,29 @@
 #include <cstdint>
 #include "Engine/Math/MathStructs.h"
 
-/**
- * @brief テキスト文字列からDirectX12テクスチャを動的生成・キャッシュ管理するジェネレータ
- * Windows GDI による高品質フォントレンダリングを行い、白文字＋アルファチャンネルのテクスチャを生成します。
- */
+/// <summary>
+/// テキスト文字列からDirectX 12テクスチャを動的生成・キャッシュ管理するジェネレータ
+/// Windows GDI による高品質フォントレンダリングを行い、白文字＋アルファチャンネルのテクスチャを生成します。
+/// </summary>
 class TextTextureGenerator {
 public:
     TextTextureGenerator();
     ~TextTextureGenerator();
 
-    /// @brief テキスト設定からテクスチャを生成（パラメータに変更がなければキャッシュを維持）
-    /// @param text 表示文字列 (UTF-8)
-    /// @param fontName フォントファミリ名 (例: "Yu Gothic UI", "Meiryo", "Arial")
-    /// @param fontSize フォントサイズ (pt/px)
-    /// @param alignment 揃え (0: 左揃え, 1: 中央揃え, 2: 右揃え)
-    /// @param isBold 太字フラグ
-    /// @param isItalic 斜体フラグ
-    /// @param enableOutline アウトライン（縁取り）有効フラグ
-    /// @param outlineColor アウトライン色 (RGBA)
-    /// @param outlineWidth アウトラインの太さ (ピクセル単位)
-    /// @param textColor テキスト本体色 (RGBA, アウトライン有効時に使用)
-    /// @return テクスチャが更新または新規生成されたか (true: 更新あり, false: キャッシュ維持)
+    /// <summary>
+    /// テキスト設定からテクスチャを生成します（パラメータに変更がなければキャッシュを維持）。
+    /// </summary>
+    /// <param name="text">表示文字列 (UTF-8)</param>
+    /// <param name="fontName">フォントファミリ名 (例: "Yu Gothic UI", "Meiryo", "Arial")</param>
+    /// <param name="fontSize">フォントサイズ (pt/px)</param>
+    /// <param name="alignment">揃え (0: 左揃え, 1: 中央揃え, 2: 右揃え)</param>
+    /// <param name="isBold">太字フラグ</param>
+    /// <param name="isItalic">斜体フラグ</param>
+    /// <param name="enableOutline">アウトライン（縁取り）有効フラグ</param>
+    /// <param name="outlineColor">アウトライン色 (RGBA)</param>
+    /// <param name="outlineWidth">アウトラインの太さ (ピクセル単位)</param>
+    /// <param name="textColor">テキスト本体色 (RGBA, アウトライン有効時に使用)</param>
+    /// <returns>テクスチャが更新または新規生成された場合は true、キャッシュ維持の場合は false</returns>
     bool Generate(
         const std::string& text,
         const std::string& fontName = "Yu Gothic UI",
@@ -40,19 +42,19 @@ public:
         const Vector4& textColor = { 1.0f, 1.0f, 1.0f, 1.0f }
     );
 
-    /// @brief 生成されたテクスチャのGPUディスクリプタハンドルを取得
+    /// <summary>生成されたテクスチャのGPUディスクリプタハンドルを取得します。</summary>
     D3D12_GPU_DESCRIPTOR_HANDLE GetGpuHandle() const { return gpuHandle_; }
 
-    /// @brief テクスチャの幅（ピクセル）
+    /// <summary>生成されたテクスチャの幅（ピクセル）を取得します。</summary>
     uint32_t GetWidth() const { return textureWidth_; }
 
-    /// @brief テクスチャの高さ（ピクセル）
+    /// <summary>生成されたテクスチャの高さ（ピクセル）を取得します。</summary>
     uint32_t GetHeight() const { return textureHeight_; }
 
-    /// @brief テクスチャリソースの取得
+    /// <summary>生成されたテクスチャリソースを取得します。</summary>
     ID3D12Resource* GetResource() const { return textureResource_.Get(); }
 
-    /// @brief テクスチャが有効に生成されているか
+    /// <summary>テクスチャが有効に生成されているかを返します。</summary>
     bool IsValid() const { return textureResource_ != nullptr && gpuHandle_.ptr != 0; }
 
 private:

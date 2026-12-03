@@ -85,12 +85,12 @@ void Skybox::Update() {
     Matrix4x4 projection = camera->GetProjectionMatrix3D();
 
     // 常にカメラの中心に追従させる
-    transform_.translate = { 
+    transform_.translate = {
         view.m[3][0] * -1.0f, // viewから直接取るより、カメラの座標を取るのが安全だが、今回はビュー行列に頼らず実装するため
         // ... と思ったが、ここはWVPで行うため厳密にはビュー行列を使って計算
         // 正確にはカメラのTransform.translateが必要（カメラクラス構成による）
     };
-    
+
     // ZuiZuiEngineでは CameraManager 内部などで World->View を計算している。
     // 今回はビュー行列の平行移動成分を強引に無効にするアプローチ(より確実)を採用することもできるが、
     // シェーダー側で xyww を使い常に Z=1.0 にしているため、ここでは単純にカメラと同じ位置に置くのが簡単。

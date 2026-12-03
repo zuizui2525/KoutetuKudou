@@ -7,7 +7,7 @@
 void TriangleObject::Initialize(int lightingMode) {
     // 基底クラスの初期化
     Object3D::Initialize(lightingMode);
-    
+
     // Vertex (三角形3頂点)
     vertexResource_ = DxUtils::CreateBufferResource(sEngine->GetDevice(), sizeof(VertexData) * kVertexCount);
     vbView_.BufferLocation = vertexResource_->GetGPUVirtualAddress();
@@ -33,7 +33,8 @@ void TriangleObject::Initialize(int lightingMode) {
 
 void TriangleObject::Update() {
     Matrix4x4 world = Math::MakeAffineMatrix(transform_.scale, transform_.rotate, transform_.translate);
-    Matrix4x4 wvp = Math::Multiply(Math::Multiply(world, CameraResource::GetCameraManager()->GetViewMatrix3D()), CameraResource::GetCameraManager()->GetProjectionMatrix3D());
+    auto* camMgr = CameraResource::GetCameraManager();
+    Matrix4x4 wvp = Math::Multiply(Math::Multiply(world, camMgr->GetViewMatrix3D()), camMgr->GetProjectionMatrix3D());
     Matrix4x4 worldForNormal = world;
     worldForNormal.m[3][0] = 0.0f;
     worldForNormal.m[3][1] = 0.0f;
@@ -53,4 +54,3 @@ void TriangleObject::Draw(const std::string& textureKey, const std::string& envM
     // 描画処理は共通描画クラス Object3DDrawer を通して実行
     Object3DDrawer::GetInstance()->Draw(this, vbView_, kVertexCount, textureKey, envMapKey);
 }
-

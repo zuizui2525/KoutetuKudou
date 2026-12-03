@@ -40,6 +40,9 @@ public:
     /// </summary>
     void Release();
 
+    /// <summary>
+    /// 静的バッチ結合済みの総頂点数を取得します。
+    /// </summary>
     uint32_t GetVertexCount() const { return vertexCount_; }
 
 private:

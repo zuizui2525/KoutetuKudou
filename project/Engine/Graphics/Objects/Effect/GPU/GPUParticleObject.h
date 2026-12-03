@@ -93,7 +93,9 @@ public:
     /// </summary>
     static void DestroyPipelines();
 
+    /// <summary>現在のブレンドモードを取得します。</summary>
     ParticleBlendMode GetBlendMode() const { return blendMode_; }
+    /// <summary>ブレンドモードを設定します。</summary>
     void SetBlendMode(ParticleBlendMode mode) { blendMode_ = mode; }
 
     /// <summary>
@@ -108,10 +110,13 @@ public:
     /// <param name="count">発生個数</param>
     void EmitBurst(uint32_t count);
 
-    // Getter / Setter
+    /// <summary>エミッター設定への参照を取得します。</summary>
     GPUParticleEmitterSetting& GetSetting() { return setting_; }
+    /// <summary>エミッター設定のconst参照を取得します。</summary>
     const GPUParticleEmitterSetting& GetSetting() const { return setting_; }
+    /// <summary>エミッターのワールド座標を設定します。</summary>
     void SetPosition(const Vector3& pos) { setting_.emitterPosition = pos; }
+    /// <summary>シミュレーション可能な最大パーティクル数を取得します。</summary>
     uint32_t GetMaxParticles() const { return maxParticles_; }
 
     /// <summary>
@@ -127,7 +132,9 @@ public:
         return (std::min)(estimated, maxParticles_);
     }
 
+    /// <summary>現在使用中のテクスチャキーを取得します。</summary>
     const std::string& GetTextureKey() const { return currentTextureKey_; }
+    /// <summary>使用するテクスチャキーを設定します。</summary>
     void SetTextureKey(const std::string& key) { currentTextureKey_ = key; }
 
     /// <summary>
@@ -144,6 +151,7 @@ public:
     /// スタジオプレビュー等で専用カメラ行列を適用
     /// </summary>
     void SetCustomCamera(const Matrix4x4& view, const Matrix4x4& proj, const Vector3& cameraPos);
+    /// <summary>専用カメラ行列の適用を解除し、通常のアクティブカメラへ戻します。</summary>
     void ClearCustomCamera() { useCustomCamera_ = false; }
 
     /// <summary>
@@ -151,16 +159,22 @@ public:
     /// </summary>
     void Reset();
 
+    /// <summary>乱数シードカウンタを取得します。</summary>
     uint32_t GetRandomSeed() const { return randomSeedCounter_; }
+    /// <summary>乱数シードカウンタを設定します（再現性のあるシミュレーション用）。</summary>
     void SetRandomSeed(uint32_t seed) { randomSeedCounter_ = seed; }
 
     /// <summary>
     /// 文字花火用の形状点群を設定
     /// </summary>
     void SetShapePoints(const std::vector<Vector2>& points);
+    /// <summary>発生形状タイプ（0: 通常、1: 文字形状など）を設定します。</summary>
     void SetShapeType(uint32_t type) { shapeType_ = type; }
+    /// <summary>発生形状タイプを取得します。</summary>
     uint32_t GetShapeType() const { return shapeType_; }
+    /// <summary>バースト時の初速度を設定します。</summary>
     void SetBurstSpeed(float speed) { burstSpeed_ = speed; }
+    /// <summary>バースト時の初速度を取得します。</summary>
     float GetBurstSpeed() const { return burstSpeed_; }
 
 private:

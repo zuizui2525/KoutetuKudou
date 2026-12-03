@@ -5,12 +5,15 @@
 #include <string>
 #include "Engine/Math/MathStructs.h"
 
+/// <summary>
+/// オフスクリーン描画先およびシェーダ入力テクスチャとして機能するレンダーテクスチャ管理クラス
+/// </summary>
 class RenderTexture {
 public:
     RenderTexture() = default;
     ~RenderTexture() = default;
 
-    // 初期化（レンダーテクスチャリソースの作成、RTV・SRVの作成）
+    /// <summary>レンダーテクスチャリソースおよび RTV / SRV を初期化します。</summary>
     void Initialize(
         ID3D12Device* device,
         uint32_t width,
@@ -22,22 +25,25 @@ public:
         D3D12_GPU_DESCRIPTOR_HANDLE srvHandleGPU,
         const std::wstring& name);
 
-    // 描画前処理（状態をRENDER_TARGETに遷移し、レンダーターゲットの設定およびクリア）
+    /// <summary>描画前処理を実行します（RENDER_TARGET へ遷移し、RTV/DSV 設定とクリアを実行）。</summary>
     void PreDraw(ID3D12GraphicsCommandList* commandList, D3D12_CPU_DESCRIPTOR_HANDLE dsvHandle, bool clearDepth = true);
 
-    // 描画前処理（クリアを行わずにレンダーターゲットへ遷移・設定し、2Dスプライト等のオーバーレイ描画を可能にする）
+    /// <summary>クリアを行わずに RENDER_TARGET へ遷移・設定し、2D スプライト等のオーバーレイ描画を可能にします。</summary>
     void PreDrawWithoutClear(ID3D12GraphicsCommandList* commandList);
 
-    // 描画後処理（状態をPIXEL_SHADER_RESOURCEに遷移してシェーダ読み込み可能にする）
+    /// <summary>描画後処理を実行します（PIXEL_SHADER_RESOURCE へ遷移してシェーダから参照可能にする）。</summary>
     void PostDraw(ID3D12GraphicsCommandList* commandList);
 
-    // 指定された新しいクリアカラーでリソースを再作成する
+    /// <summary>指定された新しいクリアカラーでレンダーテクスチャリソースを再作成します。</summary>
     void Recreate(const Vector4& newClearColor);
+    /// <summary>指定サイズでレンダーテクスチャリソースを再作成します。</summary>
     void Resize(uint32_t width, uint32_t height);
 
-    // ゲッター
+    /// <summary>内部の ID3D12Resource ポインタを取得します。</summary>
     ID3D12Resource* GetResource() const { return resource_.Get(); }
+    /// <summary>SRV の GPU ディスクリプタハンドルを取得します。</summary>
     D3D12_GPU_DESCRIPTOR_HANDLE GetSrvGpuHandle() const { return srvHandleGPU_; }
+    /// <summary>RTV の CPU ディスクリプタハンドルを取得します。</summary>
     D3D12_CPU_DESCRIPTOR_HANDLE GetRtvCpuHandle() const { return rtvHandleCPU_; }
 
 private:

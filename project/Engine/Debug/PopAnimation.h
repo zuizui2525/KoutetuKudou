@@ -1,20 +1,26 @@
-#ifdef _USEIMGUI
 #pragma once
+#ifdef _USEIMGUI
 #include <cmath>
 #include <algorithm>
-#include "externals/imgui/imgui.h"
+#include <imgui.h>
 
+/// <summary>
+/// Game View 中央に表示する再生・一時停止ポップアップアイコンのアニメーション演出構造体
+/// </summary>
 struct PopAnimation {
+    /// <summary>ポップ演出の種別</summary>
     enum class Type { None, Play, Pause };
     Type type = Type::None;
     float timer = 0.0f;
     float duration = 0.5f;
 
+    /// <summary>指定種別のポップアニメーションを開始します。</summary>
     void Trigger(Type t) {
         type = t;
         timer = duration;
     }
 
+    /// <summary>アニメーション経過タイマーを更新します。</summary>
     void Update(float deltaTime) {
         if (timer > 0.0f) {
             timer -= deltaTime;
@@ -24,6 +30,7 @@ struct PopAnimation {
         }
     }
 
+    /// <summary>指定中心座標にポップアイコンを描画します。</summary>
     void Draw(ImDrawList* drawList, const ImVec2& center) const {
         if (type == Type::None || timer <= 0.0f) return;
 
@@ -59,7 +66,7 @@ struct PopAnimation {
             // 2. 三角形 (▶) の描画
             float h = kBaseSize * scale;
             float H = h * 0.866f;
-            
+
             // センタリングの補正値
             float xOff = -1.5f * scale;
             float yOff = -1.0f * scale;

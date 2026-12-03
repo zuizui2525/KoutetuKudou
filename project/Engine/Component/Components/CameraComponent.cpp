@@ -6,9 +6,12 @@
 #include "Engine/Base/WindowApp/WindowApp.h"
 #include "Engine/Base/Log/Log.h"
 #include "Engine/Base/Utils/StringUtility.h"
-#include "externals/imgui/imgui.h"
 #include <format>
 #include <cmath>
+#include <numbers>
+#ifdef _USEIMGUI
+#include <imgui.h>
+#endif
 
 namespace {
     // 定数定義 (マジックナンバー排除)
@@ -18,8 +21,9 @@ namespace {
     constexpr float kDefaultAspect = 16.0f / 9.0f;
 
     // FOV 角度変換定数
-    constexpr float kRadToDeg = 180.0f / 3.14159265358979323846f;
-    constexpr float kDegToRad = 3.14159265358979323846f / 180.0f;
+    constexpr float kPi = std::numbers::pi_v<float>;
+    constexpr float kRadToDeg = 180.0f / kPi;
+    constexpr float kDegToRad = kPi / 180.0f;
     constexpr float kMinFovDeg = 1.0f;
     constexpr float kMaxFovDeg = 179.0f;
 

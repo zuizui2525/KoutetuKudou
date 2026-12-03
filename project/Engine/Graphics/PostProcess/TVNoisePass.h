@@ -19,8 +19,9 @@ public:
     bool IsActive() const override { return isActive_; }
     void SetActive(bool active) override { isActive_ = active; }
 
-    // パラメータ調整用アクセサ
+    /// <summary>アナログ砂嵐ノイズの適用強度（0.0〜1.0）を設定します。</summary>
     void SetNoiseStrength(float strength);
+    /// <summary>アナログ砂嵐ノイズの適用強度を取得します。</summary>
     float GetNoiseStrength() const;
 
 private:

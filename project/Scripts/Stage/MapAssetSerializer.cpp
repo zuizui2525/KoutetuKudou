@@ -161,10 +161,15 @@ namespace {
         for (size_t i = valStart + 1; i < block.size(); ++i) {
             char c = block[i];
             if (escaped) {
-                if (c == 'n') result.push_back('\n');
-                else if (c == 'r') result.push_back('\r');
-                else if (c == 't') result.push_back('\t');
-                else result.push_back(c);
+                if (c == 'n') {
+                    result.push_back('\n');
+                } else if (c == 'r') {
+                    result.push_back('\r');
+                } else if (c == 't') {
+                    result.push_back('\t');
+                } else {
+                    result.push_back(c);
+                }
                 escaped = false;
             } else if (c == '\\') {
                 escaped = true;
@@ -245,12 +250,15 @@ namespace {
             }
             data.count = std::clamp(ExtractInt(block, "count", kDefaultSpawnEnemyCount), kMinSpawnEnemyCount, kMaxSpawnEnemyCount);
             data.spawnRadius = std::clamp(ExtractFloat(block, "spawnRadius", kDefaultSpawnRadius), kMinSpawnRadius, kMaxSpawnRadius);
-            data.spreadRadius = std::clamp(ExtractFloat(block, "spreadRadius", kDefaultSpawnSpreadRadius), kMinSpawnSpreadRadius, data.spawnRadius);
+            data.spreadRadius = std::clamp(
+                ExtractFloat(block, "spreadRadius", kDefaultSpawnSpreadRadius), kMinSpawnSpreadRadius, data.spawnRadius);
             data.isBoss = ExtractBool(block, "isBoss", data.prefabName == kBossSpawnPrefabName);
             data.useCircleTrigger = ExtractBool(block, "useCircleTrigger", true);
-            data.triggerMarginRadius = std::clamp(ExtractFloat(block, "triggerMarginRadius", kDefaultSpawnTriggerMargin), kMinSpawnTriggerMargin, kMaxSpawnTriggerMargin);
+            data.triggerMarginRadius = std::clamp(
+                ExtractFloat(block, "triggerMarginRadius", kDefaultSpawnTriggerMargin), kMinSpawnTriggerMargin, kMaxSpawnTriggerMargin);
             data.triggerLocalZ = ExtractFloat(block, "triggerLocalZ", data.localPos.z - kDefaultSpawnTriggerAhead);
-            data.enemyType = std::clamp(ExtractInt(block, "enemyType", kEnemyArchetypeParallelChaser), kEnemyArchetypeMin, kEnemyArchetypeMax);
+            data.enemyType = std::clamp(
+                ExtractInt(block, "enemyType", kEnemyArchetypeParallelChaser), kEnemyArchetypeMin, kEnemyArchetypeMax);
 
             outGrid.enemySpawns.push_back(std::move(data));
             cur = objEnd + 1;
@@ -278,10 +286,15 @@ namespace {
             data.localPos.z = ExtractFloat(block, "z", kZero);
             data.trapRadius = std::clamp(ExtractFloat(block, "radius", kDefaultTrapRadius), kMinTrapRadius, kMaxTrapRadius);
             data.triggerRush = ExtractBool(block, "triggerRush", true);
-            data.rushEnemyCount = std::clamp(ExtractInt(block, "rushEnemyCount", kDefaultTrapRushCount), kMinTrapRushCount, kMaxTrapRushCount);
+            data.rushEnemyCount = std::clamp(
+                ExtractInt(block, "rushEnemyCount", kDefaultTrapRushCount), kMinTrapRushCount, kMaxTrapRushCount);
             data.autoCalcDuration = ExtractBool(block, "autoCalcDuration", true);
-            data.durationPerEnemySec = std::clamp(ExtractFloat(block, "durationPerEnemySec", kDefaultTrapDurationPerEnemySec), kMinTrapDurationPerEnemySec, kMaxTrapDurationPerEnemySec);
-            data.restraintDurationSec = std::clamp(ExtractFloat(block, "restraintDurationSec", kDefaultTrapDurationSec), kMinTrapDurationSec, kMaxTrapDurationSec);
+            data.durationPerEnemySec = std::clamp(
+                ExtractFloat(block, "durationPerEnemySec", kDefaultTrapDurationPerEnemySec),
+                kMinTrapDurationPerEnemySec, kMaxTrapDurationPerEnemySec);
+            data.restraintDurationSec = std::clamp(
+                ExtractFloat(block, "restraintDurationSec", kDefaultTrapDurationSec),
+                kMinTrapDurationSec, kMaxTrapDurationSec);
 
             outGrid.restraintTraps.push_back(data);
             cur = objEnd + 1;
@@ -305,7 +318,9 @@ std::string MapAssetSerializer::SerializeToJson(const MapGrid& grid) {
 
     oss << "  \"buildings\": [\n";
     for (size_t i = 0; i < bldgs.size(); ++i) {
-        if (i > 0) oss << ",\n";
+        if (i > 0) {
+            oss << ",\n";
+        }
         oss << "    { \"x\": " << bldgs[i].x << ", \"z\": " << bldgs[i].z << " }";
     }
     oss << "\n  ],\n";
@@ -313,7 +328,9 @@ std::string MapAssetSerializer::SerializeToJson(const MapGrid& grid) {
     oss << "  \"enemySpawns\": [\n";
     for (size_t i = 0; i < grid.enemySpawns.size(); ++i) {
         const auto& sp = grid.enemySpawns[i];
-        if (i > 0) oss << ",\n";
+        if (i > 0) {
+            oss << ",\n";
+        }
         oss << "    { "
             << "\"x\": " << sp.localPos.x << ", "
             << "\"y\": " << sp.localPos.y << ", "
@@ -334,7 +351,9 @@ std::string MapAssetSerializer::SerializeToJson(const MapGrid& grid) {
     oss << "  \"restraintTraps\": [\n";
     for (size_t i = 0; i < grid.restraintTraps.size(); ++i) {
         const auto& trap = grid.restraintTraps[i];
-        if (i > 0) oss << ",\n";
+        if (i > 0) {
+            oss << ",\n";
+        }
         oss << "    { "
             << "\"x\": " << trap.localPos.x << ", "
             << "\"y\": " << trap.localPos.y << ", "

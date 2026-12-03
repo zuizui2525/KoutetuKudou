@@ -192,8 +192,16 @@ void TextRenderer2DComponent::Update() {
             combinedTr.translate.z = 0.0f; // 2D平行投影でのファークリップや深度不整合を完全に防止
         } else {
             const auto& ownerTr = owner_->GetTransform();
-            combinedTr.translate = { ownerTr.translate.x + offset_.translate.x, ownerTr.translate.y + offset_.translate.y, ownerTr.translate.z + offset_.translate.z };
-            combinedTr.rotate = { ownerTr.rotate.x + offset_.rotate.x, ownerTr.rotate.y + offset_.rotate.y, ownerTr.rotate.z + offset_.rotate.z };
+            combinedTr.translate = {
+                ownerTr.translate.x + offset_.translate.x,
+                ownerTr.translate.y + offset_.translate.y,
+                ownerTr.translate.z + offset_.translate.z
+            };
+            combinedTr.rotate = {
+                ownerTr.rotate.x + offset_.rotate.x,
+                ownerTr.rotate.y + offset_.rotate.y,
+                ownerTr.rotate.z + offset_.rotate.z
+            };
             combinedTr.scale = { ownerTr.scale.x * offset_.scale.x, ownerTr.scale.y * offset_.scale.y, ownerTr.scale.z * offset_.scale.z };
         }
 
@@ -212,8 +220,16 @@ void TextRenderer2DComponent::Draw2D() {
         combinedTr.translate.z = 0.0f; // 2D平行投影でのファークリップや深度不整合を完全に防止
     } else {
         const auto& ownerTr = owner_->GetTransform();
-        combinedTr.translate = { ownerTr.translate.x + offset_.translate.x, ownerTr.translate.y + offset_.translate.y, ownerTr.translate.z + offset_.translate.z };
-        combinedTr.rotate = { ownerTr.rotate.x + offset_.rotate.x, ownerTr.rotate.y + offset_.rotate.y, ownerTr.rotate.z + offset_.rotate.z };
+        combinedTr.translate = {
+            ownerTr.translate.x + offset_.translate.x,
+            ownerTr.translate.y + offset_.translate.y,
+            ownerTr.translate.z + offset_.translate.z
+        };
+        combinedTr.rotate = {
+            ownerTr.rotate.x + offset_.rotate.x,
+            ownerTr.rotate.y + offset_.rotate.y,
+            ownerTr.rotate.z + offset_.rotate.z
+        };
         combinedTr.scale = { ownerTr.scale.x * offset_.scale.x, ownerTr.scale.y * offset_.scale.y, ownerTr.scale.z * offset_.scale.z };
     }
 
@@ -315,7 +331,9 @@ void TextRenderer2DComponent::DrawInspector() {
             SetOutlineColor({ outlineCol[0], outlineCol[1], outlineCol[2], outlineCol[3] });
         }
         float outWidthVal = outlineWidth_;
-        if (ImGui::DragFloat(("Outline Width" + idPrefix).c_str(), &outWidthVal, kOutlineWidthDragSpeed, kMinOutlineWidth, kMaxOutlineWidth, "%.1f px")) {
+        if (ImGui::DragFloat(
+                ("Outline Width" + idPrefix).c_str(), &outWidthVal,
+                kOutlineWidthDragSpeed, kMinOutlineWidth, kMaxOutlineWidth, "%.1f px")) {
             SetOutlineWidth(outWidthVal);
         }
     }

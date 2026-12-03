@@ -5,32 +5,32 @@
 #include <cassert>
 #include <format>
 #pragma comment(lib, "winmm.lib")
- 
+
 extern IMGUI_IMPL_API LRESULT ImGui_ImplWin32_WndProcHandler(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam);
- 
+
 WindowApp::WindowApp() {}
 WindowApp::~WindowApp() {
     if (hwnd_) {
         CloseWindow(hwnd_);
     }
 }
- 
+
 bool WindowApp::Initialize(const wchar_t* title, int32_t width, int32_t height) {
     timeBeginPeriod(1);
     wrc_ = { 0, 0, width, height };
- 
+
     wc_.lpfnWndProc = WindowProc;
     wc_.lpszClassName = L"MyWindowClass";
     wc_.hInstance = GetModuleHandle(nullptr);
     wc_.hCursor = LoadCursor(nullptr, IDC_ARROW);
- 
+
     RegisterClass(&wc_);
- 
+
     // 枠ドラッグによるリサイズ（WS_THICKFRAME）および最大化ボタン（WS_MAXIMIZEBOX）を除外し、画面引き延ばしによるDirectX12例外を完全に防止
     UINT windowStyle = WS_OVERLAPPEDWINDOW ^ WS_THICKFRAME ^ WS_MAXIMIZEBOX;
- 
+
     AdjustWindowRect(&wrc_, windowStyle, false);
- 
+
     hwnd_ = CreateWindow(
         wc_.lpszClassName,
         title,
@@ -44,7 +44,7 @@ bool WindowApp::Initialize(const wchar_t* title, int32_t width, int32_t height) 
         wc_.hInstance,
         nullptr
     );
- 
+
     assert(hwnd_ != nullptr);
     if (hwnd_ != nullptr) {
         Log::Write(std::format(L" ├─ 【ウィンドウ生成成功】 タイトル:「{}」 | 解像度: {} x {}", title, width, height));
@@ -101,4 +101,3 @@ LRESULT CALLBACK WindowApp::WindowProc(HWND hwnd, UINT msg, WPARAM wparam, LPARA
     }
     return DefWindowProc(hwnd, msg, wparam, lparam);
 }
-

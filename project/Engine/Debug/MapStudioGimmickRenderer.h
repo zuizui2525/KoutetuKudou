@@ -28,8 +28,11 @@ struct StudioGimmickSelection {
     StudioGimmickKind kind = StudioGimmickKind::None;
     int index = -1;
 
+    /// <summary>有効なギミックが選択されているかを返します。</summary>
     bool IsValid() const { return kind != StudioGimmickKind::None && index >= 0; }
+    /// <summary>選択状態を解除します。</summary>
     void Clear() { kind = StudioGimmickKind::None; index = -1; }
+    /// <summary>同一ギミックを指しているか比較します。</summary>
     bool operator==(const StudioGimmickSelection& rhs) const {
         return kind == rhs.kind && index == rhs.index;
     }

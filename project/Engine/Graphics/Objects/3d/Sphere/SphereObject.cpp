@@ -8,6 +8,7 @@
 #include "Engine/Graphics/Objects/Light/Manager/LightManager.h"
 #include "Engine/Graphics/Texture/TextureManager.h"
 #include "Engine/Math/Matrix/Matrix.h"
+#include <numbers>
 
 SphereObject::~SphereObject() {
     // GPUリソースを遅延解放キューに退避（GPUが使い終わるまで保持される）
@@ -23,7 +24,7 @@ SphereObject::~SphereObject() {
 void SphereObject::Initialize(int lightingMode) {
     // 基底クラスの初期化
     Object3D::Initialize(lightingMode);
-    
+
     // 初回のメッシュ生成
     CreateMesh();
 }
@@ -55,8 +56,9 @@ void SphereObject::CreateMesh() {
     // 頂点数とインデックス数を計算
     uint32_t kVertexCount = (subdivision_ + 1) * (subdivision_ + 1);
     uint32_t kIndexCount = subdivision_ * subdivision_ * 6;
-    float kLonEvery = static_cast<float>(M_PI * 2.0f / subdivision_);
-    float kLatEvery = static_cast<float>(M_PI / subdivision_);
+    constexpr float kPi = std::numbers::pi_v<float>;
+    float kLonEvery = (kPi * 2.0f) / static_cast<float>(subdivision_);
+    float kLatEvery = kPi / static_cast<float>(subdivision_);
 
     // Vertex Resource 作成 (以前のリソースはComPtrの代入により自動解放される)
     vertexResource_ = DxUtils::CreateBufferResource(sEngine->GetDevice(), sizeof(VertexData) * kVertexCount);
@@ -68,7 +70,7 @@ void SphereObject::CreateMesh() {
     vertexResource_->Map(0, nullptr, reinterpret_cast<void**>(&vtx));
 
     for (uint32_t latIndex = 0; latIndex <= subdivision_; ++latIndex) {
-        float lat = static_cast<float>(-M_PI / 2.0f + kLatEvery * latIndex);
+        float lat = -kPi * 0.5f + kLatEvery * latIndex;
         for (uint32_t lonIndex = 0; lonIndex <= subdivision_; ++lonIndex) {
             float lon = kLonEvery * lonIndex;
 

@@ -29,10 +29,24 @@ public:
     /// </summary>
     void ResetFade() { triggerFadeAlpha_ = kFullVisibleAlpha; }
 
+    /// <summary>
+    /// 3Dハザードゾーン表示が有効であるかを取得します。
+    /// </summary>
     bool IsShowHazardZone() const { return showHazardZone_; }
+
+    /// <summary>
+    /// 3Dハザードゾーン表示の有効/無効を設定します。
+    /// </summary>
     void SetShowHazardZone(bool show) { showHazardZone_ = show; }
 
+    /// <summary>
+    /// 警戒円柱（Warning Cylinder）の高さ（m）を取得します。
+    /// </summary>
     float GetCylinderHeight() const { return cylinderHeight_; }
+
+    /// <summary>
+    /// 警戒円柱（Warning Cylinder）の高さ（m）を設定します。
+    /// </summary>
     void SetCylinderHeight(float h) { cylinderHeight_ = h; }
 
 private:

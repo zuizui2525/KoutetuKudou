@@ -76,7 +76,9 @@ public:
     /// </summary>
     void Render(ID3D12GraphicsCommandList* cmdList, const MapStudioRenderContext& ctx);
 
+    /// <summary>オフスクリーンプレビューリソースが初期化済みかを返します。</summary>
     bool IsInitialized() const { return isInitialized_; }
+    /// <summary>ImGui 表示用のプレビューレンダーテクスチャ SRV GPU ハンドルを取得します。</summary>
     D3D12_GPU_DESCRIPTOR_HANDLE GetSrvGpuHandle() const { return srvGpuHandle_; }
 
     /// <summary>

@@ -20,19 +20,49 @@ public:
     void Draw() override;
     void OnInspectorGUI() override;
 
+    /// <summary>
+    /// 内部で保持している天球描画オブジェクト（Skydome）を取得します。
+    /// </summary>
     Skydome* GetSkydome() const { return skydome_.get(); }
 
-    // パラメータ取得・設定（シリアライズ対応）
+    /// <summary>
+    /// 天球のY軸自動回転速度（rad/frame）を取得します。
+    /// </summary>
     float GetRotationSpeed() const { return rotationSpeed_; }
+
+    /// <summary>
+    /// 天球のY軸自動回転速度（rad/frame）を設定します。
+    /// </summary>
     void SetRotationSpeed(float speed);
 
+    /// <summary>
+    /// 天球のマテリアル乗算カラー（RGBA）を取得します。
+    /// </summary>
     const Vector4& GetColor() const { return color_; }
+
+    /// <summary>
+    /// 天球のマテリアル乗算カラー（RGBA）を設定します。
+    /// </summary>
     void SetColor(const Vector4& color);
 
+    /// <summary>
+    /// 天球描画に使用するモデルリソースキーを取得します。
+    /// </summary>
     const std::string& GetModelKey() const { return modelKey_; }
+
+    /// <summary>
+    /// 天球描画に使用するモデルリソースキーを設定します。
+    /// </summary>
     void SetModelKey(const std::string& key);
 
+    /// <summary>
+    /// 天球描画に使用するテクスチャリソースキーを取得します。
+    /// </summary>
     const std::string& GetTextureKey() const { return textureKey_; }
+
+    /// <summary>
+    /// 天球描画に使用するテクスチャリソースキーを設定します。
+    /// </summary>
     void SetTextureKey(const std::string& key);
 
 private:

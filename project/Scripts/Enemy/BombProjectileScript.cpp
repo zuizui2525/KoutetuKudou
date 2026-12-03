@@ -24,6 +24,7 @@
 #include "App/Scene/Generic/GenericScene.h"
 #include <algorithm>
 #include <cmath>
+#include <numbers>
 #include <string>
 #ifdef _USEIMGUI
 #include <imgui.h>
@@ -38,10 +39,10 @@ namespace {
     constexpr float kHalf = 0.5f;
     constexpr float kOne = 1.0f;
     constexpr float kEpsilon = 0.0001f;
-    constexpr float kPi = 3.1415926535f;
-    constexpr float kHalfPi = 1.5707963f;
-    constexpr float kQuarterPi = 0.78539816f;
-    constexpr float kTwoPi = 6.283185307f;
+    constexpr float kPi = std::numbers::pi_v<float>;
+    constexpr float kHalfPi = kPi * kHalf;
+    constexpr float kQuarterPi = kPi * (kHalf * kHalf);
+    constexpr float kTwoPi = kPi * 2.0f;
     constexpr int kUnlitLightingMode = 0;
     constexpr int kBlinkModulo = 2;
     constexpr int kCornerCount = 4;
@@ -353,73 +354,82 @@ void BombProjectileScript::Detonate(bool interceptedByPlayer) {
         interceptedByPlayer ? kInterceptShakeIntensity : kLandingShakeIntensity,
         interceptedByPlayer ? kInterceptShakeDuration : kLandingShakeDuration);
 
+    if (interceptedByPlayer) {
+        ApplyInterceptBlast(blastPos);
+    } else {
+        ApplyLandingBlast(blastPos);
+    }
+}
+
+void BombProjectileScript::ApplyInterceptBlast(const Vector3& blastPos) {
     auto* scene = dynamic_cast<GenericScene*>(SceneManager::GetInstance()->GetCurrentScene());
-    if (!scene) {
-        return;
+    if (!scene) return;
+
+    // 空中迎撃成功：自機は無傷！爆風範囲内の全生存敵へ大ダメージ65＆強制2秒ダウン！
+    ReticleControllerScript::TriggerHitMarker(true);
+
+    const float blastRadiusSq = blastRadius_ * blastRadius_;
+    for (const auto& obj : scene->GetGameObjects()) {
+        if (!obj || obj.get() == owner_ || !obj->IsVisible()) {
+            continue;
+        }
+        auto* enemyHealth = obj->GetComponent<EnemyHealthScript>();
+        if (!enemyHealth || enemyHealth->IsDead()) {
+            continue;
+        }
+        auto* enemyAI = obj->GetComponent<EnemyAIScript>();
+        if (enemyAI && enemyAI->IsGhost()) {
+            continue;
+        }
+
+        const Vector3 enemyPos = obj->GetPosition();
+        const float dx = enemyPos.x - blastPos.x;
+        const float dy = enemyPos.y - blastPos.y;
+        const float dz = enemyPos.z - blastPos.z;
+        const float distSq = dx * dx + dy * dy + dz * dz;
+        if (distSq <= blastRadiusSq) {
+            enemyHealth->TakeDamage(blastDamage_, false);
+            if (!enemyHealth->IsDead() && enemyAI && !enemyAI->IsGhost()) {
+                enemyAI->ForceDown();
+            }
+        }
     }
 
-    if (interceptedByPlayer) {
-        // 空中迎撃成功：自機は無傷！爆風範囲内の全生存敵へ大ダメージ65＆強制2秒ダウン！
-        ReticleControllerScript::TriggerHitMarker(true);
+    // 近傍の他爆弾へ8フレーム遅延の連鎖誘爆を予約
+    for (auto* otherBomb : sActiveBombs_) {
+        if (!otherBomb || otherBomb == this || !otherBomb->IsTargetable() || !otherBomb->GetOwner()) {
+            continue;
+        }
+        const Vector3 otherPos = otherBomb->GetOwner()->GetPosition();
+        const float dx = otherPos.x - blastPos.x;
+        const float dy = otherPos.y - blastPos.y;
+        const float dz = otherPos.z - blastPos.z;
+        if ((dx * dx + dy * dy + dz * dz) <= blastRadiusSq) {
+            otherBomb->ScheduleChainDetonation(kChainDetonateDelayFrames);
+        }
+    }
+}
 
-        const float blastRadiusSq = blastRadius_ * blastRadius_;
-        for (const auto& obj : scene->GetGameObjects()) {
-            if (!obj || obj.get() == owner_ || !obj->IsVisible()) {
-                continue;
-            }
-            auto* enemyHealth = obj->GetComponent<EnemyHealthScript>();
-            if (!enemyHealth || enemyHealth->IsDead()) {
-                continue;
-            }
-            auto* enemyAI = obj->GetComponent<EnemyAIScript>();
-            if (enemyAI && enemyAI->IsGhost()) {
-                continue;
-            }
+void BombProjectileScript::ApplyLandingBlast(const Vector3& blastPos) {
+    auto* scene = dynamic_cast<GenericScene*>(SceneManager::GetInstance()->GetCurrentScene());
+    if (!scene) return;
 
-            const Vector3 enemyPos = obj->GetPosition();
-            const float dx = enemyPos.x - blastPos.x;
-            const float dy = enemyPos.y - blastPos.y;
-            const float dz = enemyPos.z - blastPos.z;
-            const float distSq = dx * dx + dy * dy + dz * dz;
-            if (distSq <= blastRadiusSq) {
-                enemyHealth->TakeDamage(blastDamage_, false);
-                if (!enemyHealth->IsDead() && enemyAI && !enemyAI->IsGhost()) {
-                    enemyAI->ForceDown();
+    // 着弾爆発：着弾危険半径内に自機がいればダメージ3
+    const float landingRadiusSq = landingDamageRadius_ * landingDamageRadius_;
+    for (const auto& obj : scene->GetGameObjects()) {
+        if (!obj || !obj->IsVisible()) {
+            continue;
+        }
+        if (obj->GetName() == kPlayerObjectName || obj->GetComponent<PlayerControllerScript>()) {
+            if (auto* playerHealth = obj->GetComponent<PlayerHealthScript>()) {
+                const Vector3 pPos = obj->GetPosition();
+                const float dx = pPos.x - blastPos.x;
+                const float dz = pPos.z - blastPos.z;
+                if ((dx * dx + dz * dz) <= landingRadiusSq) {
+                    playerHealth->TakeDamage(landingPlayerDamage_);
                 }
             }
-        }
-
-        // 近傍の他爆弾へ8フレーム遅延の連鎖誘爆を予約
-        for (auto* otherBomb : sActiveBombs_) {
-            if (!otherBomb || otherBomb == this || !otherBomb->IsTargetable() || !otherBomb->GetOwner()) {
-                continue;
-            }
-            const Vector3 otherPos = otherBomb->GetOwner()->GetPosition();
-            const float dx = otherPos.x - blastPos.x;
-            const float dy = otherPos.y - blastPos.y;
-            const float dz = otherPos.z - blastPos.z;
-            if ((dx * dx + dy * dy + dz * dz) <= blastRadiusSq) {
-                otherBomb->ScheduleChainDetonation(kChainDetonateDelayFrames);
-            }
-        }
-    } else {
-        // 着弾爆発：着弾危険半径内に自機がいればダメージ3
-        const float landingRadiusSq = landingDamageRadius_ * landingDamageRadius_;
-        for (const auto& obj : scene->GetGameObjects()) {
-            if (!obj || !obj->IsVisible()) {
-                continue;
-            }
-            if (obj->GetName() == kPlayerObjectName || obj->GetComponent<PlayerControllerScript>()) {
-                if (auto* playerHealth = obj->GetComponent<PlayerHealthScript>()) {
-                    const Vector3 pPos = obj->GetPosition();
-                    const float dx = pPos.x - blastPos.x;
-                    const float dz = pPos.z - blastPos.z;
-                    if ((dx * dx + dz * dz) <= landingRadiusSq) {
-                        playerHealth->TakeDamage(landingPlayerDamage_);
-                    }
-                }
-                break;
-            }
+            break;
         }
     }
 }
@@ -572,7 +582,11 @@ void BombProjectileScript::DrawTransparent() {
     }
     if (orbitRingB_) {
         orbitRingB_->SetPosition(pos);
-        orbitRingB_->SetRotate({ kOrbitTiltAngleB - animTimer_ * kOrbitSpinSpeed * kTargetFps * kHalf, -animTimer_ * kOrbitSpinSpeed * kTargetFps, kHalfPi });
+        orbitRingB_->SetRotate({
+            kOrbitTiltAngleB - animTimer_ * kOrbitSpinSpeed * kTargetFps * kHalf,
+            -animTimer_ * kOrbitSpinSpeed * kTargetFps,
+            kHalfPi
+        });
         orbitRingB_->SetScale({ kOrbitRingRadius, kOrbitRingRadius, kOne });
         orbitRingB_->SetColor(blink ? kOrbitRingRedColor : kOrbitRingYellowColor);
         orbitRingB_->Update();
@@ -629,8 +643,12 @@ void BombProjectileScript::Draw2D() {
 
     if (w > kNearClipW) {
         const float invW = kOne / w;
-        const float ndcX = (bombPos.x * viewProj.m[0][0] + bombPos.y * viewProj.m[1][0] + bombPos.z * viewProj.m[2][0] + viewProj.m[3][0]) * invW;
-        const float ndcY = (bombPos.x * viewProj.m[0][1] + bombPos.y * viewProj.m[1][1] + bombPos.z * viewProj.m[2][1] + viewProj.m[3][1]) * invW;
+        const float ndcX = (
+            bombPos.x * viewProj.m[0][0] + bombPos.y * viewProj.m[1][0] +
+            bombPos.z * viewProj.m[2][0] + viewProj.m[3][0]) * invW;
+        const float ndcY = (
+            bombPos.x * viewProj.m[0][1] + bombPos.y * viewProj.m[1][1] +
+            bombPos.z * viewProj.m[2][1] + viewProj.m[3][1]) * invW;
         const float screenX = (ndcX * kHalf + kHalf) * kScreenWidth;
         const float screenY = (-ndcY * kHalf + kHalf) * kScreenHeight;
 
@@ -786,8 +804,14 @@ void BombProjectileScript::DrawOffScreenWarningArrow(float viewX, float viewY, f
     // 画面端へ向かう大型V字警告矢印
     const float leftAngle = screenAngle + kOffscreenArrowWingAngle;
     const float rightAngle = screenAngle - kOffscreenArrowWingAngle;
-    const Vector2 wingL = { tipPos.x + std::sin(leftAngle) * kOffscreenArrowWingLen, tipPos.y - std::cos(leftAngle) * kOffscreenArrowWingLen };
-    const Vector2 wingR = { tipPos.x + std::sin(rightAngle) * kOffscreenArrowWingLen, tipPos.y - std::cos(rightAngle) * kOffscreenArrowWingLen };
+    const Vector2 wingL = {
+        tipPos.x + std::sin(leftAngle) * kOffscreenArrowWingLen,
+        tipPos.y - std::cos(leftAngle) * kOffscreenArrowWingLen
+    };
+    const Vector2 wingR = {
+        tipPos.x + std::sin(rightAngle) * kOffscreenArrowWingLen,
+        tipPos.y - std::cos(rightAngle) * kOffscreenArrowWingLen
+    };
 
     offscreenArrowLines_[0]->SetPoints(tipPos, wingL);
     offscreenArrowLines_[1]->SetPoints(tipPos, wingR);

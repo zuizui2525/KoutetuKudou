@@ -429,20 +429,32 @@ void MapStudioWindow::DrawControlBar() {
 
     // 1段目: ビル編集ツール ＆ ビュー操作
     const bool isBuilding = (activeTool == StudioTool::BuildingPlace);
-    if (isBuilding) ImGui::PushStyleColor(ImGuiCol_Button, kBuildActiveColor);
-    if (ImGui::Button("■ ビル配置", ImVec2(kBuildBtnWidth, kRow1BtnHeight))) {
-        if (gimmickEditor_) gimmickEditor_->SetActiveTool(StudioTool::BuildingPlace);
+    if (isBuilding) {
+        ImGui::PushStyleColor(ImGuiCol_Button, kBuildActiveColor);
     }
-    if (isBuilding) ImGui::PopStyleColor();
+    if (ImGui::Button("■ ビル配置", ImVec2(kBuildBtnWidth, kRow1BtnHeight))) {
+        if (gimmickEditor_) {
+            gimmickEditor_->SetActiveTool(StudioTool::BuildingPlace);
+        }
+    }
+    if (isBuilding) {
+        ImGui::PopStyleColor();
+    }
 
     ImGui::SameLine();
 
     const bool isEmpty = (activeTool == StudioTool::BuildingErase);
-    if (isEmpty) ImGui::PushStyleColor(ImGuiCol_Button, kEraseActiveColor);
-    if (ImGui::Button("□ 空白(消去)", ImVec2(kEraseBtnWidth, kRow1BtnHeight))) {
-        if (gimmickEditor_) gimmickEditor_->SetActiveTool(StudioTool::BuildingErase);
+    if (isEmpty) {
+        ImGui::PushStyleColor(ImGuiCol_Button, kEraseActiveColor);
     }
-    if (isEmpty) ImGui::PopStyleColor();
+    if (ImGui::Button("□ 空白(消去)", ImVec2(kEraseBtnWidth, kRow1BtnHeight))) {
+        if (gimmickEditor_) {
+            gimmickEditor_->SetActiveTool(StudioTool::BuildingErase);
+        }
+    }
+    if (isEmpty) {
+        ImGui::PopStyleColor();
+    }
 
     ImGui::SameLine();
     ImGui::TextDisabled("|");
@@ -511,7 +523,9 @@ void MapStudioWindow::DrawStudioInspector() {
     if (ImGui::CollapsingHeader("2. ビル設定 (Building Settings)", ImGuiTreeNodeFlags_DefaultOpen)) {
         ImGui::Indent(kInspectorIndent);
         if (ImGui::SliderFloat("ビルの高さ (m)##BldgH", &mapGrid_.buildingHeight, kMinBuildingHeight, kMaxBuildingHeight, "%.1f m")) {
-            if (previewRenderer_) previewRenderer_->MarkBuildingMeshDirty();
+            if (previewRenderer_) {
+                previewRenderer_->MarkBuildingMeshDirty();
+            }
         }
         float col[4] = { mapGrid_.buildingColor.x, mapGrid_.buildingColor.y, mapGrid_.buildingColor.z, mapGrid_.buildingColor.w };
         if (ImGui::ColorEdit4("ビルの色##BldgCol", col)) {
@@ -592,8 +606,12 @@ void MapStudioWindow::DrawStudioInspector() {
             MapGrid before = mapGrid_;
             mapGrid_.Reset(mapGrid_.width, mapGrid_.height);
             selectedGimmick_.Clear();
-            if (gimmickEditor_) gimmickEditor_->ResetInteractionState();
-            if (gimmickInspector_) gimmickInspector_->ResetEditState();
+            if (gimmickEditor_) {
+                gimmickEditor_->ResetInteractionState();
+            }
+            if (gimmickInspector_) {
+                gimmickInspector_->ResetEditState();
+            }
             if (previewRenderer_) {
                 previewRenderer_->MarkBuildingMeshDirty();
                 previewRenderer_->RebuildGridAndBorderMeshes(mapGrid_);
@@ -622,8 +640,12 @@ void MapStudioWindow::DrawStudioInspector() {
             MapGrid before = mapGrid_;
             mapGrid_.ClearGimmicks();
             selectedGimmick_.Clear();
-            if (gimmickEditor_) gimmickEditor_->ResetInteractionState();
-            if (gimmickInspector_) gimmickInspector_->ResetEditState();
+            if (gimmickEditor_) {
+                gimmickEditor_->ResetInteractionState();
+            }
+            if (gimmickInspector_) {
+                gimmickInspector_->ResetEditState();
+            }
             PushSnapshotUndo(std::move(before));
             showResetModal_ = false;
             statusMessage_ = "配置済みギミックをすべて消去しました";
@@ -669,7 +691,9 @@ void MapStudioWindow::PlaceBuilding(int x, int z) {
 
     mapGrid_.SetTile(x, z, kTileBuilding);
     currentBatch_.push_back({ x, z, prev, kTileBuilding });
-    if (previewRenderer_) previewRenderer_->MarkBuildingMeshDirty();
+    if (previewRenderer_) {
+        previewRenderer_->MarkBuildingMeshDirty();
+    }
 }
 
 void MapStudioWindow::RemoveBuilding(int x, int z) {
@@ -679,7 +703,9 @@ void MapStudioWindow::RemoveBuilding(int x, int z) {
 
     mapGrid_.SetTile(x, z, kTileEmpty);
     currentBatch_.push_back({ x, z, prev, kTileEmpty });
-    if (previewRenderer_) previewRenderer_->MarkBuildingMeshDirty();
+    if (previewRenderer_) {
+        previewRenderer_->MarkBuildingMeshDirty();
+    }
 }
 
 void MapStudioWindow::PushSnapshotUndo(MapGrid before) {
@@ -752,8 +778,12 @@ void MapStudioWindow::ExecuteUndo() {
     }
 
     MapStudioGimmickEditor::ValidateSelection(mapGrid_, selectedGimmick_);
-    if (gimmickEditor_) gimmickEditor_->ResetInteractionState();
-    if (gimmickInspector_) gimmickInspector_->ResetEditState();
+    if (gimmickEditor_) {
+        gimmickEditor_->ResetInteractionState();
+    }
+    if (gimmickInspector_) {
+        gimmickInspector_->ResetEditState();
+    }
 
     redoStack_.push_back(std::move(step));
     statusMessage_ = "元に戻しました (Undo)";
@@ -778,8 +808,12 @@ void MapStudioWindow::ExecuteRedo() {
     }
 
     MapStudioGimmickEditor::ValidateSelection(mapGrid_, selectedGimmick_);
-    if (gimmickEditor_) gimmickEditor_->ResetInteractionState();
-    if (gimmickInspector_) gimmickInspector_->ResetEditState();
+    if (gimmickEditor_) {
+        gimmickEditor_->ResetInteractionState();
+    }
+    if (gimmickInspector_) {
+        gimmickInspector_->ResetEditState();
+    }
 
     undoStack_.push_back(std::move(step));
     statusMessage_ = "やり直しました (Redo)";
@@ -832,8 +866,12 @@ bool MapStudioWindow::OpenMapAsset(const std::string& filePath) {
 
     mapGrid_ = std::move(loadedGrid);
     selectedGimmick_.Clear();
-    if (gimmickEditor_) gimmickEditor_->ResetInteractionState();
-    if (gimmickInspector_) gimmickInspector_->ResetEditState();
+    if (gimmickEditor_) {
+        gimmickEditor_->ResetInteractionState();
+    }
+    if (gimmickInspector_) {
+        gimmickInspector_->ResetEditState();
+    }
 
     const std::string loadedStem = std::filesystem::path(resolvedPath).stem().string();
     if (!loadedStem.empty()) {

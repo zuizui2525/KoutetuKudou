@@ -20,7 +20,7 @@ void SpriteParticleObject::Initialize(int lightingMode) {
 
     size_t vertexBufferSize = sizeof(VertexData) * vertices_.size();
     vertexResource_ = DxUtils::CreateBufferResource(device, vertexBufferSize);
-    
+
     VertexData* vertexData = nullptr;
     vertexResource_->Map(0, nullptr, reinterpret_cast<void**>(&vertexData));
     memcpy(vertexData, vertices_.data(), vertexBufferSize);
@@ -34,7 +34,7 @@ void SpriteParticleObject::Draw(const std::string& textureKey, bool draw) {
     if (!draw || numInstance_ == 0) return;
 
     ID3D12GraphicsCommandList* commandList = sEngine->GetDxCommon()->GetCommandList();
-    
+
     // パイプライン設定を追加
     commandList->SetGraphicsRootSignature(sEngine->GetPSOManager()->GetRootSignature("Particle"));
     commandList->SetPipelineState(sEngine->GetPSOManager()->GetPSO("Particle"));
@@ -52,6 +52,6 @@ void SpriteParticleObject::Draw(const std::string& textureKey, bool draw) {
     }
 
     commandList->SetGraphicsRootDescriptorTable(3, sTexMgr->GetGpuHandle(textureKey));
-    
+
     commandList->DrawInstanced((UINT)vertices_.size(), numInstance_, 0, 0);
 }

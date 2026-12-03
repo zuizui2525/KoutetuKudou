@@ -5,7 +5,9 @@
 Zuizui* Zuizui::instance = nullptr;
 
 Zuizui* Zuizui::GetInstance() {
-    if (!instance) instance = new Zuizui();
+    if (!instance) {
+        instance = new Zuizui();
+    }
     return instance;
 }
 
@@ -28,11 +30,18 @@ void Zuizui::Initialize(const wchar_t* title, const int32_t width, const int32_t
 
 #ifdef _USEIMGUI
     imGui = std::make_unique<ImguiManager>();
-    imGui->Initialize(window->GetHWND(), dxCommon->GetDevice(), dxCommon->GetBackBufferCount(), dxCommon->GetRtvFormat(), dxCommon->GetRtvHeap(), dxCommon->GetSrvHeap(), dxCommon->GetCommandQueue());
+    imGui->Initialize(
+        window->GetHWND(),
+        dxCommon->GetDevice(),
+        dxCommon->GetBackBufferCount(),
+        dxCommon->GetRtvFormat(),
+        dxCommon->GetRtvHeap(),
+        dxCommon->GetSrvHeap(),
+        dxCommon->GetCommandQueue());
     Log::Write(L" ├─ 【ImGuiマネージャ初期化完了】 デバッグ用GUIの準備が整いました。");
     debugEditor = std::make_unique<DebugEditor>();
     debugEditor->Initialize();
-    
+
 #endif
 
     Log::Write(L"========================================= [エンジン起動完了] =========================================");
@@ -103,4 +112,3 @@ void Zuizui::EndFrame() {
     dxCommon->EndFrame();
     dxCommon->FrameEnd(60);
 }
-

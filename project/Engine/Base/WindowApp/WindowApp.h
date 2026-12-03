@@ -3,6 +3,9 @@
 #include <string>
 #include <functional>
 
+/// <summary>
+/// Win32 ウィンドウの生成・表示・メッセージループ・終了ハンドラを管理するクラス
+/// </summary>
 class WindowApp {
 public:
     // 定数
@@ -13,19 +16,39 @@ public:
     WindowApp();
     ~WindowApp();
 
-    // 初期化・表示
+    /// <summary>
+    /// 指定タイトル・クライアントサイズで Win32 ウィンドウを生成します。
+    /// </summary>
     bool Initialize(const wchar_t* title, const int32_t width = kClientWidth, const int32_t height = kClientHeight);
+
+    /// <summary>
+    /// 生成済みウィンドウを画面へ表示します。
+    /// </summary>
     void Show();
 
-    // メッセージループ
+    /// <summary>
+    /// Windows メッセージを処理し、WM_QUIT 受信時に true を返します。
+    /// </summary>
     bool ProcessMessage();
 
-    // 終了ハンドラ設定
+    /// <summary>
+    /// ウィンドウ閉じる操作（WM_CLOSE）時に呼び出される確認ハンドラを設定します。
+    /// </summary>
     void SetCloseHandler(std::function<bool()> handler) { closeHandler_ = handler; }
 
-    // getter
+    /// <summary>
+    /// ウィンドウハンドル（HWND）を取得します。
+    /// </summary>
     HWND GetHWND() const { return hwnd_; }
+
+    /// <summary>
+    /// アプリケーションインスタンスハンドル（HINSTANCE）を取得します。
+    /// </summary>
     HINSTANCE GetInstance() const { return wc_.hInstance; }
+
+    /// <summary>
+    /// クライアント領域の矩形（RECT）を取得します。
+    /// </summary>
     RECT GetClientRect() const { return wrc_; }
 
 private:

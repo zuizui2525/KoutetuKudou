@@ -50,8 +50,19 @@ public:
     /// </summary>
     void Reset();
 
+    /// <summary>
+    /// エリアクリア演出が現在再生中であるかを取得します。
+    /// </summary>
     bool IsClearing() const { return isClearing_; }
+
+    /// <summary>
+    /// シネマティック演出中の現在カメラワールド座標を取得します。
+    /// </summary>
     const Vector3& GetCameraPosition() const { return currentCamPos_; }
+
+    /// <summary>
+    /// シネマティック演出中の現在カメラ回転角（オイラー角・rad）を取得します。
+    /// </summary>
     const Vector3& GetCameraRotation() const { return currentCamRot_; }
 
 private:
@@ -100,10 +111,10 @@ private:
     static constexpr float kBounceDurationRatio = 0.30f;       // バウンド区間比率
     static constexpr float kBounceAmplitudePx = 18.0f;         // バウンド最大跳ね幅 (px)
     static constexpr float kMainTextFontSize = 44.0f;          // メインタイトル文字サイズ
-    static constexpr int kMainTextOutline = 2;                 // メインタイトル縁取り幅
+    static constexpr int kMainTextAlignment = 2;               // メインタイトル文字揃え (0: 左, 1: 中央, 2: 右)
     static constexpr float kMainTextTopPadding = 16.0f;        // バナー上端からの余白 (px)
     static constexpr float kSubTextFontSize = 16.0f;           // サブテキスト文字サイズ
-    static constexpr int kSubTextOutline = 1;                  // サブテキスト縁取り幅
+    static constexpr int kSubTextAlignment = 1;                // サブテキスト文字揃え (0: 左, 1: 中央, 2: 右)
     static constexpr float kSubTextBottomPadding = 16.0f;      // バナー下端からの余白 (px)
     static constexpr float kSubTextBlinkFreq = 12.0f;          // サブテキスト点滅周波数
     static constexpr float kSubTextBlinkBase = 0.65f;          // サブテキスト点滅基準アルファ

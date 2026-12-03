@@ -1,6 +1,9 @@
 #pragma once
 #include "EffectSetting.h"
 
+/// <summary>
+/// 継続発生する黄色の炎エフェクト設定
+/// </summary>
 class YellowFireEffectSetting : public EffectSetting {
 public:
     YellowFireEffectSetting() {
@@ -22,8 +25,8 @@ public:
         scaleEndMin = { 0.0f, 0.0f, 0.0f };
         scaleEndMax = { 0.1f, 0.1f, 0.1f };
         colorStartMin = { 1.0f, 0.8f, 0.0f, 1.0f };
-        colorStartMax = { 1.0f, 1.0f, 0.3f, 1.0f }; 
-        colorEndMin = { 0.4f, 0.3f, 0.0f, 0.0f }; 
-        colorEndMax = { 0.8f, 0.6f, 0.0f, 0.0f }; 
+        colorStartMax = { 1.0f, 1.0f, 0.3f, 1.0f };
+        colorEndMin = { 0.4f, 0.3f, 0.0f, 0.0f };
+        colorEndMax = { 0.8f, 0.6f, 0.0f, 0.0f };
     }
 };

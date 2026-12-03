@@ -42,7 +42,11 @@ EnemyHealthScript::EnemyHealthScript()
 }
 
 void EnemyHealthScript::Awake() {
-    hp_ = isBoss_ ? kDefaultBossHp : (isHeavy_ ? kDefaultHeavyHp : (isBomber_ ? kDefaultBomberHp : (isFast_ ? kDefaultFastHp : (isShooter_ ? kDefaultShooterHp : kDefaultNormalHp))));
+    hp_ = isBoss_ ? kDefaultBossHp
+        : (isHeavy_ ? kDefaultHeavyHp
+            : (isBomber_ ? kDefaultBomberHp
+                : (isFast_ ? kDefaultFastHp
+                    : (isShooter_ ? kDefaultShooterHp : kDefaultNormalHp))));
     maxHp_ = hp_;
     isDead_ = false;
     hitFlashTimer_ = 0;
@@ -71,7 +75,8 @@ void EnemyHealthScript::Start() {
             SetFast(true);
         } else if (!isShooter_ && !isBoss_ && !isHeavy_ && !isFast_ && ownerName.find(kShooterNameKeyword) != std::string::npos) {
             SetShooter(true);
-        } else if (!isBomber_ && !isBoss_ && !isHeavy_ && !isFast_ && !isShooter_ && ownerName.find(kBomberNameKeyword) != std::string::npos) {
+        } else if (!isBomber_ && !isBoss_ && !isHeavy_ && !isFast_ && !isShooter_ &&
+                   ownerName.find(kBomberNameKeyword) != std::string::npos) {
             SetBomber(true);
         }
         if (auto* mr = owner_->GetComponent<MeshRendererComponent>()) {
@@ -201,7 +206,11 @@ void EnemyHealthScript::SetBoss(bool isBoss) {
         isShooter_ = false;
         isBomber_ = false;
     }
-    maxHp_ = isBoss_ ? kDefaultBossHp : (isHeavy_ ? kDefaultHeavyHp : (isBomber_ ? kDefaultBomberHp : (isFast_ ? kDefaultFastHp : (isShooter_ ? kDefaultShooterHp : kDefaultNormalHp))));
+    maxHp_ = isBoss_ ? kDefaultBossHp
+        : (isHeavy_ ? kDefaultHeavyHp
+            : (isBomber_ ? kDefaultBomberHp
+                : (isFast_ ? kDefaultFastHp
+                    : (isShooter_ ? kDefaultShooterHp : kDefaultNormalHp))));
     hp_ = maxHp_;
 }
 

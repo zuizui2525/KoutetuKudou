@@ -17,16 +17,19 @@ public:
 
     std::string GetComponentTypeName() const override { return "Blink"; }
 
-    // ==========================================
-    // パラメータ操作
-    // ==========================================
+    /// <summary>明滅の角速度（rad/s）を取得します。</summary>
     float GetBlinkSpeed() const { return blinkSpeed_; }
+    /// <summary>明滅の角速度（rad/s）を設定します。</summary>
     void SetBlinkSpeed(float speed) { blinkSpeed_ = speed; }
 
+    /// <summary>明滅時の最小不透明度（0.0〜1.0）を取得します。</summary>
     float GetMinAlpha() const { return minAlpha_; }
+    /// <summary>明滅時の最小不透明度（0.0〜1.0）を設定します。</summary>
     void SetMinAlpha(float minAlpha) { minAlpha_ = minAlpha; }
 
+    /// <summary>明滅時の最大不透明度（0.0〜1.0）を取得します。</summary>
     float GetMaxAlpha() const { return maxAlpha_; }
+    /// <summary>明滅時の最大不透明度（0.0〜1.0）を設定します。</summary>
     void SetMaxAlpha(float maxAlpha) { maxAlpha_ = maxAlpha; }
 
 private:

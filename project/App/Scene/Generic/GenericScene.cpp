@@ -130,39 +130,35 @@ void Scene::Initialize() {
     }
 
     if (director_->GetScripts().empty()) {
-        if (sceneName_ == "Game") {
-            auto routeMgr = ScriptRegistry::GetInstance().CreateScript("RouteManagerScript");
-            auto enemySpawn = ScriptRegistry::GetInstance().CreateScript("EnemySpawnManagerScript");
-            auto drawRouteCam = ScriptRegistry::GetInstance().CreateScript("DrawRouteCameraScript");
-            auto drawRouteHud = ScriptRegistry::GetInstance().CreateScript("DrawRouteHudScript");
-            auto countdownDir = ScriptRegistry::GetInstance().CreateScript("CountdownDirectorScript");
-            auto phaseCtrl = ScriptRegistry::GetInstance().CreateScript("GamePhaseControllerScript");
-            auto upgradeHud = ScriptRegistry::GetInstance().CreateScript("UpgradeHudScript");
-            auto combatHud = ScriptRegistry::GetInstance().CreateScript("CombatHudScript");
-            auto routeRenderer = ScriptRegistry::GetInstance().CreateScript("RouteRendererScript");
-            auto stageMgr = ScriptRegistry::GetInstance().CreateScript("StageManagerScript");
-            auto areaClear = ScriptRegistry::GetInstance().CreateScript("AreaClearCinematicScript");
+        auto addDirectorScript = [this](const char* scriptName) {
+            if (auto script = ScriptRegistry::GetInstance().CreateScript(scriptName)) {
+                director_->AddScript(std::move(script));
+            }
+        };
 
-            if (routeMgr) director_->AddScript(std::move(routeMgr));
-            if (enemySpawn) director_->AddScript(std::move(enemySpawn));
-            if (drawRouteCam) director_->AddScript(std::move(drawRouteCam));
-            if (drawRouteHud) director_->AddScript(std::move(drawRouteHud));
-            if (countdownDir) director_->AddScript(std::move(countdownDir));
-            if (phaseCtrl) director_->AddScript(std::move(phaseCtrl));
-            if (upgradeHud) director_->AddScript(std::move(upgradeHud));
-            if (combatHud) director_->AddScript(std::move(combatHud));
-            if (routeRenderer) director_->AddScript(std::move(routeRenderer));
-            if (stageMgr) director_->AddScript(std::move(stageMgr));
-            if (areaClear) director_->AddScript(std::move(areaClear));
+        if (sceneName_ == "Game") {
+            constexpr const char* kGameDirectorScripts[] = {
+                "RouteManagerScript",
+                "EnemySpawnManagerScript",
+                "DrawRouteCameraScript",
+                "DrawRouteHudScript",
+                "CountdownDirectorScript",
+                "GamePhaseControllerScript",
+                "UpgradeHudScript",
+                "CombatHudScript",
+                "RouteRendererScript",
+                "StageManagerScript",
+                "AreaClearCinematicScript"
+            };
+            for (const char* scriptName : kGameDirectorScripts) {
+                addDirectorScript(scriptName);
+            }
         } else if (sceneName_ == "Title") {
-            auto titleDir = ScriptRegistry::GetInstance().CreateScript("TitleDirectorScript");
-            if (titleDir) director_->AddScript(std::move(titleDir));
+            addDirectorScript("TitleDirectorScript");
         } else if (sceneName_ == "Clear") {
-            auto clearDir = ScriptRegistry::GetInstance().CreateScript("ClearDirectorScript");
-            if (clearDir) director_->AddScript(std::move(clearDir));
+            addDirectorScript("ClearDirectorScript");
         } else if (sceneName_ == "GameOver") {
-            auto gameOverDir = ScriptRegistry::GetInstance().CreateScript("GameOverDirectorScript");
-            if (gameOverDir) director_->AddScript(std::move(gameOverDir));
+            addDirectorScript("GameOverDirectorScript");
         }
     }
     director_->Initialize();

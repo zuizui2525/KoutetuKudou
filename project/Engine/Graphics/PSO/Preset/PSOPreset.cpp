@@ -54,7 +54,7 @@ PSOPreset PSOPreset::CreateObject3DPreset(
     // 3. Blend State
     // ---------------------------
     BlendStateBuilder blendBuilder;
-    blendBuilder.SetBlendMode(kBlendModeNormal);
+    blendBuilder.SetBlendMode(BlendMode::Normal);
     preset.blendDesc = blendBuilder.Build();
 
     // ---------------------------
@@ -112,7 +112,7 @@ PSOPreset PSOPreset::CreateObject3DAlphaPreset(
     rs.AddCBV(4, D3D12_SHADER_VISIBILITY_PIXEL);
     rs.AddSRV(0, D3D12_SHADER_VISIBILITY_PIXEL);
     rs.AddSRV(1, D3D12_SHADER_VISIBILITY_PIXEL);
-    
+
     D3D12_SAMPLER_DESC sampler{};
     sampler.Filter = D3D12_FILTER_ANISOTROPIC;
     sampler.MaxAnisotropy = 16;
@@ -130,7 +130,7 @@ PSOPreset PSOPreset::CreateObject3DAlphaPreset(
 
     // 3. Blend State (アルファブレンド有効)
     BlendStateBuilder blendBuilder;
-    blendBuilder.SetBlendMode(kBlendModeNormal);
+    blendBuilder.SetBlendMode(BlendMode::Normal);
     preset.blendDesc = blendBuilder.Build();
 
     // 4. Rasterizer State
@@ -178,7 +178,7 @@ PSOPreset PSOPreset::CreateObject3DWireframePreset(
     rs.AddCBV(4, D3D12_SHADER_VISIBILITY_PIXEL);
     rs.AddSRV(0, D3D12_SHADER_VISIBILITY_PIXEL);
     rs.AddSRV(1, D3D12_SHADER_VISIBILITY_PIXEL);
-    
+
     D3D12_SAMPLER_DESC sampler{};
     sampler.Filter = D3D12_FILTER_MIN_MAG_MIP_LINEAR;
     sampler.AddressU = sampler.AddressV = sampler.AddressW = D3D12_TEXTURE_ADDRESS_MODE_WRAP;
@@ -195,7 +195,7 @@ PSOPreset PSOPreset::CreateObject3DWireframePreset(
 
     // 3. Blend State
     BlendStateBuilder blendBuilder;
-    blendBuilder.SetBlendMode(kBlendModeNormal);
+    blendBuilder.SetBlendMode(BlendMode::Normal);
     preset.blendDesc = blendBuilder.Build();
 
     // 4. Rasterizer State (ワイヤーフレーム、カリングなし)
@@ -243,7 +243,7 @@ PSOPreset PSOPreset::CreateObject3DLinePreset(
     rs.AddCBV(4, D3D12_SHADER_VISIBILITY_PIXEL);
     rs.AddSRV(0, D3D12_SHADER_VISIBILITY_PIXEL);
     rs.AddSRV(1, D3D12_SHADER_VISIBILITY_PIXEL);
-    
+
     D3D12_SAMPLER_DESC sampler{};
     sampler.Filter = D3D12_FILTER_MIN_MAG_MIP_LINEAR;
     sampler.AddressU = sampler.AddressV = sampler.AddressW = D3D12_TEXTURE_ADDRESS_MODE_WRAP;
@@ -260,7 +260,7 @@ PSOPreset PSOPreset::CreateObject3DLinePreset(
 
     // 3. Blend State (通常ブレンド)
     BlendStateBuilder blendBuilder;
-    blendBuilder.SetBlendMode(kBlendModeNormal);
+    blendBuilder.SetBlendMode(BlendMode::Normal);
     preset.blendDesc = blendBuilder.Build();
 
     // 4. Rasterizer State (カリングなし、ソリッド)
@@ -349,7 +349,7 @@ PSOPreset PSOPreset::CreateObject3DSkinningPreset(
     // 3. Blend State
     // ---------------------------
     BlendStateBuilder blendBuilder;
-    blendBuilder.SetBlendMode(kBlendModeNormal);
+    blendBuilder.SetBlendMode(BlendMode::Normal);
     preset.blendDesc = blendBuilder.Build();
 
     // ---------------------------
@@ -425,7 +425,6 @@ PSOPreset PSOPreset::CreateParticlePreset(
     // RootSignatureをビルド
     preset.rootSignature = rs.Build(device);
 
-
     // --------------------------------------------------------
     // 2. Input Layout
     // --------------------------------------------------------
@@ -434,16 +433,13 @@ PSOPreset PSOPreset::CreateParticlePreset(
     preset.ilBuilder_.Add("NORMAL", DXGI_FORMAT_R32G32B32_FLOAT);
     preset.inputLayoutDesc = preset.ilBuilder_.Build();
 
-
     // --------------------------------------------------------
     // 3. Blend State
     // --------------------------------------------------------
     BlendStateBuilder blendBuilder;
-    // パーティクルなので「加算合成(kBlendModeAdd)」がよく使われますが、
-    // まずは動作確認のため「通常(Normal)」にしておきます。
-    blendBuilder.SetBlendMode(kBlendModeAdd);
+    // パーティクル描画には加算合成（BlendMode::Add）を使用
+    blendBuilder.SetBlendMode(BlendMode::Add);
     preset.blendDesc = blendBuilder.Build();
-
 
     // --------------------------------------------------------
     // 4. Rasterizer State
@@ -452,16 +448,14 @@ PSOPreset PSOPreset::CreateParticlePreset(
     rsb.SetCullMode(CullMode::None); // 両面を表示する（エフェクト用なので）
     preset.rasterizerDesc = rsb.Build();
 
-
     // --------------------------------------------------------
     // 5. Depth Stencil State
     // --------------------------------------------------------
     DepthStencilStateBuilder dsb;
     dsb.SetDepthEnable(true);
     // 半透明パーティクルの場合、深度書き込み(DepthWrite)をOFF
-    dsb.SetDepthWriteMask(D3D12_DEPTH_WRITE_MASK_ZERO); 
+    dsb.SetDepthWriteMask(D3D12_DEPTH_WRITE_MASK_ZERO);
     preset.depthStencilDesc = dsb.GetDesc();
-
 
     // --------------------------------------------------------
     // 6. Shader Compile (★ファイル名をParticle用に)
@@ -509,7 +503,7 @@ PSOPreset PSOPreset::CreateSkyboxPreset(
 
     // 3. Blend State
     BlendStateBuilder blendBuilder;
-    blendBuilder.SetBlendMode(kBlendModeNormal);
+    blendBuilder.SetBlendMode(BlendMode::Normal);
     preset.blendDesc = blendBuilder.Build();
 
     // 4. Rasterizer State
@@ -521,7 +515,7 @@ PSOPreset PSOPreset::CreateSkyboxPreset(
     DepthStencilStateBuilder dsb;
     dsb.SetDepthEnable(true);
     dsb.SetDepthWriteMask(D3D12_DEPTH_WRITE_MASK_ZERO); // Skybox自身はデプスに書き込まない
-    
+
     preset.depthStencilDesc = dsb.GetDesc();
     // 最奥に描画するため Z=1.0 と比較し、等しいか手前なら通す(LESS_EQUAL)設定にする
     preset.depthStencilDesc.DepthFunc = D3D12_COMPARISON_FUNC_LESS_EQUAL;
@@ -571,7 +565,7 @@ PSOPreset PSOPreset::CreateSkydomePreset(
 
     // 3. Blend State
     BlendStateBuilder blendBuilder;
-    blendBuilder.SetBlendMode(kBlendModeNormal);
+    blendBuilder.SetBlendMode(BlendMode::Normal);
     preset.blendDesc = blendBuilder.Build();
 
     // 4. Rasterizer State (球体の内側からも確実に表示するためカリング無効)
@@ -641,7 +635,7 @@ PSOPreset PSOPreset::CreateObject2DPreset(
     // 3. Blend State
     // ---------------------------
     BlendStateBuilder blendBuilder;
-    blendBuilder.SetBlendMode(kBlendModeNormal);
+    blendBuilder.SetBlendMode(BlendMode::Normal);
     preset.blendDesc = blendBuilder.Build();
 
     // ---------------------------
@@ -678,5 +672,3 @@ PSOPreset PSOPreset::CreateObject2DPreset(
 
     return preset;
 }
-
-

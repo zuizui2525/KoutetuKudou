@@ -6,18 +6,30 @@
 #include <cstdint>
 #include "Engine/Math/MathStructs.h"
 
+/// <summary>
+/// DirectX 12 リソース生成およびディスクリプタハンドル算出の共通ユーティリティ群
+/// </summary>
 namespace DxUtils {
-    // バッファリソースを作成する関数
+    /// <summary>
+    /// Upload ヒープ上に指定バイト数の汎用バッファリソースを作成します。
+    /// </summary>
     [[nodiscard]]
     Microsoft::WRL::ComPtr<ID3D12Resource> CreateBufferResource(ID3D12Device* device, size_t sizeInBytes);
 
-    // ディスクリプタヒープの生成
-    Microsoft::WRL::ComPtr<ID3D12DescriptorHeap> CreateDescriptorHeap(ID3D12Device* device, D3D12_DESCRIPTOR_HEAP_TYPE heapType, UINT numDescriptors, bool shaderVisible);
+    /// <summary>
+    /// 指定タイプ・個数の D3D12 ディスクリプタヒープを作成します。
+    /// </summary>
+    Microsoft::WRL::ComPtr<ID3D12DescriptorHeap> CreateDescriptorHeap(
+        ID3D12Device* device, D3D12_DESCRIPTOR_HEAP_TYPE heapType, UINT numDescriptors, bool shaderVisible);
 
-    // DepthStencilTextureの生成
+    /// <summary>
+    /// 指定解像度の DepthStencil テクスチャリソースを作成します。
+    /// </summary>
     Microsoft::WRL::ComPtr<ID3D12Resource> CreateDepthStencilTextureResource(ID3D12Device* device, int32_t width, int32_t height);
 
-    // RenderTexture用テクスチャリソースの生成
+    /// <summary>
+    /// オフスクリーン描画用の RenderTexture リソースを作成します。
+    /// </summary>
     Microsoft::WRL::ComPtr<ID3D12Resource> CreateRenderTextureResource(
         ID3D12Device* device,
         uint32_t width,
@@ -25,20 +37,28 @@ namespace DxUtils {
         DXGI_FORMAT format,
         const Vector4& clearColor);
 
-    // ディスクリプタヒープの先頭から指定したインデックスのCPUディスクリプタハンドルを取得する
+    /// <summary>
+    /// ディスクリプタヒープ先頭から指定インデックスの CPU ディスクリプタハンドルを取得します。
+    /// </summary>
     D3D12_CPU_DESCRIPTOR_HANDLE GetCPUDescriptorHandle(ID3D12DescriptorHeap* descriptorHeap, uint32_t descriptorSize, uint32_t index);
 
-    // ディスクリプタヒープの先頭から指定したインデックスのGPUディスクリプタハンドルを取得する
+    /// <summary>
+    /// ディスクリプタヒープ先頭から指定インデックスの GPU ディスクリプタハンドルを取得します。
+    /// </summary>
     D3D12_GPU_DESCRIPTOR_HANDLE GetGPUDescriptorHandle(ID3D12DescriptorHeap* descriptorHeap, uint32_t descriptorSize, uint32_t index);
 
-    // Compute Shader等で使用するUAV（Unordered Access View）対応のDefaultバッファリソースを生成
+    /// <summary>
+    /// Compute Shader 等で使用する UAV 対応の Default ヒープバッファリソースを作成します。
+    /// </summary>
     [[nodiscard]]
     Microsoft::WRL::ComPtr<ID3D12Resource> CreateUAVBufferResource(
         ID3D12Device* device,
         size_t sizeInBytes,
         D3D12_RESOURCE_STATES initialState = D3D12_RESOURCE_STATE_COMMON);
 
-    // 構造化バッファ（StructuredBuffer）に対するUAV（Unordered Access View）を作成
+    /// <summary>
+    /// 構造化バッファ（StructuredBuffer）に対する UAV を指定ハンドルへ作成します。
+    /// </summary>
     void CreateBufferUAV(
         ID3D12Device* device,
         ID3D12Resource* resource,

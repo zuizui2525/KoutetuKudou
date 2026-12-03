@@ -29,6 +29,9 @@ public:
     /// </summary>
     void ResetTracking() { spawnedGimmickUuids_.clear(); }
 
+    /// <summary>
+    /// 現在シーンへ展開・追跡中のギミック GameObject 数を取得します。
+    /// </summary>
     size_t GetDeployedCount() const { return spawnedGimmickUuids_.size(); }
 
 private:

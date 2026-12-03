@@ -55,28 +55,46 @@ public:
     MapStudioGimmickEditor();
     ~MapStudioGimmickEditor() = default;
 
+    /// <summary>指定ツールがビル配置／消去系ツールかどうかを判定します。</summary>
     static bool IsBuildingTool(StudioTool tool);
+    /// <summary>指定ツールが新規ギミック配置ツールかどうかを判定します。</summary>
     static bool IsGimmickPlacementTool(StudioTool tool);
+    /// <summary>指定ツールの操作ガイド表示名を取得します。</summary>
     static const char* GetToolGuideName(StudioTool tool);
+    /// <summary>指定スナップモードの表示ラベルを取得します。</summary>
     static const char* GetSnapModeLabel(StudioSnapMode mode);
+    /// <summary>全スナップモード表示名の配列と件数を取得します。</summary>
     static const char* const* GetSnapModeNames(int& outCount);
 
+    /// <summary>現在選択中の編集ツールを取得します。</summary>
     StudioTool GetActiveTool() const { return activeTool_; }
+    /// <summary>アクティブな編集ツールを切り替えます。</summary>
     void SetActiveTool(StudioTool tool);
 
+    /// <summary>現在の座標スナップモードを取得します。</summary>
     StudioSnapMode GetSnapMode() const { return snapMode_; }
+    /// <summary>座標スナップモードを設定します。</summary>
     void SetSnapMode(StudioSnapMode mode) { snapMode_ = mode; }
 
+    /// <summary>通常敵スポーンの新規配置用テンプレートを取得します。</summary>
     EnemySpawnGimmickData& GetEnemyTemplate() { return enemyTemplate_; }
+    /// <summary>ボス敵スポーンの新規配置用テンプレートを取得します。</summary>
     EnemySpawnGimmickData& GetBossTemplate() { return bossTemplate_; }
+    /// <summary>通常拘束トラップの新規配置用テンプレートを取得します。</summary>
     RestraintTrapGimmickData& GetTrapTemplate() { return trapTemplate_; }
+    /// <summary>ラッシュ拘束トラップの新規配置用テンプレートを取得します。</summary>
     RestraintTrapGimmickData& GetRushTrapTemplate() { return rushTrapTemplate_; }
 
+    /// <summary>生の地面ローカル座標にスナップおよびマップ境界クランプを適用します。</summary>
     Vector3 SnapAndClampGroundPos(const MapGrid& mapGrid, const Vector3& rawLocalPos) const;
+    /// <summary>指定ローカル座標がビル占有セルと重なっているか判定します。</summary>
     bool IsBlockedByBuilding(const MapGrid& mapGrid, const Vector3& localPos) const;
+    /// <summary>選択中ギミックのインデックス整合性を検証し、無効なら選択解除します。</summary>
     static void ValidateSelection(const MapGrid& mapGrid, StudioGimmickSelection& selection);
+    /// <summary>ドラッグ移動中などの一時インタラクション状態をリセットします。</summary>
     void ResetInteractionState();
 
+    /// <summary>3Dビューポート上のクリック・ドラッグ操作を処理し、ギミックの配置・選択・移動・削除を実行します。</summary>
     void HandleViewportInteraction(
         MapGrid& mapGrid,
         StudioGimmickSelection& selection,
@@ -88,11 +106,13 @@ public:
         const Vector3& rawGroundLocalPos,
         StudioGimmickEditResult& outResult);
 
+    /// <summary>現在選択中のギミックをマップデータから削除します。</summary>
     bool DeleteSelectedGimmick(
         MapGrid& mapGrid,
         StudioGimmickSelection& selection,
         StudioGimmickEditResult& outResult);
 
+    /// <summary>現在選択中のギミックを近傍へ複製して選択状態にします。</summary>
     bool DuplicateSelectedGimmick(
         MapGrid& mapGrid,
         StudioGimmickSelection& selection,

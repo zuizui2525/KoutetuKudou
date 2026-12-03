@@ -11,61 +11,68 @@
 #include "Engine/Graphics/PSO/DepthStencilState/DepthStencilStateBuilder.h"
 #include "Engine/Graphics/PSO/Shader/ShaderProgram.h"
 
+/// <summary>
+/// 各種描画パス（3D / 2D / Skinning / Particle / Skybox / Skydome / Line 等）向けの PSO 構成プリセット定義クラス
+/// </summary>
 class PSOPreset {
 public:
-    // Object3D用のプリセット作成関数
+    /// <summary>不透明 3D オブジェクト描画用 PSO プリセットを生成します。</summary>
     static PSOPreset CreateObject3DPreset(
         ID3D12Device* device,
         IDxcUtils* dxcUtils,
         IDxcCompiler3* dxcCompiler,
         IDxcIncludeHandler* includeHandler);
 
+    /// <summary>半透明（アルファブレンド・深度書込無効）3D オブジェクト描画用 PSO プリセットを生成します。</summary>
     static PSOPreset CreateObject3DAlphaPreset(
         ID3D12Device* device,
         IDxcUtils* dxcUtils,
         IDxcCompiler3* dxcCompiler,
         IDxcIncludeHandler* includeHandler);
 
+    /// <summary>ワイヤーフレーム表示用 3D PSO プリセットを生成します。</summary>
     static PSOPreset CreateObject3DWireframePreset(
         ID3D12Device* device,
         IDxcUtils* dxcUtils,
         IDxcCompiler3* dxcCompiler,
         IDxcIncludeHandler* includeHandler);
 
+    /// <summary>3D ライン（線分リスト）描画用 PSO プリセットを生成します。</summary>
     static PSOPreset CreateObject3DLinePreset(
         ID3D12Device* device,
         IDxcUtils* dxcUtils,
         IDxcCompiler3* dxcCompiler,
         IDxcIncludeHandler* includeHandler);
 
+    /// <summary>GPU スキニング対応 3D モデル描画用 PSO プリセットを生成します。</summary>
     static PSOPreset CreateObject3DSkinningPreset(
         ID3D12Device* device,
         IDxcUtils* dxcUtils,
         IDxcCompiler3* dxcCompiler,
         IDxcIncludeHandler* includeHandler);
 
-    // Particle用のプリセット作成関数
+    /// <summary>インスタンシング CPU パーティクル描画用 PSO プリセットを生成します。</summary>
     static PSOPreset CreateParticlePreset(
         ID3D12Device* device,
         IDxcUtils* dxcUtils,
         IDxcCompiler3* dxcCompiler,
         IDxcIncludeHandler* includeHandler);
 
-    // Skybox用のプリセット作成関数
+    /// <summary>キューブマップ Skybox 描画用 PSO プリセットを生成します。</summary>
     static PSOPreset CreateSkyboxPreset(
         ID3D12Device* device,
         IDxcUtils* dxcUtils,
         IDxcCompiler3* dxcCompiler,
         IDxcIncludeHandler* includeHandler);
 
-    // Skydome用のプリセット作成関数
+    /// <summary>天球モデル Skydome 描画用 PSO プリセットを生成します。</summary>
     static PSOPreset CreateSkydomePreset(
         ID3D12Device* device,
         IDxcUtils* dxcUtils,
         IDxcCompiler3* dxcCompiler,
         IDxcIncludeHandler* includeHandler);
 
-    // Object2D用のプリセット作成関数
+    /// <summary>2D スプライト・UI 描画用 PSO プリセットを生成します。</summary>
     static PSOPreset CreateObject2DPreset(
         ID3D12Device* device,
         IDxcUtils* dxcUtils,

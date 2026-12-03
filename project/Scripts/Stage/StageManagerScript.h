@@ -5,7 +5,8 @@
 class GameObject;
 
 /// <summary>
-/// 全4エリアのステージマップ構造（左右境界柱、エリア境界ゲート柱等）を統括管理するスクリプト
+/// 全4エリアのステージ装飾構造（左右境界柱・エリア境界ゲート柱等）を管理するスクリプト。
+/// ※現在は仕様変更により Start() 時の境界柱自動生成を停止しています。
 /// </summary>
 class StageManagerScript : public ScriptComponent {
 public:

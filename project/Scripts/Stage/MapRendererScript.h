@@ -26,7 +26,14 @@ public:
     void OnDestroy() override;
     void OnInspectorGUI() override;
 
+    /// <summary>
+    /// 代表となる MapRendererScript のアクティブインスタンスを取得します。
+    /// </summary>
     static MapRendererScript* GetInstance() { return sInstance_; }
+
+    /// <summary>
+    /// シーン上に存在するすべての MapRendererScript インスタンス一覧を取得します。
+    /// </summary>
     static const std::vector<MapRendererScript*>& GetAllInstances() { return sInstances_; }
 
     /// <summary>
@@ -39,18 +46,49 @@ public:
     /// </summary>
     void ClearMapGeometry();
 
+    /// <summary>
+    /// ロード済みのマップグリッドデータ（ビル配置・ギミック一覧）を取得します。
+    /// </summary>
     const MapGrid& GetMapGrid() const { return mapGrid_; }
 
+    /// <summary>
+    /// 現在設定されているマップJSONアセットファイルパスを取得します。
+    /// </summary>
     const std::string& GetMapAssetPath() const { return mapAssetPath_; }
+
+    /// <summary>
+    /// 読み込み対象のマップJSONアセットファイルパスを設定します。
+    /// </summary>
     void SetMapAssetPath(const std::string& path) { mapAssetPath_ = path; }
 
+    /// <summary>
+    /// マップアセットの読み込みが完了しているかを取得します。
+    /// </summary>
     bool IsMapLoaded() const { return isMapLoaded_; }
 
+    /// <summary>
+    /// コース外枠の境界コライダー自動生成の有効/無効を設定します。
+    /// </summary>
     void SetGenerateColliders(bool enable) { generateColliders_ = enable; }
+
+    /// <summary>
+    /// コース外枠の境界コライダー自動生成が有効であるかを取得します。
+    /// </summary>
     bool IsGenerateColliders() const { return generateColliders_; }
 
+    /// <summary>
+    /// マップJSON定義からのステージギミック自動展開の有効/無効を設定します。
+    /// </summary>
     void SetSpawnGimmicks(bool enable) { spawnGimmicks_ = enable; }
+
+    /// <summary>
+    /// マップJSON定義からのステージギミック自動展開が有効であるかを取得します。
+    /// </summary>
     bool IsSpawnGimmicks() const { return spawnGimmicks_; }
+
+    /// <summary>
+    /// このマップレンダラーが展開しているステージギミック数を取得します。
+    /// </summary>
     size_t GetSpawnedGimmickCount() const;
 
     /// <summary>
@@ -64,7 +102,14 @@ public:
     /// </summary>
     static size_t ReloadAllMapAssets();
 
+    /// <summary>
+    /// このマップグリッドのワールド空間最小座標（Min）を取得します。
+    /// </summary>
     Vector3 GetMapWorldMin() const;
+
+    /// <summary>
+    /// このマップグリッドのワールド空間最大座標（Max）を取得します。
+    /// </summary>
     Vector3 GetMapWorldMax() const;
 
     /// <summary>

@@ -65,24 +65,39 @@ public:
     // ========================================================
     // トランスフォーム操作
     // ========================================================
+    /// <summary>トランスフォーム構造体への参照を取得します。</summary>
     Transform& GetTransform() { return transform_; }
+    /// <summary>トランスフォーム構造体への const 参照を取得します。</summary>
     const Transform& GetTransform() const { return transform_; }
 
+    /// <summary>ワールド座標（平行移動）への参照を取得します。</summary>
     Vector3& GetPosition() { return transform_.translate; }
+    /// <summary>ワールド座標（平行移動）への const 参照を取得します。</summary>
     const Vector3& GetPosition() const { return transform_.translate; }
+    /// <summary>ワールド座標を設定し、行列更新フラグを立てます。</summary>
     void SetPosition(const Vector3& pos) { transform_.translate = pos; isMatrixDirty_ = true; }
 
+    /// <summary>オイラー角回転（rad）への参照を取得します。</summary>
     Vector3& GetRotate() { return transform_.rotate; }
+    /// <summary>オイラー角回転（rad）への const 参照を取得します。</summary>
     const Vector3& GetRotate() const { return transform_.rotate; }
+    /// <summary>オイラー角回転（rad）を設定し、行列更新フラグを立てます。</summary>
     void SetRotate(const Vector3& rot) { transform_.rotate = rot; isMatrixDirty_ = true; }
+    /// <summary>オイラー角回転（rad）への参照を取得します（GetRotate の別名）。</summary>
     Vector3& GetRotation() { return transform_.rotate; }
+    /// <summary>オイラー角回転（rad）への const 参照を取得します（GetRotate の別名）。</summary>
     const Vector3& GetRotation() const { return transform_.rotate; }
+    /// <summary>オイラー角回転（rad）を設定します（SetRotate の別名）。</summary>
     void SetRotation(const Vector3& rot) { transform_.rotate = rot; isMatrixDirty_ = true; }
 
+    /// <summary>スケール（拡大率）への参照を取得します。</summary>
     Vector3& GetScale() { return transform_.scale; }
+    /// <summary>スケール（拡大率）への const 参照を取得します。</summary>
     const Vector3& GetScale() const { return transform_.scale; }
+    /// <summary>スケール（拡大率）を設定し、行列更新フラグを立てます。</summary>
     void SetScale(const Vector3& scale) { transform_.scale = scale; isMatrixDirty_ = true; }
 
+    /// <summary>最新のワールド変換行列を取得します（未更新時は自動再計算）。</summary>
     const Matrix4x4& GetWorldMatrix() const {
         if (isMatrixDirty_) {
             UpdateMatrix();
@@ -189,7 +204,7 @@ public:
     void Ensure2DPosition(bool force = false);
 
     /// <summary>
-    /// 3D用：2D画面座標（X/Yが極端に大きい値）のまま残っている場合（またはforce指定時）、3D原点 (0, 0, 0) へ配置
+    /// 3D用：force が true の場合に座標を 3D 原点 (0, 0, 0) へリセットします。
     /// </summary>
     void Ensure3DPosition(bool force = false);
 
@@ -199,15 +214,23 @@ public:
     bool IsPosition2DScale() const;
 
     /// <summary>
-    /// 一意識別子（UUID）の取得・設定
+    /// 一意識別子（UUID）を取得します。
     /// </summary>
     const std::string& GetUUID() const { return uuid_; }
+
+    /// <summary>
+    /// 一意識別子（UUID）を設定します。
+    /// </summary>
     void SetUUID(const std::string& uuid) { uuid_ = uuid; }
 
     /// <summary>
-    /// シーンファイルへのシリアライズ対象外（ランタイム自動展開等）フラグの取得・設定
+    /// シーン保存対象外（ランタイム自動展開等）の一時オブジェクトであるかを取得します。
     /// </summary>
     bool IsTransient() const { return isTransient_; }
+
+    /// <summary>
+    /// シーン保存対象外（一時オブジェクト）フラグを設定します。
+    /// </summary>
     void SetTransient(bool transient) { isTransient_ = transient; }
 
     /// <summary>

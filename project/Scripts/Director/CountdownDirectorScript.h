@@ -43,12 +43,29 @@ public:
     /// </summary>
     bool UpdateCountdown();
 
+    /// <summary>
+    /// カウントダウン演出が現在アクティブであるかを取得します。
+    /// </summary>
     bool IsActive() const { return isActive_; }
+
+    /// <summary>
+    /// カウントダウン演出の残り時間（秒）を取得します。
+    /// </summary>
     float GetRemainingTime() const { return countdownTimer_; }
 
-    // 共通SE再生インターフェース（音声ファイル多重ロード防止）
+    /// <summary>
+    /// カウントダウン用ビープ音SEを再生します（初回呼び出し時に自動ロード）。
+    /// </summary>
     void PlayBeepSe(float volume = kDefaultBeepVolume);
+
+    /// <summary>
+    /// 発進シグナル音SEを再生します（初回呼び出し時に自動ロード）。
+    /// </summary>
     void PlayStartSignalSe(float volume = kDefaultStartSignalVolume);
+
+    /// <summary>
+    /// エンジンブースト発進音SEを再生します（初回呼び出し時に自動ロード）。
+    /// </summary>
     void PlayEngineBoostSe(float volume = kDefaultEngineBoostVolume);
 
 private:
@@ -73,7 +90,7 @@ private:
     static constexpr float kSubFontSize = 22.0f;              // サブテキストフォントサイズ
     static constexpr float kMainOutlineWidth = 6.0f;          // メインテキスト縁取り幅
     static constexpr float kSubOutlineWidth = 3.5f;           // サブテキスト縁取り幅
-    static constexpr int kFontWeightMedium = 1;               // フォントウェイト指定
+    static constexpr int kTextAlignCenter = 1;                // テキスト中央揃え指定 (0: 左, 1: 中央, 2: 右)
     static constexpr float kMainTextCenterYRatio = 0.58f;     // メインテキスト中央配置Y補正比率
     static constexpr float kSubTextGapY = 8.0f;               // メインテキストとサブテキストの間隔 (px)
 

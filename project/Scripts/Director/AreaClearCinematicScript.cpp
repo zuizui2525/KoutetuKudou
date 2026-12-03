@@ -15,6 +15,7 @@
 #include "Engine/Debug/SceneHierarchy.h"
 #include <algorithm>
 #include <cmath>
+#include <numbers>
 #include <string>
 #ifdef _USEIMGUI
 #include <imgui.h>
@@ -29,7 +30,7 @@ namespace {
     constexpr float kHalf = 0.5f;
     constexpr float kOne = 1.0f;
     constexpr float kEpsilon = 0.0001f;
-    constexpr float kPi = 3.14159265f;
+    constexpr float kPi = std::numbers::pi_v<float>;
     constexpr float kDeltaTime = 1.0f / 60.0f;
     constexpr float kSmoothStepThree = 3.0f;
     constexpr float kSmoothStepTwo = 2.0f;
@@ -355,7 +356,7 @@ void AreaClearCinematicScript::Draw2D() {
         bool isFinalArea = (currentArea_ + 1 >= maxAreas_);
         std::string mainText = isFinalArea ? "ALL AREAS CLEARED!!" : ("AREA " + std::to_string(currentArea_ + 1) + " CLEAR!!");
         if (mainTextGen_ && mainTextObj_) {
-            mainTextGen_->Generate(mainText, "Impact", kMainTextFontSize, kMainTextOutline, true, false, false);
+            mainTextGen_->Generate(mainText, "Impact", kMainTextFontSize, kMainTextAlignment, true, false, false);
             float tw = static_cast<float>(mainTextGen_->GetWidth());
             float th = static_cast<float>(mainTextGen_->GetHeight());
             float tx = (kRenderWidth - tw) * kHalf;
@@ -372,7 +373,7 @@ void AreaClearCinematicScript::Draw2D() {
         if (dropT >= kDropLandThreshold) {
             std::string subText = isFinalArea ? "PREPARING VICTORY CEREMONY..." : "NEXT AREA INITIALIZING...";
             if (subTextGen_ && subTextObj_) {
-                subTextGen_->Generate(subText, "Yu Gothic UI", kSubTextFontSize, kSubTextOutline, true, false, false);
+                subTextGen_->Generate(subText, "Yu Gothic UI", kSubTextFontSize, kSubTextAlignment, true, false, false);
                 float stw = static_cast<float>(subTextGen_->GetWidth());
                 float sth = static_cast<float>(subTextGen_->GetHeight());
                 float stx = (kRenderWidth - stw) * kHalf;

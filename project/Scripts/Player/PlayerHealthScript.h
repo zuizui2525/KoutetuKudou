@@ -32,7 +32,14 @@ public:
     /// </summary>
     void ApplyArmorRepairUpgrade(int maxHpBonus, int healAmount);
 
+    /// <summary>
+    /// 自機の現在HPを取得します。
+    /// </summary>
     int GetHp() const { return hp_; }
+
+    /// <summary>
+    /// 自機の最大HPを取得します。
+    /// </summary>
     int GetMaxHp() const { return maxHp_; }
 
     /// <summary>

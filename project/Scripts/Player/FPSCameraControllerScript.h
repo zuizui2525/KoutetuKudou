@@ -1,6 +1,7 @@
 #pragma once
 #include "Engine/Component/ScriptComponent.h"
 #include "Engine/Math/MathStructs.h"
+#include <numbers>
 
 /// <summary>
 /// 一人称レールシューティングカメラ制御スクリプト
@@ -29,16 +30,31 @@ public:
     /// <param name="tangent">自機の走行進行方向ベクトル（初期向き・死亡正面演出用）</param>
     void UpdateFollow(const Vector3& targetPos, const Vector3& tangent);
 
+    /// <summary>
+    /// 現在のワールド空間エイムYaw角（rad）を取得します。
+    /// </summary>
     float GetCameraYawOffset() const { return worldAimYaw_; }
+
+    /// <summary>
+    /// 現在のワールド空間エイムPitch角（rad）を取得します。
+    /// </summary>
     float GetCameraPitchOffset() const { return worldAimPitch_; }
+
+    /// <summary>
+    /// マウス視点操作の現在感度（rad/count）を取得します。
+    /// </summary>
     float GetMouseSensitivity() const { return mouseSensitivity_; }
+
+    /// <summary>
+    /// マウス視点操作の感度（rad/count）を設定します。
+    /// </summary>
     void SetMouseSensitivity(float sens) { mouseSensitivity_ = sens; }
 
 private:
     // マジックナンバー排除のための定数
     static constexpr float kCameraUpHeight = 0.72f;              // 目の高さオフセット（自機中心からの高さ。モデルのトップ面1.44mにピッタリ一致）
     static constexpr float kCameraLookAhead = 8.0f;             // 注視点前方距離
-    static constexpr float kCameraYawLimitHalf = 3.14159265f;   // 全周360度視点旋回制限（左右最大各180度 = π rad）
+    static constexpr float kCameraYawLimitHalf = std::numbers::pi_v<float>; // 全周360度視点旋回制限（左右最大各180度 = π rad）
     static constexpr float kMaxPitchLimit = 1.30f;              // 上下最大見上げ・見下ろし角 (約75度 = 1.30 rad)
     static constexpr float kDefaultMouseSensitivity = 0.0022f;  // APEX風マウス操作時の標準感度 (rad/count)
     static constexpr float kMinMouseSensitivity = 0.0005f;      // 最小マウス感度
@@ -46,11 +62,8 @@ private:
     static constexpr float kCameraPitchLimit = 0.2617994f;      // 画面端追従時の上下首振り制限
     static constexpr float kMouseTrackSmoothSpeed = 0.12f;      // 画面端追従時のスムージング補間速度
     static constexpr float kAimCurveExponent = 2.0f;           // 中央付近のエイム安定化指数カーブ
-    static constexpr float kCameraYawSpeed = 0.015f;            // A/Dキー首振り旋回速度 (キー併用時)
-    static constexpr float kCameraYawReturnSpeed = 0.04f;       // 正面復帰速度
     static constexpr int kShakeDuration = 15;                   // シェイク持続フレーム数
     static constexpr float kShakeIntensity = 0.2f;              // シェイク強度
-    static constexpr float kLookSmoothFactor = 0.15f;           // 平滑化係数
 
     // 死亡シネマティック演出用の定数（自機スケール0.72mに合わせた最適カメラワーク）
     static constexpr float kDeathCameraFrontDist = 3.2f;      // 正面カメラの前方距離

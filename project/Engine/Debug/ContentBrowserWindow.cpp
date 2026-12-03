@@ -1,6 +1,6 @@
 #ifdef _USEIMGUI
 #include "Engine/Debug/ContentBrowserWindow.h"
-#include "externals/imgui/imgui.h"
+#include <imgui.h>
 #include "Engine/Base/BaseResource.h"
 #include "Engine/Graphics/Texture/TextureManager.h"
 #include "Engine/Base/Log/Log.h"
@@ -223,7 +223,9 @@ void ContentBrowserWindow::Draw(bool* pOpen, const char* windowIdSuffix) {
         DrawFileGrid();
 
         // 空白エリアの右クリックメニュー
-        if (ImGui::BeginPopupContextWindow("ContentBrowserBgContextMenu", ImGuiPopupFlags_MouseButtonRight | ImGuiPopupFlags_NoOpenOverItems)) {
+        if (ImGui::BeginPopupContextWindow(
+                "ContentBrowserBgContextMenu",
+                ImGuiPopupFlags_MouseButtonRight | ImGuiPopupFlags_NoOpenOverItems)) {
             if (ImGui::MenuItem("エクスプローラーでこのフォルダを開く")) {
                 std::string fullPath = std::filesystem::absolute(currentDirectory_).string();
                 ShellExecuteA(nullptr, "open", fullPath.c_str(), nullptr, nullptr, SW_SHOW);
@@ -242,19 +244,27 @@ void ContentBrowserWindow::DrawNavigationBar() {
     bool isScr = (currentCategory_ == RootCategory::Scripts);
 
     constexpr ImVec4 kActiveCategoryColor = ImVec4(0.2f, 0.55f, 0.85f, 1.0f);
-    if (isRes) ImGui::PushStyleColor(ImGuiCol_Button, kActiveCategoryColor);
+    if (isRes) {
+        ImGui::PushStyleColor(ImGuiCol_Button, kActiveCategoryColor);
+    }
     if (ImGui::Button("Resources##CategoryRes", ImVec2(0.0f, kNavButtonHeight))) {
         SwitchRootCategory(RootCategory::Resources);
     }
-    if (isRes) ImGui::PopStyleColor();
+    if (isRes) {
+        ImGui::PopStyleColor();
+    }
 
     ImGui::SameLine();
 
-    if (isScr) ImGui::PushStyleColor(ImGuiCol_Button, kActiveCategoryColor);
+    if (isScr) {
+        ImGui::PushStyleColor(ImGuiCol_Button, kActiveCategoryColor);
+    }
     if (ImGui::Button("Scripts##CategoryScr", ImVec2(0.0f, kNavButtonHeight))) {
         SwitchRootCategory(RootCategory::Scripts);
     }
-    if (isScr) ImGui::PopStyleColor();
+    if (isScr) {
+        ImGui::PopStyleColor();
+    }
 
     ImGui::SameLine();
     ImGui::TextDisabled("|");
@@ -329,10 +339,10 @@ void ContentBrowserWindow::DrawNavigationBar() {
 void ContentBrowserWindow::DrawBreadcrumbs() {
     // ルートからの相対パスを分解してボタンにする
     std::filesystem::path rel = std::filesystem::relative(currentDirectory_, rootDirectory_);
-    
+
     // ルートフォルダのボタン
-    std::string rootLabel = (currentCategory_ == RootCategory::Resources) 
-        ? "Resources##BreadcrumbRoot" 
+    std::string rootLabel = (currentCategory_ == RootCategory::Resources)
+        ? "Resources##BreadcrumbRoot"
         : "Scripts##BreadcrumbRoot";
     if (ImGui::Button(rootLabel.c_str(), ImVec2(0.0f, kNavButtonHeight))) {
         NavigateTo(rootDirectory_);
@@ -365,7 +375,9 @@ void ContentBrowserWindow::DrawFileGrid() {
     float cellSize = thumbnailSize_ + kThumbnailPadding;
     float panelWidth = ImGui::GetContentRegionAvail().x;
     int columnCount = static_cast<int>(panelWidth / cellSize);
-    if (columnCount < 1) columnCount = 1;
+    if (columnCount < 1) {
+        columnCount = 1;
+    }
 
     if (ImGui::BeginTable("ContentBrowserTable", columnCount)) {
         // ディレクトリを先に、ファイルを後にソートして一覧化

@@ -10,43 +10,59 @@
 
 class LightComponent;
 
+/// <summary>
+/// シーン内の全ライト（平行光源・点光源・スポットライトおよびLightComponent）を集約しGPU定数バッファへ転送するクラス
+/// </summary>
 class LightManager {
 public:
+    /// <summary>各ライト種別のGPU定数バッファを初期化します。</summary>
     void Initialize();
+    /// <summary>登録済みライトおよびLightComponentのデータを収集しGPU定数バッファへ転送します。</summary>
     void Update();
+    /// <summary>登録されているすべてのライト参照をクリアします。</summary>
     void Clear();
 
-    // LightComponent の追加・解除窓口
+    /// <summary>LightComponent を管理リストへ登録します。</summary>
     void RegisterLightComponent(LightComponent* comp);
+    /// <summary>LightComponent を管理リストから解除します。</summary>
     void UnregisterLightComponent(LightComponent* comp);
 
-    // 従来のライトの追加窓口 (後方互換用)
-    void AddDirectionalLight(DirectionalLightObject* light) { 
-        directionalLights_.push_back(light); 
+    /// <summary>従来の平行光源オブジェクトを登録します（後方互換用）。</summary>
+    void AddDirectionalLight(DirectionalLightObject* light) {
+        directionalLights_.push_back(light);
         auto& d = light->GetLightData();
         Log::Write(std::format(L" ├─ 【平行光源登録】 方向: ({:.2f}, {:.2f}, {:.2f}) | カラー: ({:.2f}, {:.2f}, {:.2f}) | 輝度: {:.2f}",
             d.direction.x, d.direction.y, d.direction.z, d.color.x, d.color.y, d.color.z, d.intensity));
     }
-    void AddPointLight(PointLightObject* light) { 
-        pointLights_.push_back(light); 
+    /// <summary>従来の点光源オブジェクトを登録します（後方互換用）。</summary>
+    void AddPointLight(PointLightObject* light) {
+        pointLights_.push_back(light);
         auto& d = light->GetLightData();
         Log::Write(std::format(L" ├─ 【点光源登録】 座標: ({:.2f}, {:.2f}, {:.2f}) | カラー: ({:.2f}, {:.2f}, {:.2f}) | 輝度: {:.2f} | 半径: {:.2f}",
             d.position.x, d.position.y, d.position.z, d.color.x, d.color.y, d.color.z, d.intensity, d.radius));
     }
-    void AddSpotLight(SpotLightObject* light) { 
-        spotLights_.push_back(light); 
+    /// <summary>従来のスポットライトオブジェクトを登録します（後方互換用）。</summary>
+    void AddSpotLight(SpotLightObject* light) {
+        spotLights_.push_back(light);
         auto& d = light->GetLightData();
-        Log::Write(std::format(L" ├─ 【スポットライト登録】 座標: ({:.2f}, {:.2f}, {:.2f}) | 方向: ({:.2f}, {:.2f}, {:.2f}) | カラー: ({:.2f}, {:.2f}, {:.2f}) | 輝度: {:.2f} | 射程: {:.2f}",
-            d.position.x, d.position.y, d.position.z, d.direction.x, d.direction.y, d.direction.z, d.color.x, d.color.y, d.color.z, d.intensity, d.distance));
+        Log::Write(std::format(
+            L" ├─ 【スポットライト登録】 座標: ({:.2f}, {:.2f}, {:.2f})"
+            L" | 方向: ({:.2f}, {:.2f}, {:.2f}) | カラー: ({:.2f}, {:.2f}, {:.2f})"
+            L" | 輝度: {:.2f} | 射程: {:.2f}",
+            d.position.x, d.position.y, d.position.z,
+            d.direction.x, d.direction.y, d.direction.z,
+            d.color.x, d.color.y, d.color.z, d.intensity, d.distance));
     }
 
-    // GPUアドレス取得（ModelObjectのDrawで使用）
+    /// <summary>平行光源グループ定数バッファのGPU仮想アドレスを取得します。</summary>
     D3D12_GPU_VIRTUAL_ADDRESS GetDirectionalLightGroupAddress() const {
         return directionalLightResource_->GetGPUVirtualAddress();
     }
+    /// <summary>点光源グループ定数バッファのGPU仮想アドレスを取得します。</summary>
     D3D12_GPU_VIRTUAL_ADDRESS GetPointLightGroupAddress() const {
         return pointLightResource_->GetGPUVirtualAddress();
     }
+    /// <summary>スポットライトグループ定数バッファのGPU仮想アドレスを取得します。</summary>
     D3D12_GPU_VIRTUAL_ADDRESS GetSpotLightGroupAddress() const {
         return spotLightResource_->GetGPUVirtualAddress();
     }

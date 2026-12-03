@@ -23,6 +23,10 @@ public:
     /// </summary>
     /// <param name="dir">進行方向（正規化ベクトル）</param>
     void SetDirection(const Vector3& dir) { direction_ = dir; }
+
+    /// <summary>
+    /// レール走行上の現在進行方向ベクトルを取得します。
+    /// </summary>
     const Vector3& GetDirection() const { return direction_; }
 
     /// <summary>
@@ -31,6 +35,10 @@ public:
     /// </summary>
     /// <param name="autoMove">走行中の場合 true</param>
     void SetAutoMoving(bool autoMove) { isAutoMoving_ = autoMove; }
+
+    /// <summary>
+    /// 現在自動前進（走行フェーズ）中であるかを取得します。
+    /// </summary>
     bool IsAutoMoving() const { return isAutoMoving_; }
 
     /// <summary>
@@ -54,9 +62,13 @@ public:
     const Vector3& GetVelocity() const { return currentVelocity_; }
 
     /// <summary>
-    /// 弾丸への自機移動慣性同期の有効/無効を設定します。
+    /// マズル硝煙エフェクト等への自機移動慣性同期の有効/無効を設定します。
     /// </summary>
     void SetEnableInertia(bool enable) { enableInertia_ = enable; }
+
+    /// <summary>
+    /// マズル硝煙エフェクト等への自機移動慣性同期が有効であるかを取得します。
+    /// </summary>
     bool IsEnableInertia() const { return enableInertia_; }
 
 private:
@@ -82,5 +94,5 @@ private:
     Vector3 currentVelocity_ = { 0.0f, 0.0f, 0.0f }; // 1フレームあたりの実移動速度ベクトル
     Vector3 prevPos_ = { 0.0f, 0.0f, 0.0f };
     bool hasPrevPos_ = false;
-    bool enableInertia_ = true; // 弾丸への慣性同期（レティクル完全直進化）フラグ
+    bool enableInertia_ = true; // マズル硝煙等への自機移動慣性同期フラグ
 };

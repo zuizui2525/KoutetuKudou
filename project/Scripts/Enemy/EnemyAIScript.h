@@ -12,6 +12,9 @@ class EnemyMovementScript;
 /// </summary>
 class EnemyAIScript : public ScriptComponent {
 public:
+    /// <summary>
+    /// 敵キャラクターの戦闘AI行動ステート
+    /// </summary>
     enum class AiState {
         Aiming,            // 照準・ロックオン（自機へ視線を同期）
         AttackCharge,      // 攻撃チャージ予兆（収束リング・点滅）
@@ -63,7 +66,7 @@ public:
     bool TryInterruptAttack();
 
     /// <summary>
-    /// 爆発エネルギーバレルの爆風などにより、チャージ状態に関わらず敵を強制的に緩降下＆2秒ダウン状態へ移行します。
+    /// 空中迎撃爆弾の爆風などにより、チャージ状態に関わらず敵を強制的に緩降下＆2秒ダウン状態へ移行します。
     /// </summary>
     bool ForceDown();
 
@@ -92,10 +95,29 @@ public:
     /// </summary>
     GameObject* GetTargetObject() const { return targetObject_; }
 
+    /// <summary>
+    /// 現在の戦闘AIステートを取得します。
+    /// </summary>
     AiState GetAiState() const { return aiState_; }
+
+    /// <summary>
+    /// 戦闘AIステートを設定します。
+    /// </summary>
     void SetAiState(AiState state) { aiState_ = state; }
+
+    /// <summary>
+    /// スタン状態中の詳細フェーズ（降下中／地上ダウン中）を取得します。
+    /// </summary>
     StunPhase GetStunPhase() const { return stunPhase_; }
+
+    /// <summary>
+    /// 現在スタンまたはダウン状態（AiState::Stun）であるかを取得します。
+    /// </summary>
     bool IsStunnedOrDowned() const { return aiState_ == AiState::Stun; }
+
+    /// <summary>
+    /// 現在地上での2秒完全ダウンフェーズ中であるかを取得します。
+    /// </summary>
     bool IsDowned() const { return aiState_ == AiState::Stun && stunPhase_ == StunPhase::Downed; }
 
     /// <summary>

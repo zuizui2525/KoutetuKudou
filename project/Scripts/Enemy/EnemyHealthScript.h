@@ -41,8 +41,19 @@ public:
     /// <param name="isCritical">頭部弱点への命中判定</param>
     void TakeDamage(int amount, bool isCritical = false);
 
+    /// <summary>
+    /// 敵の現在HPを取得します。
+    /// </summary>
     int GetHp() const { return hp_; }
+
+    /// <summary>
+    /// 敵の最大HPを取得します。
+    /// </summary>
     int GetMaxHp() const { return maxHp_; }
+
+    /// <summary>
+    /// 敵の現在HP割合（0.0〜1.0）を取得します。
+    /// </summary>
     float GetHpRatio() const;
 
     /// <summary>
@@ -59,30 +70,50 @@ public:
     /// ボス属性を設定し、最大HPと現在HPを対応する標準値へ更新します。
     /// </summary>
     void SetBoss(bool isBoss);
+
+    /// <summary>
+    /// ボス敵であるかを取得します。
+    /// </summary>
     bool IsBoss() const { return isBoss_; }
 
     /// <summary>
     /// 大型・高耐久の重装追跡敵属性を設定し、HP・基準スケール・AIパラメータを重装仕様へ更新します。
     /// </summary>
     void SetHeavy(bool isHeavy);
+
+    /// <summary>
+    /// 重装追跡敵（HeavyEnemy）であるかを取得します。
+    /// </summary>
     bool IsHeavy() const { return isHeavy_; }
 
     /// <summary>
     /// 小型・俊足突撃敵属性を設定し、HP・基準スケール・AIパラメータを俊足仕様へ更新します。
     /// </summary>
     void SetFast(bool isFast);
+
+    /// <summary>
+    /// 俊足突撃敵（FastEnemy）であるかを取得します。
+    /// </summary>
     bool IsFast() const { return isFast_; }
 
     /// <summary>
     /// 定点狙撃敵属性を設定し、HP・基準スケール・AIパラメータを狙撃仕様へ更新します。
     /// </summary>
     void SetShooter(bool isShooter);
+
+    /// <summary>
+    /// 定点狙撃敵（Shooter）であるかを取得します。
+    /// </summary>
     bool IsShooter() const { return isShooter_; }
 
     /// <summary>
     /// 遠距離爆弾投擲敵（BomberEnemy）属性を設定し、HP・基準スケール・AIパラメータを投擲仕様へ更新します。
     /// </summary>
     void SetBomber(bool isBomber);
+
+    /// <summary>
+    /// 遠距離爆弾投擲敵（BomberEnemy）であるかを取得します。
+    /// </summary>
     bool IsBomber() const { return isBomber_; }
 
     /// <summary>
@@ -90,7 +121,14 @@ public:
     /// </summary>
     void SetCustomMaxHp(int hp);
 
+    /// <summary>
+    /// 現在被弾フラッシュ演出中であるかを取得します。
+    /// </summary>
     bool IsHitFlashing() const { return hitFlashTimer_ > 0; }
+
+    /// <summary>
+    /// 現在被弾時の縮みバウンド演出中であるかを取得します。
+    /// </summary>
     bool IsHitSquashing() const { return hitSquashTimer_ > 0; }
 
     /// <summary>
@@ -118,8 +156,19 @@ public:
     /// </summary>
     int GetSpawnElapsedFrames() const { return spawnElapsedFrames_; }
 
+    /// <summary>
+    /// 退避済みの元のメッシュ基本カラーを取得します。
+    /// </summary>
     const Vector4& GetOriginalColor() const { return originalColor_; }
+
+    /// <summary>
+    /// 退避済みの基準スケールを取得します。
+    /// </summary>
     const Vector3& GetOriginalScale() const { return originalScale_; }
+
+    /// <summary>
+    /// 基準スケールの退避が完了しているかを取得します。
+    /// </summary>
     bool IsOriginalScaleSaved() const { return isOriginalScaleSaved_; }
 
     /// <summary>

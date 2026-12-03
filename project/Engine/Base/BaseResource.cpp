@@ -1,4 +1,4 @@
-﻿#include "Engine/Base/BaseResource.h"
+#include "Engine/Base/BaseResource.h"
 
 Zuizui* EngineResource::sEngine = nullptr;
 Input* InputResource::sInput = nullptr;

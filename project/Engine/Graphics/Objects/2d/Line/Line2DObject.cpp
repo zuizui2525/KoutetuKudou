@@ -6,7 +6,9 @@
 #include "Engine/Base/Utils/DxUtils.h"
 #include "Engine/Base/DeferredRelease/DeferredReleaseManager.h"
 #include <algorithm>
+#ifdef _USEIMGUI
 #include <imgui.h>
+#endif
 
 Line2DObject::~Line2DObject() {
     auto deferredMgr = DeferredReleaseManager::GetInstance();

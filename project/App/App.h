@@ -11,14 +11,30 @@
 #include "App/Scene/Core/AbstractSceneFactory.h"
 #include "Engine/Graphics/PostProcess/PostProcess.h"
 
+/// <summary>
+/// アプリケーション全体のライフサイクル（エンジン・各種マネージャ・ポストプロセス・シーン統括）を管理するエントリクラス
+/// </summary>
 class App {
 public:
-	void Initialize();
-	void Run();
-	void Finalize();
+    /// <summary>
+    /// エンジン基盤・リソースマネージャ・シーンファクトリ・ポストプロセスを初期化します。
+    /// </summary>
+    void Initialize();
 
-	// メインループの継続判定
-	bool IsEnd() const;
+    /// <summary>
+    /// メインゲームループを実行し、終了要求まで更新・描画を継続します。
+    /// </summary>
+    void Run();
+
+    /// <summary>
+    /// 全マネージャ・リソース・エンジン基盤を安全な順序で解放・終了します。
+    /// </summary>
+    void Finalize();
+
+    /// <summary>
+    /// ウィンドウ終了メッセージ等によりメインループを終了すべきかを取得します。
+    /// </summary>
+    bool IsEnd() const;
 private:
     // エンジン・システム
     Zuizui* engine_ = nullptr;
@@ -34,4 +50,3 @@ private:
     // ポストプロセス管理
     std::unique_ptr<PostProcess> postProcess_;
 };
-

@@ -373,7 +373,7 @@ void EnemySpawnZoneVisualScript::DrawVisuals(bool isGamePlay) {
 
 void EnemySpawnZoneVisualScript::UpdateText2D() {
     if (!text2D_) return;
-    // 3Dマップ上では文字表示を撤廃し、色・形・アニメーションで直感識別する設計へ統一
+    // 個別のTextRenderer2Dは非表示とし、DrawRoute中の3D上空IFF識別タグ描画は DrawRouteHudScript へ一本化
     text2D_->SetActive(false);
 }
 

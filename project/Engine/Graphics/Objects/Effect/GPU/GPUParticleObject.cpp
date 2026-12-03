@@ -9,10 +9,12 @@
 #include "Engine/Graphics/Objects/Camera/Manager/CameraManager.h"
 #include "Engine/Graphics/Objects/Camera/Base/BaseCamera.h"
 #include "Engine/Graphics/Texture/TextureManager.h"
-#include <imgui.h>
 #include <algorithm>
 #include <cassert>
 #include <atomic>
+#ifdef _USEIMGUI
+#include <imgui.h>
+#endif
 
 namespace {
     // 弾丸連射時や複数エミッター間で同一乱数列になるのを防ぐグローバルシードカウンター (マジックナンバー排除)
@@ -265,19 +267,19 @@ bool GPUParticleObject::CreatePipelines(ID3D12Device* device) {
 
         switch (mode) {
         case ParticleBlendMode::Normal:
-            blendBuilder.SetBlendMode(kBlendModeNormal);
+            blendBuilder.SetBlendMode(BlendMode::Normal);
             break;
         case ParticleBlendMode::Add:
-            blendBuilder.SetBlendMode(kBlendModeAdd);
+            blendBuilder.SetBlendMode(BlendMode::Add);
             break;
         case ParticleBlendMode::Subtract:
-            blendBuilder.SetBlendMode(kBlendModeSubtract);
+            blendBuilder.SetBlendMode(BlendMode::Subtract);
             break;
         case ParticleBlendMode::Multiply:
-            blendBuilder.SetBlendMode(kBlendModeMultiply);
+            blendBuilder.SetBlendMode(BlendMode::Multiply);
             break;
         default:
-            blendBuilder.SetBlendMode(kBlendModeAdd);
+            blendBuilder.SetBlendMode(BlendMode::Add);
             break;
         }
 
@@ -361,7 +363,6 @@ void GPUParticleObject::Update(float deltaTime) {
     HLSLCameraConstant camData{};
     bool hasCam = false;
 
-
     if (useCustomCamera_) {
         camData.view = customViewMatrix_;
         camData.projection = customProjMatrix_;
@@ -411,44 +412,6 @@ void GPUParticleObject::Update(float deltaTime) {
         currentEmitOffset_ = (currentEmitOffset_ + emitCountThisFrame_) % maxParticles_;
     }
 }
-
-/*
-    }
-
-
-    HLSLCameraConstant camData{};
-    bool hasCam = false;
-
-    if (useCustomCamera_) {
-        camData.view = customViewMatrix_;
-        camData.projection = customProjMatrix_;
-        camData.viewProjection = Math::Multiply(camData.view, camData.projection);
-        camData.cameraPos = customCameraPos_;
-        hasCam = true;
-    } else {
-        auto cameraMgr = CameraResource::GetCameraManager();
-        if (cameraMgr && cameraMgr->GetActiveCamera()) {
-            auto* cam = cameraMgr->GetActiveCamera();
-            camData.view = cam->GetViewMatrix();
-            camData.projection = cam->GetProjectionMatrix();
-            camData.viewProjection = Math::Multiply(camData.view, camData.projection);
-            camData.cameraPos = cam->GetPosition();
-            hasCam = true;
-        }
-    }
-
-    if (hasCam) {
-        void* mappedCam = nullptr;
-        if (SUCCEEDED(cameraConstantBuffer_->Map(0, nullptr, &mappedCam))) {
-            memcpy(mappedCam, &camData, sizeof(HLSLCameraConstant));
-            cameraConstantBuffer_->Unmap(0, nullptr);
-        }
-    }
-}
-
-#endif
-
-*/
 
 void GPUParticleObject::TransitionBuffer(
     ID3D12GraphicsCommandList* cmdList,

@@ -24,17 +24,32 @@ public:
     void Draw2D() override;
     void ImGuiControl() override;
 
-    // GameObject 管理
+    /// <summary>
+    /// 新しい GameObject を生成してシーンへ登録し、生ポインタを返します。
+    /// </summary>
     GameObject* CreateGameObject(const std::string& name = "GameObject");
     void AddGameObject(std::unique_ptr<GameObject> gameObject) override;
     void DestroyGameObject(GameObject* gameObject) override;
     std::unique_ptr<GameObject> DetachGameObject(GameObject* gameObject) override;
+
+    /// <summary>
+    /// シーンに所属するすべての GameObject 配列を取得します。
+    /// </summary>
     const std::vector<std::unique_ptr<GameObject>>& GetGameObjects() const { return gameObjects_; }
 
+    /// <summary>
+    /// このシーンの識別名を取得します。
+    /// </summary>
     const std::string& GetSceneName() const { return sceneName_; }
 
-    // シーン専属ディレクター（神クラス化防止のためのゲームロジック統括役）
+    /// <summary>
+    /// シーン専属ディレクター（SceneDirector）を取得します。
+    /// </summary>
     SceneDirector* GetDirector() const { return director_.get(); }
+
+    /// <summary>
+    /// シーン専属ディレクター（SceneDirector）を設定します。
+    /// </summary>
     void SetDirector(std::unique_ptr<SceneDirector> director) { director_ = std::move(director); }
 
 private:

@@ -16,6 +16,7 @@
 #include <cmath>
 #include <cstdlib>
 #include <algorithm>
+#include <numbers>
 #ifdef _USEIMGUI
 #include <imgui.h>
 #endif
@@ -77,8 +78,8 @@ namespace {
     constexpr float kEpsilon = 0.0001f;
     constexpr float kDeathCinematicEpsilon = 0.001f;
     constexpr float kRandCenterOffset = 0.5f;      // 乱数の中心化オフセット
-    constexpr float kPi = 3.1415926535f;
-    constexpr float kTwoPi = 6.283185307f;
+    constexpr float kPi = std::numbers::pi_v<float>;
+    constexpr float kTwoPi = kPi * 2.0f;
     constexpr float kNormalizedCenterScale = 0.5f; // 画面半分スケール係数
     constexpr float kInspectorHeightDragSpeed = 0.02f;
     constexpr float kInspectorMinHeight = -1.0f;
@@ -108,11 +109,7 @@ namespace {
     }
 }
 
-/// <summary>
-/// 自機の位置に追従しつつ、ルートカーブに影響されない独立ワールド空間エイムでカメラを更新します。
-/// 【APEXスタイル】マウスの相対移動量 (Delta) のみで360度ダイレクト旋回し、
-/// 走行ルートの曲がりによる照準ズレを完全に排除します。
-/// </summary>
+// 独立ワールド空間エイム（マウス相対移動）および死亡シネマティックカメラの追従更新
 void FPSCameraControllerScript::UpdateFollow(const Vector3& targetPos, const Vector3& tangent) {
     auto* input = InputResource::GetInput();
 
@@ -328,7 +325,9 @@ void FPSCameraControllerScript::OnInspectorGUI() {
     ImGui::Separator();
 
     ImGui::Checkbox("ダイレクトエイム ##UseDirectAim", &useDirectAim_);
-    ImGui::DragFloat("カメラ目線高さ(自機中心から)##CameraUpHeight", &cameraUpHeight_, kInspectorHeightDragSpeed, kInspectorMinHeight, kInspectorMaxHeight, "%.2f m");
+    ImGui::DragFloat(
+        "カメラ目線高さ(自機中心から)##CameraUpHeight",
+        &cameraUpHeight_, kInspectorHeightDragSpeed, kInspectorMinHeight, kInspectorMaxHeight, "%.2f m");
     ImGui::SliderFloat("マウス感度##MouseSensitivity", &mouseSensitivity_, kMinMouseSensitivity, kMaxMouseSensitivity, "%.4f");
     ImGui::Checkbox("マウス視線連動##EnableMouseTrack", &enableMouseTracking_);
     ImGui::Text("ワールド視線Yaw (ルート非連動): %.3f rad", worldAimYaw_);

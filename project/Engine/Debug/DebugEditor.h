@@ -1,5 +1,6 @@
-#ifdef _USEIMGUI
 #pragma once
+#ifdef _USEIMGUI
+#include "Engine/Debug/DebugWorkspaceManager.h"
 #include <memory>
 #include <string>
 #include <vector>
@@ -7,6 +8,9 @@
 
 struct ID3D12GraphicsCommandList;
 
+/// <summary>
+/// ウィンドウのアスペクト比・解像度プリセット種別
+/// </summary>
 enum class AspectType {
     Aspect16_9_Low,
     Aspect16_9_High,
@@ -15,85 +19,73 @@ enum class AspectType {
 };
 
 /// <summary>
-/// ワークスペース（作業ページ）ごとのウィンドウ表示状態
+/// ImGui ベースの開発エディタ全体を統括するクラス（メニューバー・ワークスペース・ヒエラルキー・インスペクター・各スタジオ管理）
 /// </summary>
-struct WorkspaceWindowState {
-    bool showSceneView      = false;
-    bool showGameView       = false;
-    bool showHierarchy       = false;
-    bool showInspector       = false;
-    bool showConsole         = true;
-    bool showParticleStudio  = false;
-    bool showPostProcess     = false;
-    bool showEffectList      = false;
-    bool showPerfMonitor     = false;
-    bool showContentBrowser  = false;
-    bool showMapStudio       = false;
-};
-
-/// <summary>
-/// ワークスペース（作業ページ）の定義情報
-/// </summary>
-struct WorkspaceDefinition {
-    std::string id;                  // 一意識別子
-    std::string name;                // タブ表示名
-    bool isParticleStudio = false;   // パーティクルスタジオ専用か
-    bool isCustom = false;           // ユーザー定義のカスタムページか
-    WorkspaceWindowState windowState{}; // そのページで表示されているウィンドウの開閉状態
-    std::string layoutData;          // そのページ専用のウィンドウ配置・サイズ・ドッキング情報 (ini)
-};
-
-enum class EditorWorkspace {
-    Layout,         // シーン・ゲーム開発ワークスペース（通常画面）
-    ParticleStudio, // GPUパーティクル制作・編集専用ワークスペース
-    Custom          // ユーザー追加カスタムワークスペース
-};
-
 class DebugEditor {
 public:
     DebugEditor();
     ~DebugEditor();
 
+    /// <summary>各デバッグウィンドウとワークスペース設定を初期化します。</summary>
     void Initialize();
+    /// <summary>エディタ全体のImGuiウィンドウ群を描画します。</summary>
     void Draw(ID3D12GraphicsCommandList* commandList);
 
+    /// <summary>DebugEditor のシングルトンインスタンスを取得します。</summary>
     static DebugEditor* GetInstance() { return sInstance_; }
+    /// <summary>現在アクティブなワークスペースの一意識別子（ID）を取得します。</summary>
     const std::string& GetCurrentWorkspaceId() const;
+    /// <summary>ワークスペースごとのサフィックスを付与したImGuiウィンドウ識別名を生成します。</summary>
     static std::string FormatWorkspaceWindowName(const char* baseTitle, const char* baseId, const char* wsSuffix);
 
-    // GameView または SceneView が表示されているかどうかを取得（App.cppのバッチング制御用）
+    /// <summary>GameView または SceneView が表示されているかを返します（App.cpp の描画バッチング制御用）。</summary>
     bool IsGameViewVisible() const { return isGameViewVisible_ || showSceneView_; }
+    /// <summary>現在ゲーム実行が一時停止中かを返します。</summary>
     bool IsPaused() const { return isPaused_; }
+    /// <summary>ゲーム実行の一時停止状態を設定します。</summary>
     void SetPause(bool paused) { isPaused_ = paused; }
+    /// <summary>指定ウィンドウのフルスクリーン表示を切り替えます。</summary>
     void ToggleFullscreen(HWND hwnd);
 
-    // レイアウト固定（ウィンドウ境界リサイズのロック）
+    /// <summary>ウィンドウ境界リサイズのレイアウトロックが有効かを返します。</summary>
     bool IsLayoutLocked() const { return isLayoutLocked_; }
+    /// <summary>ウィンドウ境界リサイズのレイアウトロックを設定します。</summary>
     void SetLayoutLocked(bool locked) { isLayoutLocked_ = locked; }
 
-    // ワークスペース管理 (Blender風切り替え・独自ページ追加対応)
-    EditorWorkspace GetWorkspace() const { return currentWorkspace_; }
+    /// <summary>現在のワークスペース種別を取得します。</summary>
+    EditorWorkspace GetWorkspace() const { return workspaceManager_.GetCurrentWorkspace(); }
+    /// <summary>指定種別の標準ワークスペースへ切り替えます。</summary>
     void SetWorkspace(EditorWorkspace ws);
+    /// <summary>インデックス指定でワークスペースを切り替えます。</summary>
     void SwitchToWorkspace(size_t index);
+    /// <summary>指定名のユーザー定義カスタムワークスペースを追加します。</summary>
     void AddCustomWorkspace(const std::string& name);
+    /// <summary>指定インデックスのカスタムワークスペースを削除します。</summary>
     void RemoveCustomWorkspace(size_t index);
 
-    // ワークスペース状態の同期ヘルパー
+    /// <summary>指定ワークスペースに保存されたウィンドウ開閉状態を現在のエディタへ反映します。</summary>
     void ApplyWorkspaceWindowState(size_t index);
+    /// <summary>現在のウィンドウ開閉状態をアクティブワークスペース定義へ同期します。</summary>
     void SyncCurrentWorkspaceWindowState();
 
-    // ワークスペース永続化（JSON保存・復元・リセット・ページ別ini保存読込）
+    /// <summary>全ワークスペース定義を JSON 設定ファイルへ保存します。</summary>
     void SaveWorkspacesConfig();
 
-    // MapStudio (マップエディター) アクセサ
+    /// <summary>MapStudio（マップエディター）ウィンドウインスタンスを取得します。</summary>
     class MapStudioWindow* GetMapStudioWindow() const { return mapStudioWindow_.get(); }
+    /// <summary>MapStudio ウィンドウを開き、指定マップアセットがあれば読み込みます。</summary>
     void OpenMapStudio(const std::string& mapAssetPath = "");
+    /// <summary>全ワークスペース定義を JSON 設定ファイルから読み込みます。</summary>
     void LoadWorkspacesConfig();
+    /// <summary>指定ワークスペースのレイアウト配置を初期状態へリセットします。</summary>
     void ResetWorkspaceLayout(size_t index);
+    /// <summary>指定ワークスペース専用の ImGui レイアウト（.ini）を保存します。</summary>
     void SaveWorkspaceLayoutIni(const WorkspaceDefinition& ws);
+    /// <summary>指定ワークスペース専用の ImGui レイアウト（.ini）を読み込みます。</summary>
     void LoadWorkspaceLayoutIni(WorkspaceDefinition& ws);
 
 private:
+    WorkspaceWindowState CollectCurrentWindowState() const;
     void DrawMenuBar(HWND hwnd);
     void DrawShortcutsWindow();
 
@@ -122,10 +114,8 @@ private:
     bool isGameViewVisible_ = false;
     bool showInternalObjects_ = false; // 内部オブジェクト（柱など）をヒエラルキーに表示するかどうか
 
-    // ウィンドウ状態管理のメンバ変数
-    EditorWorkspace currentWorkspace_ = EditorWorkspace::Layout;
-    std::vector<WorkspaceDefinition> workspaces_;
-    size_t activeWorkspaceIndex_ = 0;
+    // ウィンドウ状態・ワークスペース管理のメンバ変数
+    DebugWorkspaceManager workspaceManager_;
     bool isFullscreen_ = false;
     WINDOWPLACEMENT wpPrev_ = { sizeof(WINDOWPLACEMENT) };
     AspectType currentAspect_ = AspectType::Aspect16_9_Low;

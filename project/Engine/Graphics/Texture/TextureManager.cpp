@@ -42,7 +42,7 @@ void TextureManager::LoadTexture(const std::string& name, const std::string& fil
         slowLoadWarning = L"[★低速ロード] ";
     }
 
-    Log::Write(std::format(L" ├─ 【テクスチャロード完了】 {}:「{}」 | 所要時間: {:.4f}秒", 
+    Log::Write(std::format(L" ├─ 【テクスチャロード完了】 {}:「{}」 | 所要時間: {:.4f}秒",
         slowLoadWarning, ConvertString(filePath), elapsed));
 }
 

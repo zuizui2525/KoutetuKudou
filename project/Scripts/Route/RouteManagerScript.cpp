@@ -52,15 +52,7 @@ namespace {
     constexpr float kBoundaryMarginGoalZ = 20.0f; // ゴール地点奥のドラッグ許容マージン (m)
 }
 
-/// <summary>
-/// マウスドラッグ入力に基づき、手書きルートのサンプリングとゴール判定を処理します。
-/// 
-/// 【アルゴリズム】
-/// 1. 入力座標がマップ境界（X幅、Z区間）内にあるかを検証。
-/// 2. ドラッグ開始時にスタートサークル内であればルートを自動クリア（描き直し対応）。
-/// 3. 前回の記録点から一定距離（kMinPointDistance）以上離れた場合のみ新しい制御点を追加。
-/// 4. ゴールサークル（半径 kAreaRadius）内に到達した場合、終点をゴール中心にスナップして FinalizeRoute() を呼出。
-/// </summary>
+// マウスドラッグ入力の手書きサンプリング・スタート自動リセット・ゴール到達判定
 void RouteManagerScript::UpdateDrawing(const Vector3& worldIntersectPos, bool isTrigger, bool isPress) {
     if (!isPress) {
         isDrawing_ = false;
@@ -112,10 +104,7 @@ void RouteManagerScript::UpdateDrawing(const Vector3& worldIntersectPos, bool is
     }
 }
 
-/// <summary>
-/// 手書きされた生ポイント列（rawPoints_）に対して、手ブレ軽減のための多パス移動平均フィルタを適用し、
-/// Catmull-Rom スプライン曲線補間パス（pathPoints_）および等速走行用距離テーブルを構築します。
-/// </summary>
+// 移動平均フィルタ平滑化後に Catmull-Rom 補間と累積距離テーブルを構築
 void RouteManagerScript::FinalizeRoute() {
     if (rawPoints_.size() < 2) return;
 
@@ -137,10 +126,7 @@ void RouteManagerScript::FinalizeRoute() {
     BuildEqualSpacingTable();
 }
 
-/// <summary>
-/// Catmull-Rom補間された折れ線パスの各セグメント長（ユークリッド距離）を積算し、
-/// 弧長（Arc-Length）による距離テーブル（accumDistances_）を生成します。
-/// </summary>
+// 折れ線パスの各セグメント長を積算して弧長テーブルを生成
 void RouteManagerScript::BuildEqualSpacingTable() {
     accumDistances_.clear();
     accumDistances_.push_back(0.0f);
@@ -155,12 +141,7 @@ void RouteManagerScript::BuildEqualSpacingTable() {
     totalDistance_ = accum;
 }
 
-/// <summary>
-/// スタートからの累積走行距離 distance に対応する曲線上の3D座標を線形補間で算出します。
-/// 距離テーブルを二分探索/走査し、対応するセグメント区間の局所パラメータ t を求めて位置を補間します。
-/// </summary>
-/// <param name="distance">走行距離（m）</param>
-/// <returns>曲線上のワールド座標</returns>
+// 累積距離テーブルを線形走査し、該当セグメント内の線形補間で3D座標を算出
 Vector3 RouteManagerScript::GetPositionAtDistance(float distance) const {
     if (pathPoints_.empty()) return { 0.0f, 0.0f, currentAreaStartZ_ };
     if (distance <= 0.0f) return pathPoints_.front();
@@ -187,11 +168,7 @@ Vector3 RouteManagerScript::GetPositionAtDistance(float distance) const {
     };
 }
 
-/// <summary>
-/// スタートからの累積走行距離 distance における曲線の接線ベクトル（進行方向の正規化単位ベクトル）を算出します。
-/// </summary>
-/// <param name="distance">走行距離（m）</param>
-/// <returns>進行方向の単位ベクトル</returns>
+// 累積距離テーブルを線形走査し、該当セグメントの単位接線ベクトルを算出
 Vector3 RouteManagerScript::GetTangentAtDistance(float distance) const {
     if (pathPoints_.size() < 2) return { 0.0f, 0.0f, 1.0f };
 
@@ -203,7 +180,9 @@ Vector3 RouteManagerScript::GetTangentAtDistance(float distance) const {
             break;
         }
     }
-    if (idx >= pathPoints_.size() - 1) idx = pathPoints_.size() - 2;
+    if (idx >= pathPoints_.size() - 1) {
+        idx = pathPoints_.size() - 2;
+    }
 
     float dx = pathPoints_[idx + 1].x - pathPoints_[idx].x;
     float dy = pathPoints_[idx + 1].y - pathPoints_[idx].y;
@@ -215,11 +194,7 @@ Vector3 RouteManagerScript::GetTangentAtDistance(float distance) const {
     return { 0.0f, 0.0f, 1.0f };
 }
 
-/// <summary>
-/// 接線ベクトルからカメラおよび自機モデル用のオイラー角回転（Pitch, Yaw, 0.0f）を算出します。
-/// </summary>
-/// <param name="distance">走行距離（m）</param>
-/// <returns>ラジアン単位の回転角</returns>
+// 接線ベクトルからカメラ・自機用のオイラー角回転（Pitch, Yaw, 0.0f）を算出
 Vector3 RouteManagerScript::GetRotationAtDistance(float distance) const {
     Vector3 tangent = GetTangentAtDistance(distance);
     float yaw = std::atan2(tangent.x, tangent.z);

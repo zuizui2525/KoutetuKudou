@@ -44,7 +44,7 @@ void ModelObject::StopAnimation() {
     animationTime_ = kZero;
     animationLocalMatrix_ = Math::MakeIdentity();
 
-    // スケルトンを初期姿勢に戻す
+    // スケルトンの行列のみ再計算する（Joint の transform 自体は初期姿勢へ戻さない）
     if (hasSkeleton_) {
         ::Update(skeleton_);
     }
@@ -236,4 +236,3 @@ std::optional<Vector3> ModelObject::GetJointWorldPosition(const std::string& joi
 
     return Vector3{ worldMatOpt->m[3][0], worldMatOpt->m[3][1], worldMatOpt->m[3][2] };
 }
-

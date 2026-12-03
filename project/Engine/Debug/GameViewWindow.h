@@ -6,35 +6,41 @@
 #include "Engine/Debug/PopAnimation.h"
 #endif
 
+/// <summary>
+/// エディタ内のゲーム画面（Game View）ウィンドウ表示とマウス・座標変換状態を提供するクラス
+/// </summary>
 class GameViewWindow {
 public:
 #ifdef _USEIMGUI
     GameViewWindow();
     ~GameViewWindow() = default;
 
-    /// @brief フレーム開始時に可視性・フォーカス・ホバー状態をリセット（非表示ワークスペース時の残留を防止）
+    /// <summary>フレーム開始時に可視性・フォーカス・ホバー状態をリセットします（非表示ワークスペース時の残留を防止）。</summary>
     static void ResetFrameState();
 
+    /// <summary>Game View ウィンドウを描画します。</summary>
     void Draw(bool* show, bool* isVisible, const char* windowIdSuffix = nullptr);
 
-    // ポップ演出（再生・一時停止マーク等）の発火
+    /// <summary>中央ポップ演出（再生・一時停止マーク等）を発火します。</summary>
     void TriggerPopAnimation(PopAnimation::Type type) { popAnim_.Trigger(type); }
 #endif
 
-    // マウスが有効なゲーム画面領域上にあるか
+    /// <summary>マウスが有効なゲーム画面領域上にあるか判定します。</summary>
     static bool IsMouseOnGameView();
-    // ゲーム画面ウィンドウが表示中（前面タブ）かどうか
+    /// <summary>ゲーム画面ウィンドウが表示中（前面タブ）かどうかを返します。</summary>
     static bool IsGameViewVisible() { return sIsGameViewVisible_; }
-    // ゲーム画面ウィンドウがフォーカスされているかどうか
+    /// <summary>ゲーム画面ウィンドウがフォーカスされているかどうかを返します。</summary>
     static bool IsGameViewFocused() { return sIsGameViewFocused_; }
-    // ゲーム画面のサイズ
+    /// <summary>ゲーム画面の表示サイズ（ピクセル）を取得します。</summary>
     static Vector2 GetGameViewSize();
-    // ゲーム画面上のローカルマウス座標
+    /// <summary>ゲーム画面上のローカルマウス座標を取得します。</summary>
     static Vector2 GetMousePosition();
-    // ゲーム画面の左上座標
+    /// <summary>ゲーム画面の左上スクリーン座標を取得します。</summary>
     static Vector2 GetGameViewPosMin();
-    // 3Dワールド座標からゲーム画面上のスクリーン座標への変換（画面分割対応：左オフセット比率、幅比率）
-    static bool WorldToScreen(const Vector3& worldPos, const class BaseCamera* camera, Vector2& outScreenPos, float vpOffsetXRatio = 0.0f, float vpWidthRatio = 1.0f);
+    /// <summary>3Dワールド座標からゲーム画面上のスクリーン座標へ変換します（画面分割対応：左オフセット比率・幅比率）。</summary>
+    static bool WorldToScreen(
+        const Vector3& worldPos, const class BaseCamera* camera, Vector2& outScreenPos,
+        float vpOffsetXRatio = 0.0f, float vpWidthRatio = 1.0f);
 
 private:
 #ifdef _USEIMGUI

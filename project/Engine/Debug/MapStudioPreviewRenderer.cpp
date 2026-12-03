@@ -470,9 +470,13 @@ void MapStudioPreviewRenderer::RebuildGridAndBorderMeshes(const MapGrid& mapGrid
     }
 
     AddQuadBox(borderVertices, { startX, kBorderLineBoxY, kZero }, { kBorderLineThickness, kBorderLineBoxHeight, totalHeight });
-    AddQuadBox(borderVertices, { startX + totalWidth, kBorderLineBoxY, kZero }, { kBorderLineThickness, kBorderLineBoxHeight, totalHeight });
+    AddQuadBox(
+        borderVertices, { startX + totalWidth, kBorderLineBoxY, kZero },
+        { kBorderLineThickness, kBorderLineBoxHeight, totalHeight });
     AddQuadBox(startLineVertices, { kZero, kBorderLineBoxY, startZ }, { totalWidth, kBorderLineBoxHeight, kStartGoalLineThickness });
-    AddQuadBox(goalLineVertices, { kZero, kBorderLineBoxY, startZ + totalHeight }, { totalWidth, kBorderLineBoxHeight, kStartGoalLineThickness });
+    AddQuadBox(
+        goalLineVertices, { kZero, kBorderLineBoxY, startZ + totalHeight },
+        { totalWidth, kBorderLineBoxHeight, kStartGoalLineThickness });
 
     const float poleY = kCornerPoleHeight * kHalf;
     const Vector3 poleSize = { kCornerPoleSize, kCornerPoleHeight, kCornerPoleSize };
@@ -690,7 +694,11 @@ void MapStudioPreviewRenderer::Render(ID3D12GraphicsCommandList* cmdList, const 
         const float hPosY = buildingH * kHalf;
 
         previewHoverCube_->SetPosition({ hPosX, hPosY, hPosZ });
-        previewHoverCube_->SetScale({ tileSize * kPreviewHoverScaleBoost, buildingH * kPreviewHoverScaleBoost, tileSize * kPreviewHoverScaleBoost });
+        previewHoverCube_->SetScale({
+            tileSize * kPreviewHoverScaleBoost,
+            buildingH * kPreviewHoverScaleBoost,
+            tileSize * kPreviewHoverScaleBoost
+        });
         previewHoverCube_->SetRotate(kZeroVec3);
         previewHoverCube_->GetMaterialData()->color = (ctx.activeTool == StudioTool::BuildingPlace)
             ? kHoverBuildColor

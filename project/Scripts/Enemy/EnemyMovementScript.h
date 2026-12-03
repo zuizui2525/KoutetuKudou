@@ -8,8 +8,8 @@ class EnemyHealthScript;
 class GameObject;
 
 /// <summary>
-/// 敵キャラクターの4アーキタイプ移動（ParallelChaser / Ambush / FlyBy / RushSurround）、
-/// 頭上飛び越えジャンプ、扇状3アタックゾーン空中跳躍、壁回避・押し戻し、速度キャップ、
+/// 敵キャラクターの6アーキタイプ移動（ParallelChaser / Ambush / FlyBy / RushSurround / HeavyPursuer / Bomber）、
+/// 頭上飛び越えジャンプ、扇状3アタックゾーン空中跳躍、BFS壁迂回・押し戻し、速度キャップ、
 /// および敵同士の重なり分離（Boids Separation）を担当するスクリプト
 /// </summary>
 class EnemyMovementScript : public ScriptComponent {
@@ -44,13 +44,24 @@ public:
         int aiStateValue,
         float airbornePulseTimer);
 
+    /// <summary>
+    /// 現在の移動アーキタイプ種別を取得します。
+    /// </summary>
     EnemyType GetEnemyType() const { return enemyType_; }
+
+    /// <summary>
+    /// 移動アーキタイプ種別を設定します。
+    /// </summary>
     void SetEnemyType(EnemyType type) { enemyType_ = type; }
 
     /// <summary>
-    /// RushSurround型（360度包囲型）の包囲方位角（rad）および旋回方向を設定します。
+    /// RushSurround型（360度包囲型）の初期包囲方位角（rad）を設定します。
     /// </summary>
     void SetSurroundAngle(float angleRad) { surroundAngle_ = angleRad; }
+
+    /// <summary>
+    /// RushSurround型（360度包囲型）の旋回方向（正: 時計回り / 負: 反時計回り）を設定します。
+    /// </summary>
     void SetSurroundStrafeDir(float dirSign) { surroundStrafeDir_ = (dirSign >= 0.0f) ? kPositiveSide : kNegativeSide; }
 
     /// <summary>
@@ -74,12 +85,12 @@ public:
     bool IsAtDownGroundHeight(float currentY) const;
 
     /// <summary>
-    /// 個体サイズ（通常敵／重装敵）に応じた標準接地高さを取得します。
+    /// 個体種別（通常敵／俊足敵／ボマー敵／重装敵）に応じた標準接地高さを取得します。
     /// </summary>
     float GetTargetGroundY() const;
 
     /// <summary>
-    /// 個体サイズ（通常敵／重装敵）に応じたダウン時接地高さを取得します。
+    /// 個体種別（通常敵／俊足敵／ボマー敵／重装敵）に応じたダウン時接地高さを取得します。
     /// </summary>
     float GetTargetDownGroundY() const;
 
@@ -185,8 +196,6 @@ private:
     static constexpr float kHeavyPursuerSpeed = 0.045f;
     static constexpr float kHeavyChargeSpeedMultiplier = 0.45f;
     static constexpr float kHeavyMinKeepDistance = 10.0f; // 大型機体が画面を圧迫しない適正追跡距離 (m)
-    static constexpr float kHeavyWallProbeDist = 1.4f;
-    static constexpr float kHeavyWallSlideFactor = 0.85f;
     static constexpr float kHeavyMarchBobFreq = 0.14f;
     static constexpr float kHeavyMarchBobAmp = 0.06f;
 

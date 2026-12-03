@@ -95,7 +95,7 @@ void DissolvePass::Initialize(ID3D12Device* device) {
     desc.PS = shaderProgram_.GetPS();
 
     BlendStateBuilder blendBuilder;
-    blendBuilder.SetBlendMode(kBlendModeNone);
+    blendBuilder.SetBlendMode(BlendMode::None);
     desc.BlendState = blendBuilder.Build();
 
     RasterizerStateBuilder rsb;
@@ -144,7 +144,7 @@ void DissolvePass::ImGuiControl() {
     if (ImGui::TreeNode("Dissolve")) {
         ImGui::SliderFloat("Threshold", &paramsData_->threshold, kMinThreshold, kMaxThreshold);
         ImGui::SliderFloat("Edge Width", &paramsData_->edgeWidth, kMinEdgeWidth, kMaxEdgeWidth);
-        
+
         float colorArr[3] = { paramsData_->edgeColor.x, paramsData_->edgeColor.y, paramsData_->edgeColor.z };
         if (ImGui::ColorEdit3("Edge Color", colorArr)) {
             paramsData_->edgeColor = { colorArr[0], colorArr[1], colorArr[2] };

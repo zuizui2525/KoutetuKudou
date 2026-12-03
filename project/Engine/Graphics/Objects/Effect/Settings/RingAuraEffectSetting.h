@@ -1,7 +1,10 @@
 #pragma once
 #include "EffectSetting.h"
+#include <numbers>
 
-// Ring(FlatRing)を使ったオーラ/衝撃波エフェクトの設定
+/// <summary>
+/// Ring（FlatRing）を使ったオーラ／衝撃波エフェクトの設定
+/// </summary>
 struct RingAuraEffectSetting : public EffectSetting {
     RingAuraEffectSetting() {
         name = "RingAura";
@@ -21,9 +24,10 @@ struct RingAuraEffectSetting : public EffectSetting {
         scaleEndMin = { 5.0f, 5.0f, 5.0f };
         scaleEndMax = { 6.0f, 6.0f, 6.0f };
 
-        // 床に水平に置くためにX軸で90度(1.5708ラジアン)回転させる
-        rotationMin = { 1.5708f, 0.0f, 0.0f };
-        rotationMax = { 1.5708f, 0.0f, 0.0f };
+        // 床に水平に置くためにX軸で90度（π/2ラジアン）回転させる
+        constexpr float kHalfPi = std::numbers::pi_v<float> * 0.5f;
+        rotationMin = { kHalfPi, 0.0f, 0.0f };
+        rotationMax = { kHalfPi, 0.0f, 0.0f };
 
         // 色（青っぽく光る）
         colorStartMin = { 0.2f, 0.8f, 1.0f, 1.0f };

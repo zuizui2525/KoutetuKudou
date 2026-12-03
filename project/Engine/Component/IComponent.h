@@ -46,15 +46,23 @@ public:
     virtual std::string GetComponentTypeName() const = 0;
 
     /// <summary>
-    /// 有効・無効状態の取得・設定
+    /// このコンポーネントが有効状態であるかを取得します。
     /// </summary>
     bool IsActive() const { return isActive_; }
+
+    /// <summary>
+    /// このコンポーネントの有効・無効状態を設定します。
+    /// </summary>
     void SetActive(bool active) { isActive_ = active; }
 
     /// <summary>
-    /// オーナー（所属するGameObject）の取得・設定
+    /// このコンポーネントが所属する親 GameObject を設定します。
     /// </summary>
     void SetOwner(GameObject* owner) { owner_ = owner; }
+
+    /// <summary>
+    /// このコンポーネントが所属する親 GameObject を取得します。
+    /// </summary>
     GameObject* GetOwner() const { return owner_; }
 
 protected:

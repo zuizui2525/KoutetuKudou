@@ -84,8 +84,12 @@ Input::Input() {
 }
 
 Input::~Input() {
-    if (keyboard_) keyboard_->Unacquire();
-    if (mouse_) mouse_->Unacquire();
+    if (keyboard_) {
+        keyboard_->Unacquire();
+    }
+    if (mouse_) {
+        mouse_->Unacquire();
+    }
 }
 
 void Input::Initialize() {
@@ -149,7 +153,6 @@ void Input::Update() {
         // マウスの状態を取得
         mouse_->GetDeviceState(sizeof(mouseState_), &mouseState_);
     }
-
 
 }
 

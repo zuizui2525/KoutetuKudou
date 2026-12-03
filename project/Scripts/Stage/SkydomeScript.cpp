@@ -2,16 +2,22 @@
 #include "Engine/Graphics/Objects/3d/Skydome/Skydome.h"
 #include "Engine/Component/ScriptRegistry.h"
 #ifdef _USEIMGUI
-#include "externals/imgui/imgui.h"
+#include <imgui.h>
 #endif
+
+REGISTER_SCRIPT(SkydomeScript)
 
 namespace {
     constexpr size_t kKeyBufferSize = 128;
     const std::string kDefaultModelKey = "skydome";
     const std::string kDefaultTextureKey = "skydome";
+    constexpr float kRotSpeedDragStep = 0.0001f;
+    constexpr float kRotSpeedMin = -0.1f;
+    constexpr float kRotSpeedMax = 0.1f;
+    constexpr float kScaleDragStep = 10.0f;
+    constexpr float kScaleMin = 10.0f;
+    constexpr float kScaleMax = 10000.0f;
 }
-
-REGISTER_SCRIPT(SkydomeScript);
 
 SkydomeScript::SkydomeScript()
     : ScriptComponent("SkydomeScript")
@@ -93,7 +99,7 @@ void SkydomeScript::OnInspectorGUI() {
         SetTextureKey(texBuf);
     }
 
-    if (ImGui::DragFloat("自転速度###RotSpeed", &rotationSpeed_, 0.0001f, -0.1f, 0.1f, "%.5f")) {
+    if (ImGui::DragFloat("自転速度###RotSpeed", &rotationSpeed_, kRotSpeedDragStep, kRotSpeedMin, kRotSpeedMax, "%.5f")) {
         SetRotationSpeed(rotationSpeed_);
     }
 
@@ -103,7 +109,7 @@ void SkydomeScript::OnInspectorGUI() {
 
     if (skydome_) {
         Vector3 scale = skydome_->GetScale();
-        if (ImGui::DragFloat3("スケール###Scale", &scale.x, 10.0f, 10.0f, 10000.0f)) {
+        if (ImGui::DragFloat3("スケール###Scale", &scale.x, kScaleDragStep, kScaleMin, kScaleMax)) {
             skydome_->SetScale(scale);
         }
     }

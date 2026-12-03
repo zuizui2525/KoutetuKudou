@@ -51,4 +51,3 @@ void EffectFactory::RegisterAllEffects() {
     effectMgr->RegisterEffect(WaterDropEffectSetting());
     effectMgr->RegisterEffect(BulletTrailEffectSetting());
 }
-

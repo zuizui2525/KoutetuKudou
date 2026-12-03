@@ -45,8 +45,6 @@ namespace {
     constexpr float kScriptAccentBarWidth = 2.5f;
     constexpr ImVec4 kScriptAccentBar = { 0.28f, 0.45f, 0.65f, 0.85f }; // スクリプト用控えめなスレートブルー
 
-
-
     void SyncGPUForDeletion() {
         if (auto engine = EngineResource::GetEngine()) {
             if (auto dxCommon = engine->GetDxCommon()) {

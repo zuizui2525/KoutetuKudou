@@ -8,42 +8,53 @@
 
 class GPUParticleObject;
 
+/// <summary>
+/// CPU／GPUパーティクルエフェクトの登録・再生・更新・描画を統括するシングルトンマネージャークラス
+/// </summary>
 class EffectManager {
 public:
+    /// <summary>EffectManager のシングルトンインスタンスを取得します。</summary>
     static EffectManager* GetInstance();
 
+    /// <summary>GPUパーティクルを生成し、標準エフェクトを登録して初期化します。</summary>
     void Initialize();
+    /// <summary>登録エフェクトとGPUパーティクルを解放します。</summary>
     void Finalize();
+    /// <summary>全エフェクトの更新処理を実行します。</summary>
     void Update();
-    void UpdateMatrices(); // ポーズ中の行列再計算用
+    /// <summary>ポーズ中の行列再計算のみを実行します。</summary>
+    void UpdateMatrices();
+    /// <summary>登録順に全エフェクトを描画します。</summary>
     void Draw();
 
+    /// <summary>エフェクト一覧・テスト再生用のImGuiコントロールを描画します。</summary>
     void ImGuiControl(const std::string& name);
 
-    // --- ウィンドウ表示制御 ---
+    /// <summary>エフェクト一覧ウィンドウの表示フラグポインタを取得します。</summary>
     static bool* GetShowListWindowPtr() { return &showListWindow_; }
+    /// <summary>エフェクト一覧ウィンドウが開いているかを返します。</summary>
     static bool IsListWindowOpen() { return showListWindow_; }
+    /// <summary>エフェクト一覧ウィンドウの開閉状態を設定します。</summary>
     static void SetListWindowOpen(bool open) { showListWindow_ = open; }
 
-    // エフェクト設定の登録
+    /// <summary>エフェクト設定を登録し、対応するパーティクルオブジェクトを生成します。</summary>
     void RegisterEffect(const EffectSetting& setting);
 
-    // --- 新しい再生API ---
-    
-    // 2Dエフェクト再生
+    /// <summary>登録済みエフェクトを2D空間で再生します。</summary>
     void PlayEffect2D(const std::string& name, const EffectPlayParam& param);
 
-    // 3Dエフェクト再生
+    /// <summary>登録済みエフェクトを3D空間で再生します。</summary>
     void PlayEffect3D(const std::string& name, const EffectPlayParam& param);
 
-    // 登録済みのエフェクトオブジェクトを取得する
+    /// <summary>登録済みのエフェクトオブジェクトを取得します（未登録時は nullptr）。</summary>
     BaseParticleObject* GetEffect(const std::string& name);
 
-    // エミッターの停止
+    /// <summary>指定エフェクトのエミッター発生を停止します。</summary>
     void StopEffect(const std::string& name);
 
-    // --- GPUパーティクル専用API ---
+    /// <summary>指定座標・粒子数でGPUパーティクルエフェクトを再生します。</summary>
     void PlayGPUEffect(const Vector3& position, uint32_t count = 1000);
+    /// <summary>共有GPUパーティクルオブジェクトを取得します。</summary>
     GPUParticleObject* GetGPUParticle() { return gpuParticle_.get(); }
 
 private:

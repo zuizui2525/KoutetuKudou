@@ -1,4 +1,4 @@
-﻿#include "Engine/Graphics/PSO/DepthStencilState/DepthStencilStateBuilder.h"
+#include "Engine/Graphics/PSO/DepthStencilState/DepthStencilStateBuilder.h"
 
 DepthStencilStateBuilder::DepthStencilStateBuilder() {
     // ゼロクリア

@@ -9,8 +9,8 @@ class EnemySpawnPointScript;
 class GameObject;
 
 /// <summary>
-/// シーン上に配置された敵スポーン地点（EnemySpawnPointScript）および拘束トラップの一括統括、
-/// 走行中の出現判定、ステージプリセット生成、およびプレビュー敵管理を実行するランタイム管理スクリプト。
+/// シーン上に配置された敵スポーン地点（EnemySpawnPointScript）の一括統括と
+/// 走行中の出現判定を実行するランタイム管理スクリプト。
 /// （エディタ上のステージギミック配置・編集は Map Studio が担当）
 /// </summary>
 class EnemySpawnManagerScript : public ScriptComponent {
@@ -29,9 +29,13 @@ public:
     void ResetSpawns(float startZ = 0.0f);
 
     /// <summary>
-    /// 現在進行中のエリア番号（0〜3）を設定・取得します。
+    /// 現在進行中のエリア番号（0〜3）を設定します。
     /// </summary>
     void SetCurrentArea(int areaIndex) { currentArea_ = areaIndex; }
+
+    /// <summary>
+    /// 現在進行中のエリア番号（0〜3）を取得します。
+    /// </summary>
     int GetCurrentArea() const { return currentArea_; }
 
     /// <summary>
@@ -45,40 +49,13 @@ public:
     const std::vector<EnemySpawnPointScript*>& GetCachedSpawnPoints() const { return cachedSpawnPoints_; }
 
     /// <summary>
-    /// 指定エリア・座標に新しい敵スポーン地点 GameObject を生成し、シーンへ登録します。
-    /// </summary>
-    GameObject* CreateSpawnPoint(const Vector3& spawnPos, int areaIndex, bool isBoss = false);
-
-    /// <summary>
-    /// 指定エリア・座標に新しい拘束停止円トラップ GameObject（RestraintTrapScript ＋ RestraintRushSpawnerScript）を生成し、シーンへ登録します。
-    /// </summary>
-    GameObject* CreateRestraintTrap(
-        const Vector3& spawnPos,
-        int areaIndex,
-        float trapRadius = kDefaultTrapRadius,
-        bool enableRush = true,
-        int rushEnemyCount = kDefaultTrapRushCount,
-        const std::string& customName = "");
-
-    /// <summary>
-    /// シーン上の配置済みスポーン地点に基づいて、テスト用の敵を一括生成します。
-    /// </summary>
-    void PreviewAllSpawns();
-
-    /// <summary>
-    /// テスト生成された敵プレビューオブジェクトを一括消去します。
-    /// </summary>
-    void ClearPreviewEnemies();
-
-    /// <summary>
-    /// ステージ1（全4エリア: Area 0〜3）用の仮敵配置および拘束トラッププリセットを一括構築します。
-    /// </summary>
-    void SetupStage1Preset();
-
-    /// <summary>
     /// 全スポーン地点のハザードゾーン可視化を一括で有効/無効化します。
     /// </summary>
     void SetAllHazardZonesVisible(bool visible);
+
+    /// <summary>
+    /// 全スポーン地点のハザードゾーン一括可視化が有効であるかを取得します。
+    /// </summary>
     bool IsAllHazardZonesVisible() const { return showAllHazardZones_; }
 
 private:
@@ -86,7 +63,6 @@ private:
     void CheckPeriodicFallback(const Vector3& playerPos);
 
 private:
-    static constexpr int kAreaCount = 4;
     static constexpr float kDefaultSpawnIntervalZ = 30.0f;
     static constexpr float kSpawnOffsetBack = -10.0f;
     static constexpr float kSpawnOffsetSide = 10.0f;

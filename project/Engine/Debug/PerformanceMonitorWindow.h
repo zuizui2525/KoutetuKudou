@@ -1,12 +1,16 @@
-#ifdef _USEIMGUI
 #pragma once
+#ifdef _USEIMGUI
 #include <chrono>
 
+/// <summary>
+/// FPS・フレーム時間・メモリ使用量の履歴をグラフ表示するパフォーマンスモニターウィンドウ
+/// </summary>
 class PerformanceMonitorWindow {
 public:
     PerformanceMonitorWindow();
     ~PerformanceMonitorWindow() = default;
 
+    /// <summary>パフォーマンスモニターウィンドウを描画します。</summary>
     void Draw(bool* show, const char* windowIdSuffix = nullptr);
 
 private:

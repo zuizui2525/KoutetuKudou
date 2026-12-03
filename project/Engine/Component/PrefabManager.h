@@ -12,6 +12,9 @@ class GameObject;
 /// </summary>
 class PrefabManager {
 public:
+    /// <summary>
+    /// PrefabManager のシングルトンインスタンスを取得します。
+    /// </summary>
     static PrefabManager& GetInstance();
 
     /// <summary>
@@ -28,7 +31,7 @@ public:
     /// </summary>
     /// <param name="prefabNameOrPath">プレハブ名またはファイルパス</param>
     /// <param name="position">初期配置座標</param>
-    /// <param name="rotation">初期回転角（度またはラジアン）</param>
+    /// <param name="rotation">初期回転角（ラジアン）</param>
     /// <returns>生成された GameObject インスタンス（失敗時は nullptr）</returns>
     std::unique_ptr<GameObject> Instantiate(
         const std::string& prefabNameOrPath,

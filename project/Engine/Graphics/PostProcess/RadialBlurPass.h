@@ -19,14 +19,16 @@ public:
     bool IsActive() const override { return isActive_; }
     void SetActive(bool active) override { isActive_ = active; }
 
-    // パラメータアクセサ
+    /// <summary>ラジアルブラーの中心UV座標およびブラー幅を設定します。</summary>
     void SetParams(const Vector2& center, float blurWidth) {
         if (paramsData_) {
             paramsData_->center = center;
             paramsData_->blurWidth = blurWidth;
         }
     }
+    /// <summary>現在のラジアルブラー中心UV座標を取得します。</summary>
     Vector2 GetCenter() const { return paramsData_ ? paramsData_->center : Vector2{0.5f, 0.5f}; }
+    /// <summary>現在のラジアルブラー幅を取得します。</summary>
     float GetBlurWidth() const { return paramsData_ ? paramsData_->blurWidth : 0.0f; }
 
 private:

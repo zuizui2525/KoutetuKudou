@@ -5,6 +5,9 @@
 #include <vector>
 #include <d3d12.h>
 
+/// <summary>
+/// resources および Scripts ディレクトリ内のアセットを閲覧・複製・削除できるコンテンツブラウザウィンドウ
+/// </summary>
 class ContentBrowserWindow {
 public:
     ContentBrowserWindow();

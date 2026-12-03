@@ -6,7 +6,8 @@
 class Skybox;
 
 /// <summary>
-/// Titleシーン専用の進行管理・演出ディレクタースクリプト
+/// Titleシーン専用のディレクタースクリプト。
+/// 輪郭線・ビネットのポストプロセス有効化、背景 Skybox の描画、および SPACE／クリックによる本編遷移を管理します。
 /// </summary>
 class TitleDirectorScript : public ScriptComponent {
 public:

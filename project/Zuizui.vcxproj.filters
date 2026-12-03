@@ -16,8 +16,8 @@
   <ItemGroup>
     <ClCompile Include="App\App.cpp" />
     <ClCompile Include="App\Load\ResourceLoader.cpp" />
-    <ClCompile Include="App\\Scene\\Core\\SceneManager.cpp" />
-    <ClCompile Include="App\\Scene\\Core\\SceneFactory.cpp" />
+    <ClCompile Include="App\Scene\Core\SceneManager.cpp" />
+    <ClCompile Include="App\Scene\Core\SceneFactory.cpp" />
     <ClCompile Include="App\Scene\Core\SceneSerializer.cpp" />
     <ClCompile Include="App\Scene\Core\SceneMemoryCache.cpp" />
     <ClCompile Include="App\Scene\Core\SceneTransitionManager.cpp" />
@@ -26,30 +26,31 @@
     <ClCompile Include="Engine\Base\Utils\DxUtils.cpp" />
     <ClCompile Include="Engine\Base\Utils\StringUtility.cpp" />
     <ClCompile Include="Engine\Base\Utils\DumpExporter.cpp" />
-    <ClCompile Include="Engine\\Graphics\\Objects\\Camera\\Manager\CameraManager.cpp" />
-    <ClCompile Include="Engine\\Graphics\\Objects\\Camera\\Base\BaseCamera.cpp" />
-    <ClCompile Include="Engine\\Graphics\\Objects\\Light\\Manager\LightManager.cpp" />
-    <ClCompile Include="Engine\\Graphics\\Objects\\Light\\Spot\SpotLight.cpp" />
-    <ClCompile Include="Engine\\Graphics\\Objects\\Light\\Point\PointLight.cpp" />
+    <ClCompile Include="Engine\Graphics\Objects\Camera\Manager\CameraManager.cpp" />
+    <ClCompile Include="Engine\Graphics\Objects\Camera\Base\BaseCamera.cpp" />
+    <ClCompile Include="Engine\Graphics\Objects\Light\Manager\LightManager.cpp" />
+    <ClCompile Include="Engine\Graphics\Objects\Light\Spot\SpotLight.cpp" />
+    <ClCompile Include="Engine\Graphics\Objects\Light\Point\PointLight.cpp" />
     <ClCompile Include="Engine\Base\BaseResource.cpp" />
     <ClCompile Include="Engine\Base\DeferredRelease\DeferredReleaseManager.cpp" />
     <ClCompile Include="Engine\Graphics\Objects\3d\Model\ModelLoader.cpp" />
     <ClCompile Include="Engine\Graphics\Animation\Animation.cpp" />
     <ClCompile Include="Engine\Graphics\Animation\Skeleton.cpp" />
+    <ClCompile Include="Engine\Graphics\Animation\SkinCluster.cpp" />
     <ClCompile Include="Engine\Graphics\PSO\Shader\ShaderCompiler.cpp" />
     <ClCompile Include="Engine\Math\Collision\Collision.cpp" />
     <ClCompile Include="main.cpp" />
     <ClCompile Include="Engine\Graphics\Objects\Effect\Manager\EffectManager.cpp" />
-    <ClCompile Include="Engine\\Graphics\\PSO\\Manager\PSOManager.cpp" />
-    <ClCompile Include="Engine\\Graphics\\PSO\\Preset\PSOPreset.cpp" />
-    <ClCompile Include="Engine\\Graphics\\PSO\\DepthStencilState\DepthStencilStateBuilder.cpp" />
-    <ClCompile Include="Engine\\Graphics\\PSO\\RasterizerState\RasterizerStateBuilder.cpp" />
-    <ClCompile Include="Engine\\Graphics\\PSO\\BlendState\BlendStateBuilder.cpp" />
-    <ClCompile Include="Engine\\Graphics\\PSO\\InputLayout\InputLayoutBuilder.cpp" />
-    <ClCompile Include="Engine\\Graphics\\PSO\\RootSignature\RootSignatureBuilder.cpp" />
-    <ClCompile Include="Engine\\Graphics\\Objects\\Light\\Directional\DirectionalLight.cpp" />
+    <ClCompile Include="Engine\Graphics\PSO\Manager\PSOManager.cpp" />
+    <ClCompile Include="Engine\Graphics\PSO\Preset\PSOPreset.cpp" />
+    <ClCompile Include="Engine\Graphics\PSO\DepthStencilState\DepthStencilStateBuilder.cpp" />
+    <ClCompile Include="Engine\Graphics\PSO\RasterizerState\RasterizerStateBuilder.cpp" />
+    <ClCompile Include="Engine\Graphics\PSO\BlendState\BlendStateBuilder.cpp" />
+    <ClCompile Include="Engine\Graphics\PSO\InputLayout\InputLayoutBuilder.cpp" />
+    <ClCompile Include="Engine\Graphics\PSO\RootSignature\RootSignatureBuilder.cpp" />
+    <ClCompile Include="Engine\Graphics\Objects\Light\Directional\DirectionalLight.cpp" />
     <ClCompile Include="Engine\Audio\Audio.cpp" />
-    <ClCompile Include="Engine\\Graphics\\Objects\\Camera\\Debug\DebugCamera.cpp" />
+    <ClCompile Include="Engine\Graphics\Objects\Camera\Debug\DebugCamera.cpp" />
     <ClCompile Include="Engine\Base\DxCommon\DxCommon.cpp" />
     <ClCompile Include="externals\imgui\ImGuizmo.cpp" />
     <ClCompile Include="externals\imgui\imgui.cpp" />
@@ -79,6 +80,7 @@
     <ClCompile Include="Engine\Component\Components\TextRenderer3DComponent.cpp" />
     <ClCompile Include="Engine\Component\ScriptComponent.cpp" />
     <ClCompile Include="Engine\Component\ScriptRegistry.cpp" />
+    <ClCompile Include="Engine\Component\GameObjectSerializer.cpp" />
     <ClCompile Include="Engine\Component\PrefabManager.cpp" />
     <ClCompile Include="Engine\Graphics\Text\TextTextureGenerator.cpp" />
     <ClCompile Include="Engine\Graphics\Text\TextShapeSampler.cpp" />
@@ -93,7 +95,9 @@
     <ClCompile Include="Engine\Graphics\Objects\2d\Line\Line2DObject.cpp" />
     <ClCompile Include="Engine\Graphics\Objects\3d\Triangle\TriangleObject.cpp" />
     <ClCompile Include="Engine\Graphics\Objects\3d\Drawer\Object3DDrawer.cpp" />
-    <ClCompile Include="Engine\\Graphics\\PSO\\Shader\ShaderProgram.cpp" />
+    <ClCompile Include="Engine\Graphics\PSO\Shader\ShaderProgram.cpp" />
+    <ClCompile Include="Engine\Graphics\PSO\Compute\ComputePipeline.cpp" />
+    <ClCompile Include="Engine\Graphics\Objects\Effect\GPU\GPUParticleObject.cpp" />
     <ClCompile Include="Engine\Base\WindowApp\WindowApp.cpp" />
     <ClCompile Include="Engine\Graphics\Objects\3d\Model\ModelManager.cpp" />
     <ClCompile Include="Engine\Graphics\Texture\Texture.cpp" />
@@ -116,6 +120,12 @@
     <ClCompile Include="Engine\Debug\DebugEditor.cpp">
       <Filter>Engine</Filter>
     </ClCompile>
+    <ClCompile Include="Engine\Debug\DebugHierarchyPanel.cpp">
+      <Filter>Engine</Filter>
+    </ClCompile>
+    <ClCompile Include="Engine\Debug\DebugWorkspaceManager.cpp">
+      <Filter>Engine</Filter>
+    </ClCompile>
     <ClCompile Include="Engine\Debug\PerformanceReporter\PerformanceReporter.cpp">
       <Filter>Engine</Filter>
     </ClCompile>
@@ -128,10 +138,19 @@
     <ClCompile Include="Engine\Debug\PerformanceMonitorWindow.cpp">
       <Filter>Engine</Filter>
     </ClCompile>
-    <ClCompile Include="Engine\Debug\SceneManagerWindow.cpp">
+    <ClCompile Include="Engine\Debug\EditorNotification.cpp">
       <Filter>Engine</Filter>
     </ClCompile>
-    <ClCompile Include="Engine\Debug\ReplaySystem.cpp">
+    <ClCompile Include="Engine\Component\Components\BlinkComponent.cpp">
+      <Filter>Engine</Filter>
+    </ClCompile>
+    <ClCompile Include="Engine\Component\Components\CameraOrbitComponent.cpp">
+      <Filter>Engine</Filter>
+    </ClCompile>
+    <ClCompile Include="Engine\Component\Components\RotatorComponent.cpp">
+      <Filter>Engine</Filter>
+    </ClCompile>
+    <ClCompile Include="Engine\Component\Components\SinOscillatorComponent.cpp">
       <Filter>Engine</Filter>
     </ClCompile>
     <ClCompile Include="Engine\Debug\IGameObject.cpp">
@@ -174,6 +193,15 @@
       <Filter>Scripts\Director</Filter>
     </ClCompile>
     <ClCompile Include="Scripts\Director\DrawRouteHudScript.cpp">
+      <Filter>Scripts\Director</Filter>
+    </ClCompile>
+    <ClCompile Include="Scripts\Director\DrawRouteMinimapView.cpp">
+      <Filter>Scripts\Director</Filter>
+    </ClCompile>
+    <ClCompile Include="Scripts\Director\DrawRouteOverheadTagRenderer.cpp">
+      <Filter>Scripts\Director</Filter>
+    </ClCompile>
+    <ClCompile Include="Scripts\Director\DrawRouteSymbolRenderer.cpp">
       <Filter>Scripts\Director</Filter>
     </ClCompile>
     <ClCompile Include="Scripts\Director\CountdownDirectorScript.cpp">
@@ -325,10 +353,10 @@
   <ItemGroup>
     <ClInclude Include="App\App.h" />
     <ClInclude Include="App\Load\ResourceLoader.h" />
-    <ClInclude Include="App\\Scene\\Core\\AbstractSceneFactory.h" />
-    <ClInclude Include="App\\Scene\\Core\\IScene.h" />
-    <ClInclude Include="App\\Scene\\Core\\SceneManager.h" />
-    <ClInclude Include="App\\Scene\\Core\\SceneFactory.h" />
+    <ClInclude Include="App\Scene\Core\AbstractSceneFactory.h" />
+    <ClInclude Include="App\Scene\Core\IScene.h" />
+    <ClInclude Include="App\Scene\Core\SceneManager.h" />
+    <ClInclude Include="App\Scene\Core\SceneFactory.h" />
     <ClInclude Include="App\Scene\Core\SceneSerializer.h" />
     <ClInclude Include="App\Scene\Core\SceneMemoryCache.h" />
     <ClInclude Include="App\Scene\Core\SceneTransitionConfig.h" />
@@ -340,16 +368,17 @@
     <ClInclude Include="Engine\Base\Utils\StringUtility.h" />
     <ClInclude Include="Engine\Base\Utils\UUIDUtility.h" />
     <ClInclude Include="Engine\Base\Utils\DumpExporter.h" />
-    <ClInclude Include="Engine\\Graphics\\Objects\\Camera\\Manager\CameraManager.h" />
-    <ClInclude Include="Engine\\Graphics\\Objects\\Camera\\Base\BaseCamera.h" />
-    <ClInclude Include="Engine\\Graphics\\Objects\\Light\\Manager\LightManager.h" />
-    <ClInclude Include="Engine\\Graphics\\Objects\\Light\\Spot\SpotLight.h" />
-    <ClInclude Include="Engine\\Graphics\\Objects\\Light\\Point\PointLight.h" />
+    <ClInclude Include="Engine\Graphics\Objects\Camera\Manager\CameraManager.h" />
+    <ClInclude Include="Engine\Graphics\Objects\Camera\Base\BaseCamera.h" />
+    <ClInclude Include="Engine\Graphics\Objects\Light\Manager\LightManager.h" />
+    <ClInclude Include="Engine\Graphics\Objects\Light\Spot\SpotLight.h" />
+    <ClInclude Include="Engine\Graphics\Objects\Light\Point\PointLight.h" />
     <ClInclude Include="Engine\Base\BaseResource.h" />
     <ClInclude Include="Engine\Base\DeferredRelease\DeferredReleaseManager.h" />
     <ClInclude Include="Engine\Graphics\Objects\3d\Model\ModelLoader.h" />
     <ClInclude Include="Engine\Graphics\Animation\Animation.h" />
     <ClInclude Include="Engine\Graphics\Animation\Skeleton.h" />
+    <ClInclude Include="Engine\Graphics\Animation\SkinCluster.h" />
     <ClInclude Include="Engine\Graphics\PSO\Shader\ShaderCompiler.h" />
     <ClInclude Include="Engine\Math\Collision\Collision.h" />
     <ClInclude Include="Engine\Graphics\Objects\Effect\Manager\EffectManager.h" />
@@ -360,16 +389,16 @@
     <ClInclude Include="Engine\Debug\ParticleStudioWindow.h">
       <Filter>Engine</Filter>
     </ClInclude>
-    <ClInclude Include="Engine\\Graphics\\PSO\\Manager\PSOManager.h" />
-    <ClInclude Include="Engine\\Graphics\\PSO\\Preset\PSOPreset.h" />
-    <ClInclude Include="Engine\\Graphics\\PSO\\DepthStencilState\DepthStencilStateBuilder.h" />
-    <ClInclude Include="Engine\\Graphics\\PSO\\RasterizerState\RasterizerStateBuilder.h" />
-    <ClInclude Include="Engine\\Graphics\\PSO\\BlendState\BlendStateBuilder.h" />
-    <ClInclude Include="Engine\\Graphics\\PSO\\InputLayout\InputLayoutBuilder.h" />
-    <ClInclude Include="Engine\\Graphics\\PSO\\RootSignature\RootSignatureBuilder.h" />
-    <ClInclude Include="Engine\\Graphics\\Objects\\Light\\Directional\DirectionalLight.h" />
+    <ClInclude Include="Engine\Graphics\PSO\Manager\PSOManager.h" />
+    <ClInclude Include="Engine\Graphics\PSO\Preset\PSOPreset.h" />
+    <ClInclude Include="Engine\Graphics\PSO\DepthStencilState\DepthStencilStateBuilder.h" />
+    <ClInclude Include="Engine\Graphics\PSO\RasterizerState\RasterizerStateBuilder.h" />
+    <ClInclude Include="Engine\Graphics\PSO\BlendState\BlendStateBuilder.h" />
+    <ClInclude Include="Engine\Graphics\PSO\InputLayout\InputLayoutBuilder.h" />
+    <ClInclude Include="Engine\Graphics\PSO\RootSignature\RootSignatureBuilder.h" />
+    <ClInclude Include="Engine\Graphics\Objects\Light\Directional\DirectionalLight.h" />
     <ClInclude Include="Engine\Audio\Audio.h" />
-    <ClInclude Include="Engine\\Graphics\\Objects\\Camera\\Debug\DebugCamera.h" />
+    <ClInclude Include="Engine\Graphics\Objects\Camera\Debug\DebugCamera.h" />
     <ClInclude Include="Engine\Base\DxCommon\DxCommon.h" />
     <ClInclude Include="Engine\Audio\AudioStructs.h" />
     <ClInclude Include="Engine\Math\Collision\CollisionStructs.h" />
@@ -402,6 +431,7 @@
     <ClInclude Include="Engine\Component\Components\TextRenderer3DComponent.h" />
     <ClInclude Include="Engine\Component\ScriptComponent.h" />
     <ClInclude Include="Engine\Component\ScriptRegistry.h" />
+    <ClInclude Include="Engine\Component\GameObjectSerializer.h" />
     <ClInclude Include="Engine\Component\PrefabManager.h" />
     <ClInclude Include="Engine\Graphics\Text\TextTextureGenerator.h" />
     <ClInclude Include="Engine\Graphics\Text\TextShapeSampler.h" />
@@ -416,7 +446,9 @@
     <ClInclude Include="Engine\Graphics\Objects\2d\Circle\Circle2DObject.h" />
     <ClInclude Include="Engine\Graphics\Objects\2d\Ring\Ring2DObject.h" />
     <ClInclude Include="Engine\Graphics\Objects\2d\Line\Line2DObject.h" />
-    <ClInclude Include="Engine\\Graphics\\PSO\\Shader\ShaderProgram.h" />
+    <ClInclude Include="Engine\Graphics\PSO\Shader\ShaderProgram.h" />
+    <ClInclude Include="Engine\Graphics\PSO\Compute\ComputePipeline.h" />
+    <ClInclude Include="Engine\Graphics\Objects\Effect\GPU\GPUParticleObject.h" />
     <ClInclude Include="Engine\Base\Utils\D3DResourceLeakChecker.h" />
     <ClInclude Include="Engine\Graphics\Objects\3d\Triangle\TriangleObject.h" />
     <ClInclude Include="Engine\Graphics\Objects\3d\Drawer\Object3DDrawer.h" />
@@ -446,7 +478,16 @@
     <ClInclude Include="Engine\Debug\DebugEditor.h">
       <Filter>Engine</Filter>
     </ClInclude>
+    <ClInclude Include="Engine\Debug\DebugHierarchyPanel.h">
+      <Filter>Engine</Filter>
+    </ClInclude>
+    <ClInclude Include="Engine\Debug\DebugWorkspaceManager.h">
+      <Filter>Engine</Filter>
+    </ClInclude>
     <ClInclude Include="Engine\Debug\PerformanceReporter\PerformanceReporter.h">
+      <Filter>Engine</Filter>
+    </ClInclude>
+    <ClInclude Include="Engine\Debug\PerformanceReporter\SharedPerfData.h">
       <Filter>Engine</Filter>
     </ClInclude>
     <ClInclude Include="Engine\Debug\GameViewWindow.h">
@@ -458,10 +499,25 @@
     <ClInclude Include="Engine\Debug\PerformanceMonitorWindow.h">
       <Filter>Engine</Filter>
     </ClInclude>
-    <ClInclude Include="Engine\Debug\SceneManagerWindow.h">
+    <ClInclude Include="Engine\Debug\ViewportProjectionUtils.h">
       <Filter>Engine</Filter>
     </ClInclude>
-    <ClInclude Include="Engine\Debug\ReplaySystem.h">
+    <ClInclude Include="Engine\Debug\EditorNotification.h">
+      <Filter>Engine</Filter>
+    </ClInclude>
+    <ClInclude Include="Engine\Debug\EngineHelpData.h">
+      <Filter>Engine</Filter>
+    </ClInclude>
+    <ClInclude Include="Engine\Component\Components\BlinkComponent.h">
+      <Filter>Engine</Filter>
+    </ClInclude>
+    <ClInclude Include="Engine\Component\Components\CameraOrbitComponent.h">
+      <Filter>Engine</Filter>
+    </ClInclude>
+    <ClInclude Include="Engine\Component\Components\RotatorComponent.h">
+      <Filter>Engine</Filter>
+    </ClInclude>
+    <ClInclude Include="Engine\Component\Components\SinOscillatorComponent.h">
       <Filter>Engine</Filter>
     </ClInclude>
     <ClInclude Include="Engine\Debug\PopAnimation.h">
@@ -498,7 +554,7 @@
     <ClInclude Include="Engine\Graphics\Objects\Effect\Settings\PurpleFireEffectSetting.h" />
     <ClInclude Include="Engine\Graphics\Objects\Effect\Settings\HitEffectSetting.h" />
     <ClInclude Include="Engine\Graphics\Objects\Effect\Settings\SlashEffectSetting.h" />
-    <ClInclude Include="Engine\Graphics\Objects\Effect\Settings\SoapBubbleEffectSetting.h" />
+    <ClInclude Include="Engine\Graphics\Objects\Effect\Settings\BulletTrailEffectSetting.h" />
     <ClInclude Include="Engine\Graphics\Objects\Effect\Settings\FireworksBurstEffectSetting.h" />
     <ClInclude Include="Engine\Graphics\Objects\Effect\Settings\FireworksFlameEffectSetting.h" />
     <ClInclude Include="Engine\Graphics\Objects\Effect\Settings\FireworksSparkleEffectSetting.h" />
@@ -527,6 +583,18 @@
       <Filter>Scripts\Director</Filter>
     </ClInclude>
     <ClInclude Include="Scripts\Director\DrawRouteHudScript.h">
+      <Filter>Scripts\Director</Filter>
+    </ClInclude>
+    <ClInclude Include="Scripts\Director\DrawRouteMinimapView.h">
+      <Filter>Scripts\Director</Filter>
+    </ClInclude>
+    <ClInclude Include="Scripts\Director\DrawRouteOverheadTagRenderer.h">
+      <Filter>Scripts\Director</Filter>
+    </ClInclude>
+    <ClInclude Include="Scripts\Director\DrawRouteSymbolRenderer.h">
+      <Filter>Scripts\Director</Filter>
+    </ClInclude>
+    <ClInclude Include="Scripts\Director\Hud2DUtils.h">
       <Filter>Scripts\Director</Filter>
     </ClInclude>
     <ClInclude Include="Scripts\Director\CountdownDirectorScript.h">

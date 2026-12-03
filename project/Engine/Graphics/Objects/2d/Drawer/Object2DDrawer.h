@@ -3,23 +3,26 @@
 #include <string>
 #include <cstdint>
 
-/**
- * @brief 2Dオブジェクトの描画処理を一括管理する共通描画クラス
- * SpriteObjectなど2DオブジェクトのDirectX12パイプライン設定・CBV/SRV設定を集約します。
- */
+/// <summary>
+/// 2Dオブジェクトの描画処理を一括管理する共通描画クラス
+/// SpriteObject など 2D オブジェクトの DirectX 12 パイプライン設定・CBV/SRV 設定を集約します。
+/// </summary>
 class Object2DDrawer {
 public:
+    /// <summary>Object2DDrawer のシングルトンインスタンスを取得します。</summary>
     static Object2DDrawer* GetInstance();
 
-    /// @brief 頂点インデックスを使用する2D描画 (DrawIndexedInstanced)
-    /// @param wvpResource WVP定数バッファ
-    /// @param materialResource マテリアル定数バッファ
-    /// @param vbView 頂点バッファビュー
-    /// @param ibView インデックスバッファビュー
-    /// @param indexCount インデックス数
-    /// @param textureKey テクスチャキー名
-    /// @param isVisible 表示フラグ
-    /// @param psoKey 使用するPSO/RootSignatureのキー名 (デフォルト: "Object2D")
+    /// <summary>
+    /// テクスチャキー指定で頂点インデックス付き 2D 描画（DrawIndexedInstanced）を実行します。
+    /// </summary>
+    /// <param name="wvpResource">WVP定数バッファ</param>
+    /// <param name="materialResource">マテリアル定数バッファ</param>
+    /// <param name="vbView">頂点バッファビュー</param>
+    /// <param name="ibView">インデックスバッファビュー</param>
+    /// <param name="indexCount">インデックス数</param>
+    /// <param name="textureKey">テクスチャキー名</param>
+    /// <param name="isVisible">表示フラグ</param>
+    /// <param name="psoKey">使用するPSO/RootSignatureのキー名 (デフォルト: "Object2D")</param>
     void DrawIndexed(
         ID3D12Resource* wvpResource,
         ID3D12Resource* materialResource,
@@ -31,7 +34,7 @@ public:
         const std::string& psoKey = "Object2D"
     );
 
-    /// @brief GPUディスクリプタハンドル直接指定による2D描画
+    /// <summary>GPUディスクリプタハンドル直接指定による 2D 描画を実行します。</summary>
     void DrawIndexedHandle(
         ID3D12Resource* wvpResource,
         ID3D12Resource* materialResource,

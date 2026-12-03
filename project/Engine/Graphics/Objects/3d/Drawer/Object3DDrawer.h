@@ -5,22 +5,24 @@
 
 class Object3D;
 
-/**
- * @brief 3Dオブジェクトの描画処理を一括管理する共通描画クラス
- * 各種Object3D派生クラスから重複していたDirectX12パイプライン設定・CBV/SRV設定を集約します。
- */
+/// <summary>
+/// 3Dオブジェクトの描画処理を一括管理する共通描画クラス
+/// 各種 Object3D 派生クラスから重複していた DirectX 12 パイプライン設定・CBV/SRV 設定を集約します。
+/// </summary>
 class Object3DDrawer {
 public:
-    /// @brief シングルトンインスタンスの取得
+    /// <summary>Object3DDrawer のシングルトンインスタンスを取得します。</summary>
     static Object3DDrawer* GetInstance();
 
-    /// @brief 頂点インデックスを使用しない描画 (DrawInstanced)
-    /// @param object 描画対象のObject3D
-    /// @param vbView 頂点バッファビュー
-    /// @param vertexCount 頂点数
-    /// @param textureKey テクスチャキー名 (デフォルト: "white")
-    /// @param envMapKey 環境マップキー名 (省略時は空文字)
-    /// @param psoKey 使用するPSO/RootSignatureのキー名 (デフォルト: "Object3D")
+    /// <summary>
+    /// 頂点インデックスを使用しない 3D 描画（DrawInstanced）を実行します。
+    /// </summary>
+    /// <param name="object">描画対象の Object3D</param>
+    /// <param name="vbView">頂点バッファビュー</param>
+    /// <param name="vertexCount">頂点数</param>
+    /// <param name="textureKey">テクスチャキー名 (デフォルト: "white")</param>
+    /// <param name="envMapKey">環境マップキー名 (省略時は空文字)</param>
+    /// <param name="psoKey">使用するPSO/RootSignatureのキー名 (デフォルト: "Object3D")</param>
     void Draw(
         Object3D* object,
         const D3D12_VERTEX_BUFFER_VIEW& vbView,
@@ -30,14 +32,16 @@ public:
         const std::string& psoKey = "Object3D"
     );
 
-    /// @brief 頂点インデックスを使用する描画 (DrawIndexedInstanced)
-    /// @param object 描画対象のObject3D
-    /// @param vbView 頂点バッファビュー
-    /// @param ibView インデックスバッファビュー
-    /// @param indexCount インデックス数
-    /// @param textureKey テクスチャキー名 (デフォルト: "white")
-    /// @param envMapKey 環境マップキー名 (省略時は空文字)
-    /// @param psoKey 使用するPSO/RootSignatureのキー名 (デフォルト: "Object3D")
+    /// <summary>
+    /// 頂点インデックスを使用する 3D 描画（DrawIndexedInstanced）を実行します。
+    /// </summary>
+    /// <param name="object">描画対象の Object3D</param>
+    /// <param name="vbView">頂点バッファビュー</param>
+    /// <param name="ibView">インデックスバッファビュー</param>
+    /// <param name="indexCount">インデックス数</param>
+    /// <param name="textureKey">テクスチャキー名 (デフォルト: "white")</param>
+    /// <param name="envMapKey">環境マップキー名 (省略時は空文字)</param>
+    /// <param name="psoKey">使用するPSO/RootSignatureのキー名 (デフォルト: "Object3D")</param>
     void DrawIndexed(
         Object3D* object,
         const D3D12_VERTEX_BUFFER_VIEW& vbView,
@@ -48,7 +52,7 @@ public:
         const std::string& psoKey = "Object3D"
     );
 
-    /// @brief GPUディスクリプタハンドル直接指定による頂点インデックス描画
+    /// <summary>GPUディスクリプタハンドル直接指定による頂点インデックス描画を実行します。</summary>
     void DrawIndexedHandle(
         Object3D* object,
         const D3D12_VERTEX_BUFFER_VIEW& vbView,
@@ -59,7 +63,7 @@ public:
         const std::string& psoKey = "Object3D"
     );
 
-    /// @brief GPUスキニングを用いたインデックス描画 (DrawIndexedInstanced)
+    /// <summary>GPUスキニングを用いたインデックス描画（DrawIndexedInstanced）を実行します。</summary>
     void DrawSkinning(
         Object3D* object,
         const D3D12_VERTEX_BUFFER_VIEW& vbView,
@@ -71,7 +75,7 @@ public:
         const std::string& envMapKey = ""
     );
 
-    /// @brief 独立オフスクリーン描画用にカメラ・ライト定数バッファのGPUアドレスを一時上書き（0指定時は通常マネージャを使用）
+    /// <summary>独立オフスクリーン描画用にカメラ・ライト定数バッファのGPUアドレスを一時上書きします（0指定時は通常マネージャを使用）。</summary>
     void SetBufferOverrides(
         D3D12_GPU_VIRTUAL_ADDRESS cameraAddr,
         D3D12_GPU_VIRTUAL_ADDRESS dirLightAddr = 0,
@@ -79,7 +83,7 @@ public:
         D3D12_GPU_VIRTUAL_ADDRESS spotLightAddr = 0
     );
 
-    /// @brief 定数バッファGPUアドレスの一時上書きを解除
+    /// <summary>定数バッファGPUアドレスの一時上書きを解除します。</summary>
     void ClearBufferOverrides();
 
 private:
@@ -93,7 +97,7 @@ private:
     D3D12_GPU_VIRTUAL_ADDRESS overridePointLightAddr_ = 0;
     D3D12_GPU_VIRTUAL_ADDRESS overrideSpotLightAddr_ = 0;
 
-    /// @brief 描画共通のパイプラインおよび定数バッファ・テクスチャの設定
+    // 描画共通のパイプラインおよび定数バッファ・テクスチャの設定
     bool PrepareDraw(
         Object3D* object,
         const D3D12_VERTEX_BUFFER_VIEW& vbView,
@@ -103,7 +107,7 @@ private:
         ID3D12GraphicsCommandList*& outCommandList
     );
 
-    /// @brief GPUハンドル直接指定による描画共通設定
+    // GPUハンドル直接指定による描画共通設定
     bool PrepareDrawHandle(
         Object3D* object,
         const D3D12_VERTEX_BUFFER_VIEW& vbView,

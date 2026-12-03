@@ -138,7 +138,9 @@ namespace {
             const float invD = kOne / deltaVal;
             float t1 = (minB - startVal) * invD;
             float t2 = (maxB - startVal) * invD;
-            if (t1 > t2) std::swap(t1, t2);
+            if (t1 > t2) {
+                std::swap(t1, t2);
+            }
             tMin = (std::max)(tMin, t1);
             tMax = (std::min)(tMax, t2);
             return tMin <= tMax;

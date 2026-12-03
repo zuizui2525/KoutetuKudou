@@ -12,12 +12,12 @@
 #endif
 
 namespace {
-    // Default parameters to prevent magic numbers
+    // マジックナンバー排除用のデフォルトパラメータ
     const float kDefaultDistortionStrength = 0.003f;
     const float kDefaultDistortionFrequency = 12.0f;
     const float kDefaultBlurStrength = 1.5f;
     const float kDefaultBlurWeight = 0.7f;
-    const float kDefaultWaterColorIntensity = 0.0f; // Default to 0.0 (disabled)
+    const float kDefaultWaterColorIntensity = 0.0f; // 初期値は 0.0（無効）
     const Vector3 kDefaultWaterColor = { 0.0f, 0.4f, 0.7f };
 
     constexpr UINT kRootParamIndexSRV = 0;
@@ -28,14 +28,14 @@ void UnderwaterPass::Initialize(ID3D12Device* device) {
     Zuizui* engine = Zuizui::GetInstance();
     DxCommon* dxCommon = engine->GetDxCommon();
 
-    // 1. Create and map constant buffer
+    // 1. 定数バッファを生成してマップ
     paramsResource_ = DxUtils::CreateBufferResource(device, sizeof(UnderwaterParams));
     assert(paramsResource_ != nullptr && "Failed to create paramsResource_ in UnderwaterPass!");
 
     HRESULT hr = paramsResource_->Map(0, nullptr, reinterpret_cast<void**>(&paramsData_));
     assert(SUCCEEDED(hr) && paramsData_ != nullptr && "Failed to map paramsResource_ in UnderwaterPass!");
 
-    // Set default values
+    // 初期パラメータを設定
     paramsData_->time = 0.0f;
     paramsData_->distortionStrength = kDefaultDistortionStrength;
     paramsData_->distortionFrequency = kDefaultDistortionFrequency;
@@ -46,7 +46,7 @@ void UnderwaterPass::Initialize(ID3D12Device* device) {
     paramsData_->waterColor = kDefaultWaterColor;
     paramsData_->pad2 = 0.0f;
 
-    // 2. RootSignature Builder
+    // 2. ルートシグネチャ構築
     RootSignatureBuilder rs;
     rs.AddSRV(0, D3D12_SHADER_VISIBILITY_PIXEL); // t0 (PS)
     rs.AddCBV(0, D3D12_SHADER_VISIBILITY_PIXEL); // b0 (PS)
@@ -59,7 +59,7 @@ void UnderwaterPass::Initialize(ID3D12Device* device) {
     rootSignature_ = rs.Build(device);
     assert(rootSignature_ && "UnderwaterPass RootSignature creation failed!");
 
-    // 3. Shader Compile
+    // 3. シェーダーコンパイル
     bool vsResult = shaderProgram_.CompileVS(
         L"resources/Shader/Fullscreen/Fullscreen.VS.hlsl",
         dxCommon->GetDxcUtils(), dxCommon->GetDxcCompiler(), dxCommon->GetIncludeHandler()
@@ -72,7 +72,7 @@ void UnderwaterPass::Initialize(ID3D12Device* device) {
     );
     assert(psResult && "UnderwaterPass PS Compile Failed!");
 
-    // 4. Pipeline State (PSO)
+    // 4. パイプラインステート（PSO）生成
     D3D12_GRAPHICS_PIPELINE_STATE_DESC desc{};
     desc.pRootSignature = rootSignature_.Get();
     desc.InputLayout.pInputElementDescs = nullptr;
@@ -81,7 +81,7 @@ void UnderwaterPass::Initialize(ID3D12Device* device) {
     desc.PS = shaderProgram_.GetPS();
 
     BlendStateBuilder blendBuilder;
-    blendBuilder.SetBlendMode(kBlendModeNone);
+    blendBuilder.SetBlendMode(BlendMode::None);
     desc.BlendState = blendBuilder.Build();
 
     RasterizerStateBuilder rsb;
@@ -106,7 +106,7 @@ void UnderwaterPass::Initialize(ID3D12Device* device) {
 void UnderwaterPass::Draw(ID3D12GraphicsCommandList* commandList, D3D12_GPU_DESCRIPTOR_HANDLE inputSRV) {
     if (!paramsData_) return;
 
-    // Update time parameter dynamically
+    // 時間パラメータを動的に更新
     float deltaTime = Zuizui::GetInstance()->GetDxCommon()->GetDeltaTime();
     accumTime_ += deltaTime;
     paramsData_->time = accumTime_;
@@ -130,10 +130,10 @@ void UnderwaterPass::ImGuiControl() {
         ImGui::DragFloat("Distortion Frequency", &paramsData_->distortionFrequency, 0.1f, 0.0f, 50.0f, "%.1f");
         ImGui::DragFloat("Blur Strength", &paramsData_->blurStrength, 0.05f, 0.0f, 10.0f, "%.2f");
         ImGui::DragFloat("Blur Weight", &paramsData_->blurWeight, 0.01f, 0.0f, 1.0f, "%.2f");
-        
+
         ImGui::Separator();
         ImGui::DragFloat("Water Color Intensity", &paramsData_->waterColorIntensity, 0.01f, 0.0f, 1.0f, "%.2f");
-        
+
         float colorArr[3] = { paramsData_->waterColor.x, paramsData_->waterColor.y, paramsData_->waterColor.z };
         if (ImGui::ColorEdit3("Water Color", colorArr)) {
             paramsData_->waterColor = { colorArr[0], colorArr[1], colorArr[2] };

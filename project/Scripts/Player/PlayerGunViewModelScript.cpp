@@ -24,6 +24,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
+#include <numbers>
 #ifdef _USEIMGUI
 #include <imgui.h>
 #endif
@@ -33,9 +34,9 @@ REGISTER_SCRIPT(PlayerGunViewModelScript)
 namespace {
     constexpr float kEpsilon = 0.0001f;
     constexpr float kHalf = 0.5f;
-    constexpr float kPi = 3.1415926535f;
-    constexpr float kHalfPi = 1.5707963f;
-    constexpr float kTwoPi = 6.283185307f;
+    constexpr float kPi = std::numbers::pi_v<float>;
+    constexpr float kHalfPi = kPi * kHalf;
+    constexpr float kTwoPi = kPi * 2.0f;
     constexpr float kDefaultDeltaTime = 1.0f / 60.0f;
     constexpr int kFullCircleDegrees = 360;
     constexpr float kDegToRad = kPi / 180.0f;
@@ -456,57 +457,7 @@ void PlayerGunViewModelScript::UpdateGunTransform() {
     }
 }
 
-Vector3 PlayerGunViewModelScript::GetMuzzleWorldPosition() const {
-    auto* cameraMgr = CameraResource::GetCameraManager();
-    BaseCamera* camera = cameraMgr ? cameraMgr->GetActiveCamera() : nullptr;
-    if (!camera) {
-        if (owner_) {
-            Vector3 pos = owner_->GetPosition();
-            return { pos.x, pos.y + kDefaultPlayerMuzzleHeight, pos.z };
-        }
-        return { kZeroSize, kZeroSize, kZeroSize };
-    }
-
-    Vector3 camPos = camera->GetPosition();
-    Vector3 camRot = camera->GetRotation();
-
-    Matrix4x4 rotMat = Math::MakeRotateMatrix(camRot.x, camRot.y, camRot.z);
-    Vector3 camRight   = { rotMat.m[0][0], rotMat.m[0][1], rotMat.m[0][2] };
-    Vector3 camUp      = { rotMat.m[1][0], rotMat.m[1][1], rotMat.m[1][2] };
-    Vector3 camForward = { rotMat.m[2][0], rotMat.m[2][1], rotMat.m[2][2] };
-
-    float recoilKick = gunRecoilProgress_ * kGunRecoilKickbackZ;
-    float recoilPitch = gunRecoilProgress_ * kGunRecoilPitch;
-
-    Vector3 gunWorldPos = {
-        camPos.x + camRight.x * gunOffset_.x + camUp.x * gunOffset_.y + camForward.x * (gunOffset_.z + recoilKick),
-        camPos.y + camRight.y * gunOffset_.x + camUp.y * gunOffset_.y + camForward.y * (gunOffset_.z + recoilKick),
-        camPos.z + camRight.z * gunOffset_.x + camUp.z * gunOffset_.y + camForward.z * (gunOffset_.z + recoilKick)
-    };
-
-    float clientW = static_cast<float>(WindowApp::kClientWidth);
-    float clientH = static_cast<float>(WindowApp::kClientHeight);
-
-    const PlayerControllerScript* playerCtrl = owner_ ? owner_->GetComponent<PlayerControllerScript>() : nullptr;
-    Vector3 rayStart = camPos;
-    Vector3 rayDir = playerCtrl ? playerCtrl->GetDirection() : kDefaultForwardDir;
-    camera->CreateRay(Vector2{ clientW * kHalf, clientH * kHalf }, clientW, clientH, rayStart, rayDir);
-
-    float hLen = std::sqrt(rayDir.x * rayDir.x + rayDir.z * rayDir.z);
-    float bulletYaw = std::atan2(rayDir.x, rayDir.z);
-    float bulletPitch = -std::atan2(rayDir.y, hLen > kEpsilon ? hLen : kEpsilon);
-
-    Vector3 gunWorldRot = {
-        bulletPitch + gunRotation_.x + recoilPitch,
-        bulletYaw + gunRotation_.y,
-        camRot.z + gunRotation_.z
-    };
-
-    Matrix4x4 gunWorldMatrix = Math::MakeAffineMatrix(gunScale_, gunWorldRot, gunWorldPos);
-    return Math::Transform(gunWorldMatrix, gunMuzzleOffset_);
-}
-
-Vector3 PlayerGunViewModelScript::GetStableMuzzleWorldPosition() const {
+Vector3 PlayerGunViewModelScript::ComputeMuzzleWorldPosition(bool includeRecoil) const {
     auto* cameraMgr = CameraResource::GetCameraManager();
     BaseCamera* camera = cameraMgr ? cameraMgr->GetActiveCamera() : nullptr;
     if (!camera) {
@@ -525,10 +476,13 @@ Vector3 PlayerGunViewModelScript::GetStableMuzzleWorldPosition() const {
     const Vector3 camUp      = { rotMat.m[1][0], rotMat.m[1][1], rotMat.m[1][2] };
     const Vector3 camForward = { rotMat.m[2][0], rotMat.m[2][1], rotMat.m[2][2] };
 
+    const float recoilKick = includeRecoil ? (gunRecoilProgress_ * kGunRecoilKickbackZ) : kZeroSize;
+    const float recoilPitch = includeRecoil ? (gunRecoilProgress_ * kGunRecoilPitch) : kZeroSize;
+
     const Vector3 gunWorldPos = {
-        camPos.x + camRight.x * gunOffset_.x + camUp.x * gunOffset_.y + camForward.x * gunOffset_.z,
-        camPos.y + camRight.y * gunOffset_.x + camUp.y * gunOffset_.y + camForward.y * gunOffset_.z,
-        camPos.z + camRight.z * gunOffset_.x + camUp.z * gunOffset_.y + camForward.z * gunOffset_.z
+        camPos.x + camRight.x * gunOffset_.x + camUp.x * gunOffset_.y + camForward.x * (gunOffset_.z + recoilKick),
+        camPos.y + camRight.y * gunOffset_.x + camUp.y * gunOffset_.y + camForward.y * (gunOffset_.z + recoilKick),
+        camPos.z + camRight.z * gunOffset_.x + camUp.z * gunOffset_.y + camForward.z * (gunOffset_.z + recoilKick)
     };
 
     const float clientW = static_cast<float>(WindowApp::kClientWidth);
@@ -544,13 +498,21 @@ Vector3 PlayerGunViewModelScript::GetStableMuzzleWorldPosition() const {
     const float bulletPitch = -std::atan2(rayDir.y, hLen > kEpsilon ? hLen : kEpsilon);
 
     const Vector3 gunWorldRot = {
-        bulletPitch + gunRotation_.x,
+        bulletPitch + gunRotation_.x + recoilPitch,
         bulletYaw + gunRotation_.y,
         camRot.z + gunRotation_.z
     };
 
     const Matrix4x4 gunWorldMatrix = Math::MakeAffineMatrix(gunScale_, gunWorldRot, gunWorldPos);
     return Math::Transform(gunWorldMatrix, gunMuzzleOffset_);
+}
+
+Vector3 PlayerGunViewModelScript::GetMuzzleWorldPosition() const {
+    return ComputeMuzzleWorldPosition(true);
+}
+
+Vector3 PlayerGunViewModelScript::GetStableMuzzleWorldPosition() const {
+    return ComputeMuzzleWorldPosition(false);
 }
 
 void PlayerGunViewModelScript::Draw() {
@@ -577,9 +539,15 @@ void PlayerGunViewModelScript::Draw() {
     }
 
     if (muzzleFlashTimer_ > 0) {
-        if (muzzleFlameOuter_) muzzleFlameOuter_->Draw("white");
-        if (muzzleFlameCore_) muzzleFlameCore_->Draw("white");
-        if (muzzleCoreDisc_) muzzleCoreDisc_->Draw("white");
+        if (muzzleFlameOuter_) {
+            muzzleFlameOuter_->Draw("white");
+        }
+        if (muzzleFlameCore_) {
+            muzzleFlameCore_->Draw("white");
+        }
+        if (muzzleCoreDisc_) {
+            muzzleCoreDisc_->Draw("white");
+        }
     }
 }
 
@@ -634,33 +602,80 @@ void PlayerGunViewModelScript::OnInspectorGUI() {
     constexpr ImVec4 kGunHeaderColor = { 0.8f, 0.4f, 1.0f, 1.0f };
     constexpr ImVec4 kMuzzleHeaderColor = { 1.0f, 0.6f, 0.2f, 1.0f };
     constexpr ImVec4 kColorHeaderColor = { 1.0f, 0.8f, 0.3f, 1.0f };
+    constexpr int kGpuFlashCountDragStep = 1;
     constexpr int kMinGpuFlashCount = 0;
     constexpr int kMaxGpuFlashCount = 100;
+    constexpr float kOffsetDragSpeed = 0.01f;
+    constexpr float kOffsetMin = -2.0f;
+    constexpr float kOffsetMax = 2.0f;
+    constexpr float kMuzzleOffsetMax = 3.0f;
+    constexpr float kRotationDragSpeed = 0.02f;
+    constexpr float kScaleDragSpeed = 0.01f;
+    constexpr float kScaleMin = 0.01f;
+    constexpr float kScaleMax = 5.0f;
+    constexpr float kFlameLengthSpeed = 0.005f;
+    constexpr float kFlameLengthMin = 0.05f;
+    constexpr float kFlameLengthMax = 0.60f;
+    constexpr float kFlameRadiusSpeed = 0.002f;
+    constexpr float kFlameRadiusMin = 0.01f;
+    constexpr float kFlameRadiusMax = 0.20f;
+    constexpr float kCoreRatioSpeed = 0.01f;
+    constexpr float kCoreRatioMin = 0.2f;
+    constexpr float kCoreRatioMax = 0.9f;
+    constexpr float kFlashForwardSpeed = 0.005f;
+    constexpr float kFlashForwardMin = -0.1f;
+    constexpr float kFlashForwardMax = 0.3f;
+    constexpr float kSmokeSpeedDrag = 0.2f;
+    constexpr float kSmokeSpeedMin = 0.5f;
+    constexpr float kSmokeSpeedMax = 30.0f;
+    constexpr float kSmokeSpreadDrag = 0.1f;
+    constexpr float kSmokeSpreadMin = 0.0f;
+    constexpr float kSmokeSpreadMax = 5.0f;
+    constexpr float kSmokeForwardDrag = 0.005f;
+    constexpr float kSmokeForwardMin = 0.0f;
+    constexpr float kSmokeForwardMax = 0.5f;
+    constexpr float kSmokeScaleStartDrag = 0.002f;
+    constexpr float kSmokeScaleStartMin = 0.005f;
+    constexpr float kSmokeScaleStartMax = 0.10f;
+    constexpr float kSmokeScaleEndDrag = 0.005f;
+    constexpr float kSmokeScaleEndMin = 0.02f;
+    constexpr float kSmokeScaleEndMax = 0.40f;
+    constexpr float kSmokeLifeDrag = 0.01f;
+    constexpr float kSmokeLifeMin = 0.05f;
+    constexpr float kSmokeLifeMax = 0.60f;
 
     ImGui::TextColored(kGunHeaderColor, "【手持ち武器 (Gun Viewmodel) 設定】");
     ImGui::Separator();
     ImGui::Checkbox("銃表示状態##IsGunVisible", &isGunVisible_);
-    ImGui::DragFloat3("銃オフセット(右/下/前)##GunOffset", &gunOffset_.x, 0.01f, -2.0f, 2.0f, "%.2f m");
-    ImGui::DragFloat3("銃回転角##GunRotation", &gunRotation_.x, 0.02f, -kPi, kPi, "%.2f rad");
-    ImGui::DragFloat3("銃スケール##GunScale", &gunScale_.x, 0.01f, 0.01f, 5.0f, "%.2f");
-    ImGui::DragFloat3("銃口オフセット(X/Y/Z)##MuzzleOffset", &gunMuzzleOffset_.x, 0.01f, -2.0f, 3.0f, "%.2f m");
+    ImGui::DragFloat3("銃オフセット(右/下/前)##GunOffset", &gunOffset_.x, kOffsetDragSpeed, kOffsetMin, kOffsetMax, "%.2f m");
+    ImGui::DragFloat3("銃回転角##GunRotation", &gunRotation_.x, kRotationDragSpeed, -kPi, kPi, "%.2f rad");
+    ImGui::DragFloat3("銃スケール##GunScale", &gunScale_.x, kScaleDragSpeed, kScaleMin, kScaleMax, "%.2f");
+    ImGui::DragFloat3("銃口オフセット(X/Y/Z)##MuzzleOffset", &gunMuzzleOffset_.x, kOffsetDragSpeed, kOffsetMin, kMuzzleOffsetMax, "%.2f m");
     ImGui::ColorEdit4("銃マテリアル色##GunColor", &gunColor_.x, ImGuiColorEditFlags_AlphaBar);
 
     ImGui::Separator();
     ImGui::TextColored(kMuzzleHeaderColor, "【リアル・ジェット火炎 ＆ 硝煙ガス設定】");
-    ImGui::DragFloat("火炎コーン長さ##FlameLength", &muzzleFlameLength_, 0.005f, 0.05f, 0.60f, "%.3f m");
-    ImGui::DragFloat("火炎コーン半径##FlameRadius", &muzzleFlameRadius_, 0.002f, 0.01f, 0.20f, "%.3f m");
-    ImGui::DragFloat("高温コア比率##CoreRatio", &muzzleCoreRatio_, 0.01f, 0.2f, 0.9f, "%.2f");
-    ImGui::DragFloat("火炎前方位置##FlashForward", &muzzleFlashForwardOffset_, 0.005f, -0.1f, 0.3f, "%.3f m");
-    ImGui::DragFloat("硝煙ガス噴出速度##SmokeSpeed", &muzzleSmokeSpeed_, 0.2f, 0.5f, 30.0f, "%.1f m/s");
-    ImGui::DragFloat("硝煙モクモク拡散##SmokeSpread", &muzzleSmokeSpread_, 0.1f, 0.0f, 5.0f, "%.1f m/s");
-    ImGui::DragFloat("硝煙前方位置##SmokeForward", &muzzleSmokeForwardOffset_, 0.005f, 0.0f, 0.5f, "%.3f m");
-    ImGui::DragFloat("硝煙発生サイズ##SmokeScaleStart", &muzzleSmokeScaleStart_, 0.002f, 0.005f, 0.10f, "%.3f m");
-    ImGui::DragFloat("硝煙拡散サイズ##SmokeScaleEnd", &muzzleSmokeScaleEnd_, 0.005f, 0.02f, 0.40f, "%.3f m");
-    ImGui::DragFloat("硝煙寿命##SmokeLife", &muzzleSmokeLifeMax_, 0.01f, 0.05f, 0.60f, "%.2f s");
+    ImGui::DragFloat("火炎コーン長さ##FlameLength", &muzzleFlameLength_, kFlameLengthSpeed, kFlameLengthMin, kFlameLengthMax, "%.3f m");
+    ImGui::DragFloat("火炎コーン半径##FlameRadius", &muzzleFlameRadius_, kFlameRadiusSpeed, kFlameRadiusMin, kFlameRadiusMax, "%.3f m");
+    ImGui::DragFloat("高温コア比率##CoreRatio", &muzzleCoreRatio_, kCoreRatioSpeed, kCoreRatioMin, kCoreRatioMax, "%.2f");
+    ImGui::DragFloat(
+        "火炎前方位置##FlashForward",
+        &muzzleFlashForwardOffset_, kFlashForwardSpeed, kFlashForwardMin, kFlashForwardMax, "%.3f m");
+    ImGui::DragFloat("硝煙ガス噴出速度##SmokeSpeed", &muzzleSmokeSpeed_, kSmokeSpeedDrag, kSmokeSpeedMin, kSmokeSpeedMax, "%.1f m/s");
+    ImGui::DragFloat("硝煙モクモク拡散##SmokeSpread", &muzzleSmokeSpread_, kSmokeSpreadDrag, kSmokeSpreadMin, kSmokeSpreadMax, "%.1f m/s");
+    ImGui::DragFloat(
+        "硝煙前方位置##SmokeForward",
+        &muzzleSmokeForwardOffset_, kSmokeForwardDrag, kSmokeForwardMin, kSmokeForwardMax, "%.3f m");
+    ImGui::DragFloat(
+        "硝煙発生サイズ##SmokeScaleStart",
+        &muzzleSmokeScaleStart_, kSmokeScaleStartDrag, kSmokeScaleStartMin, kSmokeScaleStartMax, "%.3f m");
+    ImGui::DragFloat(
+        "硝煙拡散サイズ##SmokeScaleEnd",
+        &muzzleSmokeScaleEnd_, kSmokeScaleEndDrag, kSmokeScaleEndMin, kSmokeScaleEndMax, "%.3f m");
+    ImGui::DragFloat("硝煙寿命##SmokeLife", &muzzleSmokeLifeMax_, kSmokeLifeDrag, kSmokeLifeMin, kSmokeLifeMax, "%.2f s");
 
     int gpuFlashCount = static_cast<int>(muzzleFlashGpuCount_);
-    if (ImGui::DragInt("硝煙ガス粒子数##MuzzleGpuCount", &gpuFlashCount, 1, kMinGpuFlashCount, kMaxGpuFlashCount)) {
+    if (ImGui::DragInt("硝煙ガス粒子数##MuzzleGpuCount", &gpuFlashCount, kGpuFlashCountDragStep, kMinGpuFlashCount, kMaxGpuFlashCount)) {
         muzzleFlashGpuCount_ = static_cast<uint32_t>((std::max)(kMinGpuFlashCount, gpuFlashCount));
     }
 

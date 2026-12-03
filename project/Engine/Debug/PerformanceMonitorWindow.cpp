@@ -1,7 +1,7 @@
 #ifdef _USEIMGUI
 #include "Engine/Debug/PerformanceMonitorWindow.h"
 #include "Engine/Zuizui.h"
-#include "externals/imgui/imgui.h"
+#include <imgui.h>
 #include <windows.h>
 #include <psapi.h>
 #include <algorithm>
@@ -67,7 +67,7 @@ void PerformanceMonitorWindow::Draw(bool* show, const char* windowIdSuffix) {
 
     frameCount_++;
 
-    // 直近 kHistorySize (100フレーム) 内での正確な Min / Max を動的算出 (過去スパイクの残存を完全防止)
+    // 直近 kHistorySize (120フレーム) 内での正確な Min / Max を動的算出 (過去スパイクの残存を完全防止)
     minFpsVal = currentFps;
     maxFpsVal = currentFps;
     if (frameCount_ > 10) {
@@ -75,8 +75,12 @@ void PerformanceMonitorWindow::Draw(bool* show, const char* windowIdSuffix) {
         maxFpsVal = fpsHistory_[0];
         for (int i = 1; i < kHistorySize; ++i) {
             if (fpsHistory_[i] > 0.0f) {
-                if (fpsHistory_[i] < minFpsVal) minFpsVal = fpsHistory_[i];
-                if (fpsHistory_[i] > maxFpsVal) maxFpsVal = fpsHistory_[i];
+                if (fpsHistory_[i] < minFpsVal) {
+                    minFpsVal = fpsHistory_[i];
+                }
+                if (fpsHistory_[i] > maxFpsVal) {
+                    maxFpsVal = fpsHistory_[i];
+                }
             }
         }
     }
@@ -113,7 +117,7 @@ void PerformanceMonitorWindow::Draw(bool* show, const char* windowIdSuffix) {
     ImGui::Text("メモリ使用量: %.1f MB", displayMem);
 
     ImGui::Separator();
-    
+
     // グラフの縦軸スケール上限を 90.0 FPS に固定して美しく真っ直ぐな横一直線に視覚化
     constexpr float graphMaxFps = 90.0f;
 
@@ -179,8 +183,12 @@ void PerformanceMonitorWindow::Draw(bool* show, const char* windowIdSuffix) {
     // グラフ値から画面上のY座標を逆算するヘルパーラムダ
     auto GetValueYPos = [&](float val, float scaleMax) -> float {
         float t = val / scaleMax;
-        if (t < 0.0f) t = 0.0f;
-        if (t > 1.0f) t = 1.0f;
+        if (t < 0.0f) {
+            t = 0.0f;
+        }
+        if (t > 1.0f) {
+            t = 1.0f;
+        }
         return rectMax.y - t * (rectMax.y - rectMin.y);
     };
 
@@ -191,11 +199,11 @@ void PerformanceMonitorWindow::Draw(bool* show, const char* windowIdSuffix) {
 
     for (float val : fpsTickValues) {
         float yPos = GetValueYPos(val, graphMaxFps);
-        
+
         // 目盛りテキストのフォーマット (例: "60FPS")
         char tickText[16];
         sprintf_s(tickText, "%.0fFPS", val);
-        
+
         ImVec2 textSize = ImGui::CalcTextSize(tickText);
         // グラフの左端（rectMin.x）から少し左に寄せて、右揃えで配置する
         float textX = rectMin.x - textSize.x - 5.0f;

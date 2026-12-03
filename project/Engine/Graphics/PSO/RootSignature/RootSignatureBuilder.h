@@ -3,23 +3,26 @@
 #include <wrl.h>
 #include <vector>
 
+/// <summary>
+/// DirectX 12 のルートシグネチャ（CBV / SRV / UAV / 静的サンプラー構成）を構築するビルダークラス
+/// </summary>
 class RootSignatureBuilder {
 public:
     RootSignatureBuilder();
 
-    // ルートパラメータ追加系
-    // CBVは通常 SetGraphicsRootConstantBufferView で渡すのでそのままでOK
+    /// <summary>ルート CBV パラメータ（SetGraphicsRootConstantBufferView 用）を追加します。</summary>
     void AddCBV(UINT shaderRegister, D3D12_SHADER_VISIBILITY visibility = D3D12_SHADER_VISIBILITY_ALL);
 
-    // ★修正: テクスチャ用に Descriptor Table として設定するように変更
+    /// <summary>SRV を参照する Descriptor Table ルートパラメータを追加します。</summary>
     void AddSRV(UINT shaderRegister, D3D12_SHADER_VISIBILITY visibility = D3D12_SHADER_VISIBILITY_ALL);
 
-    // Compute Shader等で使用するUAV（Unordered Access View）を Descriptor Table として設定
+    /// <summary>Compute Shader 等で使用する UAV（Unordered Access View）Descriptor Table ルートパラメータを追加します。</summary>
     void AddUAV(UINT shaderRegister, D3D12_SHADER_VISIBILITY visibility = D3D12_SHADER_VISIBILITY_ALL);
 
+    /// <summary>静的サンプラー（Static Sampler）を追加します。</summary>
     void AddSampler(const D3D12_SAMPLER_DESC& samplerDesc, UINT shaderRegister = 0);
 
-    // ルートシグネチャ生成（Compute用等でフラグを変更可能）
+    /// <summary>登録したパラメータ構成から ID3D12RootSignature を生成します。</summary>
     Microsoft::WRL::ComPtr<ID3D12RootSignature> Build(
         ID3D12Device* device,
         D3D12_ROOT_SIGNATURE_FLAGS flags = D3D12_ROOT_SIGNATURE_FLAG_ALLOW_INPUT_ASSEMBLER_INPUT_LAYOUT);

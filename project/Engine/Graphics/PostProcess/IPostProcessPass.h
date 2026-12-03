@@ -26,9 +26,8 @@ public:
     /// </summary>
     virtual void ImGuiControl() = 0;
 
-    /// <summary>
-    /// パスの有効/無効制御
-    /// </summary>
+    /// <summary>パスが現在有効かどうかを返します。</summary>
     virtual bool IsActive() const = 0;
+    /// <summary>パスの有効・無効を設定します。</summary>
     virtual void SetActive(bool active) = 0;
 };

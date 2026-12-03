@@ -173,11 +173,11 @@ void CameraManager::Clear() {
 
 void CameraManager::AddCamera(const std::string& name, std::shared_ptr<BaseCamera> camera) {
     cameras_[name] = camera;
- 
+
     auto pos = camera->GetPosition();
-    Log::Write(std::format(L" ├─ 【カメラ登録成功】 名前:「{}」 | 初期座標: ({:.2f}, {:.2f}, {:.2f})", 
+    Log::Write(std::format(L" ├─ 【カメラ登録成功】 名前:「{}」 | 初期座標: ({:.2f}, {:.2f}, {:.2f})",
         ConvertString(name), pos.x, pos.y, pos.z));
- 
+
     // 最初の登録、または仮に "Editor" が設定されている状態から新しいゲームカメラが登録された場合は上書きする
     bool isEditor = (name == kEditorCameraName);
     std::string currentActiveName = GetActiveCameraName();
@@ -218,7 +218,7 @@ void CameraManager::RemoveCamera(const std::string& name) {
         Log::Write(std::format(L" ├─ 【カメラ登録解除】 名前:「{}」を破棄しました。", ConvertString(name)));
     }
 }
- 
+
 void CameraManager::SetActiveCamera(const std::string& name, bool log) {
     // 既にそのカメラがアクティブなら何もしない
     if (GetActiveCameraName() == name) return;
@@ -243,4 +243,3 @@ void CameraManager::UpdateAllProjection(float aspect) {
         }
     }
 }
-

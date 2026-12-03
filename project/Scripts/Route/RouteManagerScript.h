@@ -44,8 +44,19 @@ public:
     /// <param name="areaIndex">エリア番号（0起点）</param>
     void SetupArea(int areaIndex);
 
+    /// <summary>
+    /// 現在設定されているエリア番号（0始まり）を取得します。
+    /// </summary>
     int GetCurrentAreaIndex() const { return currentAreaIndex_; }
+
+    /// <summary>
+    /// 現在エリアのスタート地点Z座標（m）を取得します。
+    /// </summary>
     float GetCurrentAreaStartZ() const { return currentAreaStartZ_; }
+
+    /// <summary>
+    /// 現在エリアのゴール地点Z座標（m）を取得します。
+    /// </summary>
     float GetCurrentAreaGoalZ() const { return currentAreaGoalZ_; }
 
     /// <summary>
@@ -70,11 +81,34 @@ public:
     /// <returns>ラジアン単位の回転角 { pitch, yaw, 0.0f }</returns>
     Vector3 GetRotationAtDistance(float distance) const;
 
+    /// <summary>
+    /// 確定済み補間ルートの全長（m）を取得します。
+    /// </summary>
     float GetTotalDistance() const { return totalDistance_; }
+
+    /// <summary>
+    /// 手書きルートがゴールサークルへ到達しているかを取得します。
+    /// </summary>
     bool HasReachedGoal() const { return hasReachedGoal_; }
+
+    /// <summary>
+    /// 現在マウスドラッグによる手書き入力中であるかを取得します。
+    /// </summary>
     bool IsDrawing() const { return isDrawing_; }
+
+    /// <summary>
+    /// Catmull-Rom補間済みの走行ルート頂点配列を取得します。
+    /// </summary>
     const std::vector<Vector3>& GetPathPoints() const { return pathPoints_; }
+
+    /// <summary>
+    /// 手書きサンプリング時の生制御点配列を取得します。
+    /// </summary>
     const std::vector<Vector3>& GetRawPoints() const { return rawPoints_; }
+
+    /// <summary>
+    /// スタート／ゴールサークルの判定半径（m）を取得します。
+    /// </summary>
     float GetAreaRadius() const { return kAreaRadius; }
 
 private:

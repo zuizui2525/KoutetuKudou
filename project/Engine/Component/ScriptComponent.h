@@ -101,9 +101,13 @@ public:
     std::string GetComponentTypeName() const override { return "ScriptComponent"; }
 
     /// <summary>
-    /// スクリプトクラス名の取得・設定
+    /// スクリプトクラス名を取得します。
     /// </summary>
     const std::string& GetScriptName() const { return scriptName_; }
+
+    /// <summary>
+    /// スクリプトクラス名を設定します。
+    /// </summary>
     void SetScriptName(const std::string& name) { scriptName_ = name; }
 
     /// <summary>
@@ -118,11 +122,23 @@ public:
     static bool DrawGameObjectSlot(const char* label, std::string& targetUUID, GameObject*& targetObj);
 
     /// <summary>
-    /// 汎用ターゲットオブジェクトの取得・設定
+    /// 汎用ターゲットオブジェクトの UUID を取得します。
     /// </summary>
     const std::string& GetTargetUUID() const { return targetUUID_; }
+
+    /// <summary>
+    /// 汎用ターゲットオブジェクトの UUID を設定します。
+    /// </summary>
     void SetTargetUUID(const std::string& uuid) { targetUUID_ = uuid; }
+
+    /// <summary>
+    /// 汎用ターゲットオブジェクトの生ポインタを取得します。
+    /// </summary>
     GameObject* GetTargetObject() const { return targetObject_; }
+
+    /// <summary>
+    /// 汎用ターゲットオブジェクトの生ポインタおよび UUID を同期設定します。
+    /// </summary>
     void SetTargetObject(GameObject* obj);
 
 protected:

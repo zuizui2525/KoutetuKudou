@@ -19,6 +19,18 @@
 
 REGISTER_SCRIPT(ReticleControllerScript)
 
+namespace {
+    constexpr int kHitMarkerLineCount = 4;
+    constexpr float kZero = 0.0f;
+    constexpr float kHalf = 0.5f;
+    constexpr float kOne = 1.0f;
+    constexpr float kInvSqrt2 = 0.70710678f;
+    constexpr float kMinInnerRadius = 1.0f;
+    constexpr float kReticleDragStep = 1.0f;
+    constexpr float kMinReticleSize = 16.0f;
+    constexpr float kMaxReticleSize = 512.0f;
+}
+
 ReticleControllerScript::ReticleControllerScript()
     : ScriptComponent("ReticleControllerScript") {
 }
@@ -33,7 +45,7 @@ ReticleControllerScript::~ReticleControllerScript() {
         }
     }
     hitConfirmRing_.reset();
-    for (int i = 0; i < 4; ++i) {
+    for (int i = 0; i < kHitMarkerLineCount; ++i) {
         hitMarkerLines_[i].reset();
     }
 }
@@ -73,7 +85,7 @@ void ReticleControllerScript::EnsureHitMarkerVisuals() {
         hitConfirmRing_->Initialize();
         SceneHierarchy::GetInstance()->Unregister(hitConfirmRing_.get());
     }
-    for (int i = 0; i < 4; ++i) {
+    for (int i = 0; i < kHitMarkerLineCount; ++i) {
         if (!hitMarkerLines_[i]) {
             hitMarkerLines_[i] = std::make_unique<Line2DObject>();
             hitMarkerLines_[i]->Initialize();
@@ -82,10 +94,6 @@ void ReticleControllerScript::EnsureHitMarkerVisuals() {
     }
 }
 
-/// <summary>
-/// 走行戦闘中（APEXスタイル）はレティクルを画面中央に完全固定し、
-/// カーソル追従モード時はマウス座標に追従させます。
-/// </summary>
 void ReticleControllerScript::OnUpdate() {
     if (hitMarkerTimer_ > 0) {
         hitMarkerTimer_--;
@@ -123,10 +131,6 @@ void ReticleControllerScript::OnUpdate() {
     owner_->SetPosition({ scaledMousePos.x - halfSize_, scaledMousePos.y - halfSize_, 0.0f });
 }
 
-/// <summary>
-/// 敵命中時にレティクル外周へ弾けるヒット確認リングおよび4方向ワイドティックを描画します（2Dレンダリングパス）。
-/// レティクル中心や敵本体を一切隠さず、周辺視野で瞬時に命中とクリティカルを視認できます。
-/// </summary>
 void ReticleControllerScript::Draw2D() {
     if (hitMarkerTimer_ <= 0) return;
 
@@ -138,10 +142,6 @@ void ReticleControllerScript::Draw2D() {
     }
 
     EnsureHitMarkerVisuals();
-
-    constexpr float kHalf = 0.5f;
-    constexpr float kInvSqrt2 = 0.70710678f;
-    constexpr float kMinInnerRadius = 1.0f;
 
     Vector2 center;
     if (isLockedToCenter_) {
@@ -158,10 +158,10 @@ void ReticleControllerScript::Draw2D() {
     }
 
     // 進行度 (0.0: 命中直後 → 1.0: 消滅) とイーズアウト曲線
-    float progress = 1.0f - (static_cast<float>(hitMarkerTimer_) / static_cast<float>(kDefaultHitMarkerDuration));
-    progress = std::clamp(progress, 0.0f, 1.0f);
-    float easeOut = 1.0f - (1.0f - progress) * (1.0f - progress);
-    float alpha = 1.0f - progress * progress;
+    float progress = kOne - (static_cast<float>(hitMarkerTimer_) / static_cast<float>(kDefaultHitMarkerDuration));
+    progress = std::clamp(progress, kZero, kOne);
+    float easeOut = kOne - (kOne - progress) * (kOne - progress);
+    float alpha = kOne - progress * progress;
 
     Vector4 baseColor = isHitCritical_ ? kCriticalHitColor : kNormalHitColor;
     Vector4 dynamicColor = { baseColor.x, baseColor.y, baseColor.z, baseColor.w * alpha };
@@ -177,7 +177,7 @@ void ReticleControllerScript::Draw2D() {
         if (hitConfirmRing_->GetMaterialData()) {
             hitConfirmRing_->GetMaterialData()->color = dynamicColor;
         }
-        hitConfirmRing_->SetPosition({ center.x - currentR, center.y - currentR, 0.0f });
+        hitConfirmRing_->SetPosition({ center.x - currentR, center.y - currentR, kZero });
         hitConfirmRing_->Update();
         hitConfirmRing_->Draw("white", true);
     }
@@ -187,14 +187,14 @@ void ReticleControllerScript::Draw2D() {
     float tickLen = isHitCritical_ ? kCriticalTickLength : kHitTickLength;
     float tickThickness = isHitCritical_ ? kCriticalTickThickness : kHitTickThickness;
 
-    const Vector2 dirs[4] = {
+    const Vector2 dirs[kHitMarkerLineCount] = {
         {  kInvSqrt2, -kInvSqrt2 },
         { -kInvSqrt2, -kInvSqrt2 },
         {  kInvSqrt2,  kInvSqrt2 },
         { -kInvSqrt2,  kInvSqrt2 }
     };
 
-    for (int i = 0; i < 4; ++i) {
+    for (int i = 0; i < kHitMarkerLineCount; ++i) {
         if (!hitMarkerLines_[i]) continue;
         Vector2 start = { center.x + dirs[i].x * currentGap, center.y + dirs[i].y * currentGap };
         Vector2 end   = { center.x + dirs[i].x * (currentGap + tickLen), center.y + dirs[i].y * (currentGap + tickLen) };
@@ -217,7 +217,7 @@ void ReticleControllerScript::OnInspectorGUI() {
     ImGui::Checkbox("画面中央固定 (APEXスタイル)##LockToCenter", &isLockedToCenter_);
 
     float currentSize = reticleSize_;
-    if (ImGui::DragFloat("レティクルサイズ##ReticleSize", &currentSize, 1.0f, 16.0f, 512.0f, "%.0f")) {
+    if (ImGui::DragFloat("レティクルサイズ##ReticleSize", &currentSize, kReticleDragStep, kMinReticleSize, kMaxReticleSize, "%.0f")) {
         SetReticleSize(currentSize);
     }
 #endif

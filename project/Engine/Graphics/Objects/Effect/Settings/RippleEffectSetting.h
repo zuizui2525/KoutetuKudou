@@ -1,7 +1,10 @@
 #pragma once
 #include "EffectSetting.h"
+#include <numbers>
 
-// 水面へ落ちるメイン水滴の設定
+/// <summary>
+/// 水面へ落ちるメイン水滴の設定
+/// </summary>
 struct WaterDropEffectSetting : public EffectSetting {
     WaterDropEffectSetting() {
         name = "WaterDrop";
@@ -28,10 +31,10 @@ struct WaterDropEffectSetting : public EffectSetting {
         colorStartMax = { 1.0f, 1.0f, 1.0f, 1.0f };
 
         isBillboard = false;
-        isVelocityAligned = true; 
+        isVelocityAligned = true;
         velocityAlignmentScale = 0.03f; // 線をもっと短く
 
-        isEmitter = true;         
+        isEmitter = true;
         emitFrequency = 0.08f;   // 雨の密度（負荷軽減のため頻度を低下）
 
         killAtY = 0.05f; // 地面（Y=0付近）で確実に消滅させる
@@ -45,7 +48,9 @@ struct WaterDropEffectSetting : public EffectSetting {
     }
 };
 
-// メイン水滴からこぼれ落ちる小水滴
+/// <summary>
+/// メイン水滴からこぼれ落ちる小水滴の設定
+/// </summary>
 struct DropletTrailEffectSetting : public EffectSetting {
     DropletTrailEffectSetting() {
         name = "DropletTrail";
@@ -66,7 +71,7 @@ struct DropletTrailEffectSetting : public EffectSetting {
 
         isVelocityAligned = true;
         velocityAlignmentScale = 0.03f;
-        
+
         killAtY = 0.05f; // 小さな粒も地面で消えるようにする
 
         // 消滅時（着水時）に小さな波紋を出す
@@ -74,7 +79,9 @@ struct DropletTrailEffectSetting : public EffectSetting {
     }
 };
 
-// 小水滴用の小さな波紋
+/// <summary>
+/// 小水滴用の小さな波紋の設定
+/// </summary>
 struct SmallRippleEffectSetting : public EffectSetting {
     SmallRippleEffectSetting() {
         name = "SmallRipple";
@@ -86,8 +93,9 @@ struct SmallRippleEffectSetting : public EffectSetting {
         lifeTimeMin = 1.4f;
         lifeTimeMax = 1.6f;
 
-        rotationMin = { 1.57079f, 0.0f, 0.0f };
-        rotationMax = { 1.57079f, 0.0f, 0.0f };
+        constexpr float kHalfPi = std::numbers::pi_v<float> * 0.5f;
+        rotationMin = { kHalfPi, 0.0f, 0.0f };
+        rotationMax = { kHalfPi, 0.0f, 0.0f };
 
         scaleMin = { 0.1f, 0.1f, 0.1f };
         scaleMax = { 0.1f, 0.1f, 0.1f };
@@ -104,7 +112,9 @@ struct SmallRippleEffectSetting : public EffectSetting {
     }
 };
 
-// 波紋の「広がる輪」の設定
+/// <summary>
+/// 波紋の「広がる輪」の設定
+/// </summary>
 struct RippleRingEffectSetting : public EffectSetting {
     RippleRingEffectSetting() {
         name = "RippleRing";
@@ -113,11 +123,12 @@ struct RippleRingEffectSetting : public EffectSetting {
 
         emitCountMin = 1;
         emitCountMax = 1;
-        lifeTimeMin = 1.6f; 
+        lifeTimeMin = 1.6f;
         lifeTimeMax = 1.8f;
 
-        rotationMin = { 1.57079f, 0.0f, 0.0f };
-        rotationMax = { 1.57079f, 0.0f, 0.0f };
+        constexpr float kHalfPi = std::numbers::pi_v<float> * 0.5f;
+        rotationMin = { kHalfPi, 0.0f, 0.0f };
+        rotationMax = { kHalfPi, 0.0f, 0.0f };
 
         scaleMin = { 0.1f, 0.1f, 0.1f };
         scaleMax = { 0.1f, 0.1f, 0.1f };
@@ -130,13 +141,15 @@ struct RippleRingEffectSetting : public EffectSetting {
         colorEndMax = { 0.5f, 0.8f, 1.0f, 0.0f };
 
         isBillboard = false;
-        useEaseOutScale = true; 
+        useEaseOutScale = true;
         useEaseOutAlpha = true;
         isUniformScaleXZ = true;
     }
 };
 
-// 波紋の「立ち上がる飛沫」の設定
+/// <summary>
+/// 波紋の「立ち上がる飛沫」の設定
+/// </summary>
 struct RippleSplashEffectSetting : public EffectSetting {
     RippleSplashEffectSetting() {
         name = "RippleSplash";
@@ -145,10 +158,10 @@ struct RippleSplashEffectSetting : public EffectSetting {
 
         emitCountMin = 1;
         emitCountMax = 1;
-        lifeTimeMin = 2.8f; 
+        lifeTimeMin = 2.8f;
         lifeTimeMax = 3.0f;
 
-        rotationVelocityMin = { 0.0f, 0.2f, 0.0f }; 
+        rotationVelocityMin = { 0.0f, 0.2f, 0.0f };
         rotationVelocityMax = { 0.0f, 0.4f, 0.0f };
 
         scaleMin = { 0.0f, 0.0f, 0.0f };
@@ -168,7 +181,9 @@ struct RippleSplashEffectSetting : public EffectSetting {
     }
 };
 
-// 着水時に飛び散る細かな水しぶき粒子の設定
+/// <summary>
+/// 着水時に飛び散る細かな水しぶき粒子の設定
+/// </summary>
 struct RippleSplashParticlesEffectSetting : public EffectSetting {
     RippleSplashParticlesEffectSetting() {
         name = "RippleSplashParticles";
@@ -180,9 +195,9 @@ struct RippleSplashParticlesEffectSetting : public EffectSetting {
         lifeTimeMin = 0.3f;
         lifeTimeMax = 0.6f;
 
-        velocityMin = { 4.0f, 4.0f, 4.0f }; 
+        velocityMin = { 4.0f, 4.0f, 4.0f };
         velocityMax = { 8.0f, 8.0f, 8.0f };
-        acceleration = { 0.0f, -30.0f, 0.0f }; 
+        acceleration = { 0.0f, -30.0f, 0.0f };
 
         scaleMin = { 0.05f, 0.05f, 0.05f };
         scaleMax = { 0.1f, 0.1f, 0.1f };

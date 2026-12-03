@@ -7,6 +7,7 @@
 #include "Engine/Graphics/Objects/Light/Manager/LightManager.h"
 #include "Engine/Graphics/Texture/TextureManager.h"
 #include "Engine/Math/Matrix/Matrix.h"
+#include <numbers>
 
 void RingObject::Initialize(int lightingMode) {
     Object3D::Initialize(lightingMode);
@@ -20,7 +21,8 @@ void RingObject::Update() {
     }
 
     Matrix4x4 world = Math::MakeAffineMatrix(transform_.scale, transform_.rotate, transform_.translate);
-    Matrix4x4 wvp = Math::Multiply(Math::Multiply(world, CameraResource::GetCameraManager()->GetViewMatrix3D()), CameraResource::GetCameraManager()->GetProjectionMatrix3D());
+    auto* camMgr = CameraResource::GetCameraManager();
+    Matrix4x4 wvp = Math::Multiply(Math::Multiply(world, camMgr->GetViewMatrix3D()), camMgr->GetProjectionMatrix3D());
 
     Matrix4x4 worldForNormal = world;
     worldForNormal.m[3][0] = 0.0f;
@@ -56,8 +58,9 @@ void RingObject::CreateMesh() {
     VertexData* vtx;
     vertexResource_->Map(0, nullptr, reinterpret_cast<void**>(&vtx));
 
-    float mainStep = static_cast<float>(M_PI * 2.0f / mainSubdivision_);
-    float tubeStep = static_cast<float>(M_PI * 2.0f / tubeSubdivision_);
+    constexpr float kTwoPi = std::numbers::pi_v<float> * 2.0f;
+    float mainStep = kTwoPi / static_cast<float>(mainSubdivision_);
+    float tubeStep = kTwoPi / static_cast<float>(tubeSubdivision_);
 
     uint32_t vIndex = 0;
     for (uint32_t i = 0; i <= mainSubdivision_; ++i) {

@@ -39,7 +39,14 @@ public:
     /// <returns>レティクルサイズ（px）</returns>
     float GetReticleSize() const { return reticleSize_; }
 
+    /// <summary>
+    /// レティクルを画面中央に固定するかどうか（true: 中央固定 / false: マウス追従）を設定します。
+    /// </summary>
     void SetLockToCenter(bool lock) { isLockedToCenter_ = lock; }
+
+    /// <summary>
+    /// レティクルが画面中央固定モードであるかを取得します。
+    /// </summary>
     bool IsLockedToCenter() const { return isLockedToCenter_; }
 
 private:

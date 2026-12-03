@@ -8,9 +8,10 @@
 #include "Engine/Base/BaseResource.h"
 #include "Scripts/Player/BulletScript.h"
 #include <cmath>
+#include <numbers>
 
 #ifdef _USEIMGUI
-#include "externals/imgui/imgui.h"
+#include <imgui.h>
 #endif
 
 // スクリプト自動登録マクロ（エディタに認識させる）
@@ -24,7 +25,7 @@ namespace {
     constexpr float kMaxOrbitSpeed = 5.0f;
     constexpr float kMinOrbitRadius = 1.0f;
     constexpr float kMaxOrbitRadius = 20.0f;
-    constexpr float kTwoPi = 6.2831853f;
+    constexpr float kTwoPi = std::numbers::pi_v<float> * 2.0f;
     constexpr float kShootCooldownDuration = 0.18f;
     constexpr float kMuzzleOffsetDistance = 1.2f;
     constexpr float kShootShakeIntensity = 0.08f;

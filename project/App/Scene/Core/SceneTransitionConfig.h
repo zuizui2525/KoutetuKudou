@@ -54,7 +54,9 @@ struct SingleTransitionSetting {
     Vector3 edgeColor = TransitionConstants::kDefaultDissolveEdgeColor;      // ディゾルブ発光色
     float edgeWidth = TransitionConstants::kDefaultDissolveEdgeWidth;        // ディゾルブ境界幅
 
-    // 有効かつ演出がNoneでないか判定
+    /// <summary>
+    /// この遷移演出が有効かつ TransitionEffectType::None 以外であるかを取得します。
+    /// </summary>
     bool IsActive() const {
         return enabled && effectType != TransitionEffectType::None;
     }
@@ -67,13 +69,19 @@ struct SceneTransitionConfig {
     SingleTransitionSetting outSetting; // 退場演出（このシーンから抜けるとき）
     SingleTransitionSetting inSetting;  // 入場演出（このシーンに入るとき）
 
-    // OUT設定が有効か判定
+    /// <summary>
+    /// 退場演出（OUT）が有効であるかを取得します。
+    /// </summary>
     bool HasOut() const { return outSetting.IsActive(); }
 
-    // IN設定が有効か判定
+    /// <summary>
+    /// 入場演出（IN）が有効であるかを取得します。
+    /// </summary>
     bool HasIn() const { return inSetting.IsActive(); }
 
-    // ヘルパー: 表示用ラベル文字列の取得
+    /// <summary>
+    /// 指定された演出種別のインスペクター表示用ラベル文字列を取得します。
+    /// </summary>
     static const char* GetEffectTypeName(TransitionEffectType type) {
         switch (type) {
         case TransitionEffectType::None:          return "なし (None)";

@@ -9,6 +9,7 @@
 /// </summary>
 class CommandHistory {
 public:
+    /// <summary>CommandHistory のシングルトンインスタンスを取得します。</summary>
     static CommandHistory* GetInstance();
 
     /// <summary>
@@ -41,10 +42,9 @@ public:
     /// </summary>
     void Clear();
 
-    /// <summary>
-    /// 直近のUndo/Redoコマンド名を取得（UI表示用）
-    /// </summary>
+    /// <summary>直近のUndo対象コマンド名を取得します（UI表示用）。</summary>
     std::string GetUndoName() const;
+    /// <summary>直近のRedo対象コマンド名を取得します（UI表示用）。</summary>
     std::string GetRedoName() const;
 
 private:

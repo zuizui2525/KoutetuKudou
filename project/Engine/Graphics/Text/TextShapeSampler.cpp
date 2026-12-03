@@ -76,7 +76,9 @@ const std::vector<Vector2>& TextShapeSampler::ExtractPoints(
     void* pBits = nullptr;
     HBITMAP hBitmap = CreateDIBSection(hdc, &bmi, DIB_RGB_COLORS, &pBits, nullptr, 0);
     if (!hBitmap || !pBits) {
-        if (hFont) DeleteObject(hFont);
+        if (hFont) {
+            DeleteObject(hFont);
+        }
         DeleteDC(hdc);
         return cachedPoints_;
     }
@@ -111,17 +113,32 @@ const std::vector<Vector2>& TextShapeSampler::ExtractPoints(
             uint8_t b = pixels[idx + 0];
             uint8_t g = pixels[idx + 1];
             uint8_t r = pixels[idx + 2];
-            uint8_t luminance = static_cast<uint8_t>((static_cast<uint32_t>(r) * 77 + static_cast<uint32_t>(g) * 150 + static_cast<uint32_t>(b) * 29) >> 8);
+            constexpr uint32_t kLumaWeightR = 77;
+            constexpr uint32_t kLumaWeightG = 150;
+            constexpr uint32_t kLumaWeightB = 29;
+            constexpr uint32_t kLumaShiftBits = 8;
+            uint8_t luminance = static_cast<uint8_t>(
+                (static_cast<uint32_t>(r) * kLumaWeightR
+                    + static_cast<uint32_t>(g) * kLumaWeightG
+                    + static_cast<uint32_t>(b) * kLumaWeightB) >> kLumaShiftBits);
 
             if (luminance >= kLuminanceThreshold) {
                 float fx = static_cast<float>(x);
                 float fy = static_cast<float>(y);
                 rawPoints.push_back({ fx, fy });
 
-                if (fx < minX) minX = fx;
-                if (fx > maxX) maxX = fx;
-                if (fy < minY) minY = fy;
-                if (fy > maxY) maxY = fy;
+                if (fx < minX) {
+                    minX = fx;
+                }
+                if (fx > maxX) {
+                    maxX = fx;
+                }
+                if (fy < minY) {
+                    minY = fy;
+                }
+                if (fy > maxY) {
+                    maxY = fy;
+                }
             }
         }
     }
@@ -143,18 +160,21 @@ const std::vector<Vector2>& TextShapeSampler::ExtractPoints(
     // 縦幅を基準（-1.0f 〜 1.0f）としつつ、文字数が多い時は夜空の画面枠に収まるよう自動縮小フィット
     constexpr float kMaxAspectExtent = 2.2f; // 夜空の横幅比率の上限
 
+    constexpr float kMinExtentEpsilon = 0.0001f;
     float halfHeight = (maxY - minY) * kHalf;
     float halfWidth  = (maxX - minX) * kHalf;
-    if (halfHeight <= 0.0001f) halfHeight = 1.0f;
+    if (halfHeight <= kMinExtentEpsilon) {
+        halfHeight = 1.0f;
+    }
 
     float boundExtent = halfHeight;
     if (halfWidth / halfHeight > kMaxAspectExtent) {
         boundExtent = halfWidth / kMaxAspectExtent;
     }
 
-
-
-    if (boundExtent <= 0.0001f) boundExtent = 1.0f;
+    if (boundExtent <= kMinExtentEpsilon) {
+        boundExtent = 1.0f;
+    }
 
     cachedPoints_.reserve(rawPoints.size());
     for (const auto& pt : rawPoints) {
@@ -166,4 +186,3 @@ const std::vector<Vector2>& TextShapeSampler::ExtractPoints(
 
     return cachedPoints_;
 }
-

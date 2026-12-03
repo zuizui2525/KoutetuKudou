@@ -1,6 +1,9 @@
 #pragma once
 #include "EffectSetting.h"
 
+/// <summary>
+/// 継続発生する小型の炎（黄金オレンジ→赤熱フェード）エフェクト設定
+/// </summary>
 class FireEffectSetting : public EffectSetting {
 public:
     FireEffectSetting() {

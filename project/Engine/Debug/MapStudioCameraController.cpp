@@ -148,10 +148,18 @@ void MapStudioCameraController::UpdateInput(bool isViewportHovered, const Vector
 
         auto input = InputResource::GetInput();
         Vector3 move = kZeroVec3;
-        if (ImGui::IsKeyDown(ImGuiKey_W) || (input && input->Press(DIK_W))) move = move + forward;
-        if (ImGui::IsKeyDown(ImGuiKey_S) || (input && input->Press(DIK_S))) move = move - forward;
-        if (ImGui::IsKeyDown(ImGuiKey_D) || (input && input->Press(DIK_D))) move = move + right;
-        if (ImGui::IsKeyDown(ImGuiKey_A) || (input && input->Press(DIK_A))) move = move - right;
+        if (ImGui::IsKeyDown(ImGuiKey_W) || (input && input->Press(DIK_W))) {
+            move = move + forward;
+        }
+        if (ImGui::IsKeyDown(ImGuiKey_S) || (input && input->Press(DIK_S))) {
+            move = move - forward;
+        }
+        if (ImGui::IsKeyDown(ImGuiKey_D) || (input && input->Press(DIK_D))) {
+            move = move + right;
+        }
+        if (ImGui::IsKeyDown(ImGuiKey_A) || (input && input->Press(DIK_A))) {
+            move = move - right;
+        }
         if (ImGui::IsKeyDown(ImGuiKey_Space) || ImGui::IsKeyDown(ImGuiKey_E) ||
             (input && (input->Press(DIK_SPACE) || input->Press(DIK_E)))) {
             move = move + kLocalUp;
