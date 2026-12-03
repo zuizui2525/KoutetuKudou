@@ -18,6 +18,47 @@ mono_crash.*
 
 # Build results
 generated/
+[Dd]ebug/
+[Dd]ebugPublic/
+[Rr]elease/
+[Rr]eleases/
+x64/
+x86/
+[Ww][Ii][Nn]32/
+[Aa][Rr][Mm]/
+[Aa][Rr][Mm]64/
+bld/
+[Bb]in/
+[Oo]bj/
+[Ll]og/
+[Ll]ogs/
+
+# C++ build intermediate & binary artifacts
+*.obj
+*.pdb
+*.ilk
+*.pch
+*.ipch
+*.tlog
+*.lastbuildstate
+*.idb
+*.exp
+*.iobj
+*.ipdb
+*.exe
+*.dll
+*.lib
+*.suo
+*.db
+*.VC.opendb
+
+# 例外保護: 3Dモデル用 Wavefront OBJ アセットと外部ライブラリ（assimp 等）は追跡対象から除外しない
+!project/resources/obj/
+!project/resources/**/*.obj
+!project/externals/assimp/lib/Debug/
+!project/externals/assimp/lib/Release/
+!project/externals/assimp/lib/**/*.lib
+!project/externals/**/bin/*.dll
 
 # Visual Studio 2015/2017 cache/options directory
 .vs/
