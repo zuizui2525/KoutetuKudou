@@ -19,8 +19,8 @@ class TextObject2D;
 class TextTextureGenerator;
 
 /// <summary>
-/// 最上部フルワイドEXPゲージ、画面左上のLVバッジ＆所持バフアイコンバー、
-/// 画面右上のステータス要約パネル、およびダダサバイバー風のレベルアップ3択カード選択UIを担当するスクリプト
+/// 左下HP直下のLV＆EXPゲージパネル、画面左上の所持強化アイコンバー（獲得分のみ）、
+/// 画面右上の霊魂吸収カウントパネル、およびレベルアップ3択カード選択UIを担当するスクリプト
 /// </summary>
 class UpgradeHudScript : public ScriptComponent {
 public:
@@ -75,27 +75,22 @@ private:
     void ConfirmLevelUpChoice(int choiceIndex);
 
     /// <summary>
-    /// 最上部フルワイドEXPバー、上部左のLV＆所持バフアイコンバー、上部右のステータス要約を描画します。
+    /// 左下EXPパネル、左上の所持強化アイコンバー、右上の霊魂吸収パネルを描画します。
     /// </summary>
     void RenderExpAndBuffBarDirectX();
 
     /// <summary>
-    /// 画面最上部のフルワイドEXPゲージバーを描画します。
+    /// 画面左下・HPパネル直下に幅を揃えたLV＆経験値（EXP）バーパネルを描画します。
     /// </summary>
-    void RenderTopExpBarDirectX(float renderWidth, float expRatio);
+    void RenderBottomExpPanelDirectX(float renderHeight, float expRatio);
 
     /// <summary>
-    /// 画面左上のLVバッジおよび内蔵ミニEXPゲージを描画します。
-    /// </summary>
-    void RenderLvBadgeDirectX(float expRatio);
-
-    /// <summary>
-    /// 画面左上の所持バフアイコンバー（最大8スロット）を描画します。
+    /// 画面左上の所持強化アイコンバー（獲得済みの強化のみ表示）を描画します。
     /// </summary>
     void RenderOwnedBuffSlotsDirectX();
 
     /// <summary>
-    /// 画面右上の霊魂カウント＆武器スペック要約パネルを描画します。
+    /// 画面右上の霊魂吸収カウントパネルを描画します。
     /// </summary>
     void RenderStatsSummaryDirectX(float renderWidth);
 
@@ -121,22 +116,19 @@ private:
     static constexpr int kNoHoverIndex = -1;
     static constexpr int kLevelUpInputGuardFrames = 15;
 
-    // EXPバー・LVバッジ・所持バフアイコンバー・ステータス要約レイアウト定数
-    static constexpr float kTopExpBarHeight = 12.0f;
-    static constexpr float kLvBadgeX = 20.0f;
-    static constexpr float kLvBadgeY = 20.0f;
-    static constexpr float kLvBadgeWidth = 74.0f;
-    static constexpr float kLvBadgeHeight = 56.0f;
-    static constexpr float kLvBadgeGaugePadX = 6.0f;
-    static constexpr float kLvBadgeGaugeHeight = 8.0f;
-    static constexpr float kLvBadgeGaugeBottomPad = 7.0f;
-    static constexpr float kBuffBarStartX = 102.0f;
-    static constexpr float kBuffSlotWidth = 38.0f;
-    static constexpr float kBuffSlotHeight = 56.0f;
-    static constexpr float kBuffSlotGap = 5.0f;
-    static constexpr float kStatsPanelWidth = 320.0f;
-    static constexpr float kStatsPanelHeight = 36.0f;
-    static constexpr float kStatsPanelMarginRight = 20.0f;
+    // 左下EXPパネル・左上所持バフアイコンバー・右上ステータス要約レイアウト定数
+    static constexpr float kExpPanelPadX = 10.0f;
+    static constexpr float kExpPanelBarHeight = 10.0f;
+    static constexpr float kExpPanelBarBottomPad = 9.0f;
+    static constexpr float kBuffBarStartX = 24.0f;
+    static constexpr float kBuffBarY = 14.0f;
+    static constexpr float kBuffSlotWidth = 42.0f;
+    static constexpr float kBuffSlotHeight = 52.0f;
+    static constexpr float kBuffSlotGap = 6.0f;
+    static constexpr float kStatsPanelWidth = 180.0f;
+    static constexpr float kStatsPanelHeight = 34.0f;
+    static constexpr float kStatsPanelMarginRight = 24.0f;
+    static constexpr float kStatsPanelY = 14.0f;
 
     // 3択アップグレード画面レイアウト定数
     static constexpr float kLevelUpHeaderWidth = 580.0f;
@@ -172,17 +164,15 @@ private:
     float animTimer_ = 0.0f;
     std::vector<int> currentUpgradeChoices_;
 
-    // 1. 最上部EXPバー ＆ LVバッジ ＆ 所持バフアイコンバー ＆ 右上ステータス要約パーツ
+    // 1. 左下EXPパネル ＆ 左上所持強化バー ＆ 右上霊魂＆武器性能パネルパーツ
+    std::unique_ptr<SpriteObject> expPanelBgSprite_;
+    std::unique_ptr<Line2DObject> expPanelBorders_[kBorderCount];
     std::unique_ptr<SpriteObject> expBarBgSprite_;
     std::unique_ptr<SpriteObject> expBarFillSprite_;
-    std::unique_ptr<Line2DObject> expBarBottomLine_;
-
-    std::unique_ptr<SpriteObject> lvBadgeBgSprite_;
-    std::unique_ptr<SpriteObject> lvExpBarBgSprite_;
-    std::unique_ptr<SpriteObject> lvExpBarFillSprite_;
-    std::unique_ptr<Line2DObject> lvBadgeBorders_[kBorderCount];
-    std::unique_ptr<TextObject2D> lvBadgeTextObj_;
-    std::unique_ptr<TextTextureGenerator> lvBadgeTextGen_;
+    std::unique_ptr<TextObject2D> expLvTextObj_;
+    std::unique_ptr<TextTextureGenerator> expLvTextGen_;
+    std::unique_ptr<TextObject2D> expValueTextObj_;
+    std::unique_ptr<TextTextureGenerator> expValueTextGen_;
 
     std::unique_ptr<SpriteObject> buffSlotBgSprites_[kMaxBuffIconSlots];
     std::unique_ptr<Line2DObject> buffSlotBorders_[kMaxBuffIconSlots][kBorderCount];
@@ -191,8 +181,8 @@ private:
 
     std::unique_ptr<SpriteObject> statsPanelBgSprite_;
     std::unique_ptr<Line2DObject> statsPanelBorders_[kBorderCount];
-    std::unique_ptr<TextObject2D> statsPanelTextObj_;
-    std::unique_ptr<TextTextureGenerator> statsPanelTextGen_;
+    std::unique_ptr<TextObject2D> statsSoulTextObj_;
+    std::unique_ptr<TextTextureGenerator> statsSoulTextGen_;
 
     // 2. 3択アップグレード選択画面パーツ
     std::unique_ptr<SpriteObject> levelUpDimSprite_;

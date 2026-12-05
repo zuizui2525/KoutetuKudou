@@ -12,7 +12,7 @@
 #endif
 
 namespace {
-    // インスペクター編集用定数 (マジックナンバー排除)
+    // インスペクター編集用定数
     constexpr size_t kTextBufferSize = 512;
     constexpr float kMinFontSize = 8.0f;
     constexpr float kMaxFontSize = 256.0f;
@@ -50,9 +50,11 @@ TextRenderer2DComponent::TextRenderer2DComponent() {
 }
 
 TextRenderer2DComponent::~TextRenderer2DComponent() {
-    if (auto engine = EngineResource::GetEngine()) {
-        if (auto dxCommon = engine->GetDxCommon()) {
-            dxCommon->FlushGPU();
+    if (!GameObject::IsBatchGpuFlushed()) {
+        if (auto engine = EngineResource::GetEngine()) {
+            if (auto dxCommon = engine->GetDxCommon()) {
+                dxCommon->FlushGPU();
+            }
         }
     }
 }

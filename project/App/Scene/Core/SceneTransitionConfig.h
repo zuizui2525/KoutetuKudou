@@ -4,7 +4,7 @@
 #include "Engine/Math/MathStructs.h"
 
 /// <summary>
-/// 画面遷移（トランジション）の定数群（マジックナンバー排除）
+/// 画面遷移（トランジション）の定数群
 /// </summary>
 namespace TransitionConstants {
     constexpr float kDefaultSingleDuration = 0.5f; // 単体（INまたはOUT）のデフォルト秒数

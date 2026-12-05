@@ -16,7 +16,7 @@
 /// </summary>
 class ParticleStudioWindow {
 public:
-    // マジックナンバー排除のための定数
+    // パーティクルスタジオ設定定数
     static constexpr uint32_t kDefaultPreviewWidth = 1280;
     static constexpr uint32_t kDefaultPreviewHeight = 720;
     static constexpr UINT kStudioSrvHeapIndex = TextureManager::kReservedParticleStudioIndex; // SRVヒープの予約スロット (システム予約領域スロット4)

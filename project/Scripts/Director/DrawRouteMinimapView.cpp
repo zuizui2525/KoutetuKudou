@@ -843,21 +843,20 @@ void DrawRouteMinimapView::RenderHoverDetailCard(
 
     if (lastHoverCardKey_ != keyBuf) {
         lastHoverCardKey_ = keyBuf;
-        if (hoverCardTitleGen_->Generate(titleStr, "Yu Gothic UI", kHoverCardTitleFontSize, kTextAlignCenter, true, false, false)) {
-            hoverCardTitleW_ = static_cast<float>(hoverCardTitleGen_->GetWidth());
-            hoverCardTitleH_ = static_cast<float>(hoverCardTitleGen_->GetHeight());
-            hoverCardTitleObj_->SetSize(hoverCardTitleW_, hoverCardTitleH_);
-        }
-        if (hoverCardStatGen_->Generate(statStr, "Yu Gothic UI", kHoverCardStatFontSize, kTextAlignLeft, true, false, false)) {
-            hoverCardStatW_ = static_cast<float>(hoverCardStatGen_->GetWidth());
-            hoverCardStatH_ = static_cast<float>(hoverCardStatGen_->GetHeight());
-            hoverCardStatObj_->SetSize(hoverCardStatW_, hoverCardStatH_);
-        }
-        if (hoverCardTipGen_->Generate(tipStr, "Yu Gothic UI", kHoverCardTipFontSize, kTextAlignLeft, true, false, false)) {
-            hoverCardTipW_ = static_cast<float>(hoverCardTipGen_->GetWidth());
-            hoverCardTipH_ = static_cast<float>(hoverCardTipGen_->GetHeight());
-            hoverCardTipObj_->SetSize(hoverCardTipW_, hoverCardTipH_);
-        }
+        hoverCardTitleGen_->Generate(titleStr, "Yu Gothic UI", kHoverCardTitleFontSize, kTextAlignCenter, true, false, false);
+        hoverCardTitleW_ = static_cast<float>(hoverCardTitleGen_->GetWidth());
+        hoverCardTitleH_ = static_cast<float>(hoverCardTitleGen_->GetHeight());
+        hoverCardTitleObj_->SetSize(hoverCardTitleW_, hoverCardTitleH_);
+
+        hoverCardStatGen_->Generate(statStr, "Yu Gothic UI", kHoverCardStatFontSize, kTextAlignLeft, true, false, false);
+        hoverCardStatW_ = static_cast<float>(hoverCardStatGen_->GetWidth());
+        hoverCardStatH_ = static_cast<float>(hoverCardStatGen_->GetHeight());
+        hoverCardStatObj_->SetSize(hoverCardStatW_, hoverCardStatH_);
+
+        hoverCardTipGen_->Generate(tipStr, "Yu Gothic UI", kHoverCardTipFontSize, kTextAlignLeft, true, false, false);
+        hoverCardTipW_ = static_cast<float>(hoverCardTipGen_->GetWidth());
+        hoverCardTipH_ = static_cast<float>(hoverCardTipGen_->GetHeight());
+        hoverCardTipObj_->SetSize(hoverCardTipW_, hoverCardTipH_);
     }
 
     constexpr float kRenderHeight = static_cast<float>(WindowApp::kClientHeight);

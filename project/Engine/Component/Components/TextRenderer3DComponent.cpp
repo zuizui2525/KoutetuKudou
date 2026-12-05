@@ -12,7 +12,7 @@
 #endif
 
 namespace {
-    // インスペクター編集用定数 (マジックナンバー排除)
+    // インスペクター編集用定数
     constexpr size_t kTextBufferSize = 512;
     constexpr float kMinFontSize = 8.0f;
     constexpr float kMaxFontSize = 256.0f;
@@ -67,9 +67,11 @@ TextRenderer3DComponent::TextRenderer3DComponent() {
 }
 
 TextRenderer3DComponent::~TextRenderer3DComponent() {
-    if (auto engine = EngineResource::GetEngine()) {
-        if (auto dxCommon = engine->GetDxCommon()) {
-            dxCommon->FlushGPU();
+    if (!GameObject::IsBatchGpuFlushed()) {
+        if (auto engine = EngineResource::GetEngine()) {
+            if (auto dxCommon = engine->GetDxCommon()) {
+                dxCommon->FlushGPU();
+            }
         }
     }
 }
@@ -317,7 +319,7 @@ void TextRenderer3DComponent::DrawInspector() {
         SetAlignment(alignVal);
     }
 
-    // ビルボードモード選択 (ユーザー要望の選択肢)
+    // ビルボードモード選択
     int billboardVal = static_cast<int>(billboardMode_);
     if (ImGui::Combo(("Billboard Mode" + idPrefix).c_str(), &billboardVal, kBillboardModeNames, kBillboardModeCount)) {
         SetBillboardMode(static_cast<TextObject3D::BillboardMode>(billboardVal));

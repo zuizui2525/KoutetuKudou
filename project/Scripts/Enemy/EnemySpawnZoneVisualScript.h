@@ -10,8 +10,9 @@ class CylinderObject;
 class TextRenderer2DComponent;
 
 /// <summary>
-/// 敵スポーン地点（EnemySpawnPointScript）の3Dハザードゾーン可視化
-/// （地面塗りつぶし円盤・外周リング・外向き拡散ソナー・湧き上がり浮上リング・警戒円柱）を担当するスクリプト
+/// 敵スポーン地点（EnemySpawnPointScript）の3Dハザードゾーン可視化を担当するスクリプト。
+/// 6敵種カラーテーマ別の円周粒子リング・立ち昇る霊気ウィスプ・拡散波紋リング・ホバー連動ビーコン柱を
+/// パーティクル主体で表現します（任意で従来の補助ガイドメッシュ併用も可能）。
 /// </summary>
 class EnemySpawnZoneVisualScript : public ScriptComponent {
 public:
@@ -22,12 +23,16 @@ public:
     void Start() override;
     void OnUpdate() override;
     void Draw() override;
+    void DrawTransparent() override;
     void OnInspectorGUI() override;
 
     /// <summary>
     /// トリガーリセット時にフェードアウト不透明度を完全表示状態へ戻します。
     /// </summary>
-    void ResetFade() { triggerFadeAlpha_ = kFullVisibleAlpha; }
+    void ResetFade() {
+        triggerFadeAlpha_ = kFullVisibleAlpha;
+        playPerimeterFadeAlpha_ = kFullVisibleAlpha;
+    }
 
     /// <summary>
     /// 3Dハザードゾーン表示が有効であるかを取得します。
@@ -53,6 +58,9 @@ private:
     void ResolveReferences();
     void EnsureVisuals();
     bool ShouldFadeOutOnPlay() const;
+    bool ResolveIsGamePlayPhase(int& outActiveArea) const;
+    void EmitHazardZoneParticles(bool isGamePlay, bool didWaveWrap);
+    void UpdateAndDrawGroundDisc(bool isGamePlay);
     void UpdateVisuals(bool isGamePlay);
     void DrawVisuals(bool isGamePlay);
     void UpdateText2D();
@@ -73,10 +81,15 @@ private:
     TextRenderer2DComponent* text2D_ = nullptr;
 
     bool showHazardZone_ = true;
+    bool enableParticleVisuals_ = true;
+    bool showGroundFillDisc_ = true;
+    bool showGuideMeshInDrawRoute_ = false;
     float cylinderHeight_ = kDefaultCylinderHeight;
     float visualRotationAngle_ = 0.0f;
     float waveAnimPhase_ = 0.0f;
     float triggerFadeAlpha_ = kFullVisibleAlpha;
+    float playPerimeterFadeAlpha_ = kFullVisibleAlpha;
+    int emitFrameCounter_ = 0;
 
     std::unique_ptr<FlatRingObject> groundDisc_;
     std::unique_ptr<FlatRingObject> groundRing_;

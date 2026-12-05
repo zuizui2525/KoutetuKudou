@@ -75,7 +75,7 @@ void PSOManager::RegisterPreset(const std::string& name, const PSOPreset& preset
     assert(device_);
 
     // -------------------------------------------------------
-    // ★修正ポイント: マップへの参照を使って直接操作する
+    // マップ上の要素参照を直接更新
     // -------------------------------------------------------
     // ローカル変数で作ってから代入すると、コピー発生時にポインタがずれるため、
     // 最初からマップ内のメモリ領域を使用します。
@@ -85,7 +85,7 @@ void PSOManager::RegisterPreset(const std::string& name, const PSOPreset& preset
     data.originalPreset = preset;
     data.rootSignature = preset.rootSignature;
 
-    // 2. ★確定したメモリ位置にある Builder を使って InputLayout を再構築する★
+    // 2. 確定したメモリ位置にある Builder を使用して InputLayout を再構築
     // これにより、InputLayoutDesc.pInputElementDescs が指す文字列ポインタが
     // 「data.originalPreset 内部の文字列」を正しく指すようになります。
     data.originalPreset.inputLayoutDesc = data.originalPreset.ilBuilder_.Build();
@@ -153,7 +153,7 @@ HRESULT PSOManager::UpdateBlendMode(const std::string& name, BlendMode mode) {
     desc.VS = data.originalPreset.shaderProgram.GetVS();
     desc.PS = data.originalPreset.shaderProgram.GetPS();
 
-    desc.BlendState = newBlendDesc; // ★ここだけ更新
+    desc.BlendState = newBlendDesc; // ブレンドステートのみ更新
 
     desc.RasterizerState = data.originalPreset.rasterizerDesc;
     desc.DepthStencilState = data.originalPreset.depthStencilDesc;
@@ -170,7 +170,7 @@ HRESULT PSOManager::UpdateBlendMode(const std::string& name, BlendMode mode) {
     if (SUCCEEDED(hr)) {
         // 成功したら差し替え
         data.pso = newPso;
-        data.originalPreset.blendDesc = newBlendDesc; // プリセット情報も更新しておく
+        data.originalPreset.blendDesc = newBlendDesc; // プリセット情報も同期更新
         Log::Write(std::format(L" ├─ 【PSOブレンド更新】 プリセット:「{}」 のブレンドモードを「{}」に変更しました。", ConvertString(name), (int)mode));
         return S_OK;
     }

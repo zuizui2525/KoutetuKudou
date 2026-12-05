@@ -81,6 +81,11 @@ public:
     /// <summary>環境マップの反射係数を設定します。</summary>
     void SetEnvironmentCoefficient(float coef);
 
+    /// <summary>テクスチャ UV タイリング倍率（U, V）を取得します。</summary>
+    const Vector2& GetUvScale() const { return uvScale_; }
+    /// <summary>テクスチャ UV タイリング倍率（U, V）を設定します。</summary>
+    void SetUvScale(const Vector2& uvScale);
+
     /// <summary>コンポーネント固有のローカルオフセット Transform への参照を取得します。</summary>
     Transform& GetOffset() { return offset_; }
     /// <summary>コンポーネント固有のローカルオフセット Transform への const 参照を取得します。</summary>
@@ -120,10 +125,12 @@ private:
     std::string envMapKey_ = "";
     std::string animationKey_ = "";
     bool isAnimationPlaying_ = false;
-    bool showSkeleton_ = true;
+    bool showSkeleton_ = false;
+    bool hasBeenDrawn_ = false;
 
     Vector4 color_ = { 1.0f, 1.0f, 1.0f, 1.0f };
     int lightingMode_ = 2; // 0:None, 1:Lambert, 2:HalfLambert (デフォルト: HalfLambert)
     float shininess_ = 30.0f;
     float environmentCoefficient_ = 1.0f; // 環境マップ反射係数 (デフォルト: 1.0f)
+    Vector2 uvScale_ = { 1.0f, 1.0f };
 };

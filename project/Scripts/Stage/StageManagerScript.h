@@ -25,7 +25,7 @@ private:
     void BuildStageGeometry();
 
 private:
-    // マジックナンバー排除のための定数
+    // ステージ管理定数
     static constexpr int kAreaCount = 4;
     static constexpr float kAreaLength = 120.0f;     // 1エリアの長さ（m）
     static constexpr float kBoundaryX = 50.0f;       // 左右の境界幅（m）

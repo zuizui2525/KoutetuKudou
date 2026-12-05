@@ -9,7 +9,7 @@ BlendStateBuilder::BlendStateBuilder() {
     rt0.RenderTargetWriteMask = D3D12_COLOR_WRITE_ENABLE_ALL;
     rt0.BlendEnable = FALSE;
 
-    // ★追加: コンストラクタでも無効な値(0)のままにしないよう、安全な初期値を入れておく
+    // コンストラクタ時点で無効値 (0) のままにならないよう安全な初期値を設定
     rt0.SrcBlendAlpha = D3D12_BLEND_ONE;
     rt0.DestBlendAlpha = D3D12_BLEND_ZERO;
     rt0.BlendOpAlpha = D3D12_BLEND_OP_ADD;
@@ -24,7 +24,7 @@ void BlendStateBuilder::SetBlendMode(BlendMode mode) {
     switch (mode) {
     case BlendMode::None:
         rt0.BlendEnable = FALSE;
-        // 無効時でも念のため有効な値を入れておくのが安全
+        // 無効時でも有効な定数値を設定し未初期化状態を防止
         rt0.SrcBlend = D3D12_BLEND_ONE;
         rt0.DestBlend = D3D12_BLEND_ZERO;
         rt0.BlendOp = D3D12_BLEND_OP_ADD;
@@ -39,7 +39,7 @@ void BlendStateBuilder::SetBlendMode(BlendMode mode) {
         rt0.SrcBlend = D3D12_BLEND_SRC_ALPHA;
         rt0.DestBlend = D3D12_BLEND_INV_SRC_ALPHA;
 
-        // ★修正: レンダーターゲットのアルファ値を維持（上書きしない）
+        // レンダーターゲットのアルファ値を維持（上書きしない）
         rt0.SrcBlendAlpha = D3D12_BLEND_ZERO;
         rt0.DestBlendAlpha = D3D12_BLEND_ONE;
         rt0.BlendOpAlpha = D3D12_BLEND_OP_ADD;
@@ -51,7 +51,7 @@ void BlendStateBuilder::SetBlendMode(BlendMode mode) {
         rt0.SrcBlend = D3D12_BLEND_SRC_ALPHA;
         rt0.DestBlend = D3D12_BLEND_ONE;
 
-        // ★修正: レンダーターゲットのアルファ値を維持（上書きしない）
+        // レンダーターゲットのアルファ値を維持（上書きしない）
         rt0.SrcBlendAlpha = D3D12_BLEND_ZERO;
         rt0.DestBlendAlpha = D3D12_BLEND_ONE;
         rt0.BlendOpAlpha = D3D12_BLEND_OP_ADD;
@@ -63,7 +63,7 @@ void BlendStateBuilder::SetBlendMode(BlendMode mode) {
         rt0.SrcBlend = D3D12_BLEND_SRC_ALPHA;
         rt0.DestBlend = D3D12_BLEND_ONE;
 
-        // ★修正: レンダーターゲットのアルファ値を維持（上書きしない）
+        // レンダーターゲットのアルファ値を維持（上書きしない）
         rt0.SrcBlendAlpha = D3D12_BLEND_ZERO;
         rt0.DestBlendAlpha = D3D12_BLEND_ONE;
         rt0.BlendOpAlpha = D3D12_BLEND_OP_ADD;
@@ -75,7 +75,7 @@ void BlendStateBuilder::SetBlendMode(BlendMode mode) {
         rt0.SrcBlend = D3D12_BLEND_ZERO;
         rt0.DestBlend = D3D12_BLEND_SRC_COLOR;
 
-        // ★修正: レンダーターゲットのアルファ値を維持（上書きしない）
+        // レンダーターゲットのアルファ値を維持（上書きしない）
         rt0.SrcBlendAlpha = D3D12_BLEND_ZERO;
         rt0.DestBlendAlpha = D3D12_BLEND_ONE;
         rt0.BlendOpAlpha = D3D12_BLEND_OP_ADD;
@@ -87,7 +87,7 @@ void BlendStateBuilder::SetBlendMode(BlendMode mode) {
         rt0.SrcBlend = D3D12_BLEND_INV_DEST_COLOR;
         rt0.DestBlend = D3D12_BLEND_ONE;
 
-        // ★修正: レンダーターゲットのアルファ値を維持（上書きしない）
+        // レンダーターゲットのアルファ値を維持（上書きしない）
         rt0.SrcBlendAlpha = D3D12_BLEND_ZERO;
         rt0.DestBlendAlpha = D3D12_BLEND_ONE;
         rt0.BlendOpAlpha = D3D12_BLEND_OP_ADD;

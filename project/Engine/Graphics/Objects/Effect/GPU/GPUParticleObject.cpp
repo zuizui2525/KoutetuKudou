@@ -17,7 +17,7 @@
 #endif
 
 namespace {
-    // 弾丸連射時や複数エミッター間で同一乱数列になるのを防ぐグローバルシードカウンター (マジックナンバー排除)
+    // 連射時や複数エミッター間で同一乱数列になることを防ぐグローバルシードカウンター
     static std::atomic<uint32_t> s_globalSeedCounter{ 12345 };
     constexpr uint32_t kSeedPrimeMultiplier = 2654435761u; // クヌースの乗数ハッシュ定数
     // HLSL側の GPUParticle と完全に同一のメモリ配置 (64バイト)

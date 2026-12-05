@@ -21,6 +21,7 @@
 #include "Engine/Component/GameObject.h"
 #include "Engine/Component/ScriptRegistry.h"
 #include "App/Scene/Core/SceneManager.h"
+#include "App/Scene/Core/SceneTransitionManager.h"
 #include "App/Scene/Core/Scene.h"
 #include "App/Scene/Core/SceneDirector.h"
 #include "App/Scene/Generic/GenericScene.h"
@@ -371,7 +372,7 @@ void GamePhaseControllerScript::TransitionToDraw() {
     if (combatHud_) {
         combatHud_->ResetForDraw();
     }
-    drawPhaseFadeAlpha_ = kOne;
+    drawPhaseFadeAlpha_ = SceneTransitionManager::GetInstance()->IsTransitioning() ? kZero : kOne;
 }
 
 void GamePhaseControllerScript::TransitionToCountdown() {

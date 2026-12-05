@@ -72,6 +72,13 @@ public:
     /// </summary>
     void SetCompassEnabled(bool enabled) { isCompassEnabled_ = enabled; }
 
+    // 左下ステータスユニット（HP＋直下EXPパネル）で UpgradeHudScript と共有する配置定数
+    static constexpr float kHudStatusMarginLeft = 28.0f;
+    static constexpr float kHudStatusMarginBottom = 24.0f;
+    static constexpr float kHudStatusPanelWidth = 280.0f;
+    static constexpr float kHudExpPanelHeight = 52.0f;
+    static constexpr float kHudStatusPanelGap = 6.0f;
+
 private:
     /// <summary>
     /// シーンディレクターおよびプレイヤー関連の参照を解決します。
@@ -127,27 +134,29 @@ private:
     static constexpr int kBorderCount = 4;
 
     // 走行戦闘中HUDのレイアウト定数
-    static constexpr float kHudHpPanelWidth = 260.0f;
-    static constexpr float kHudHpPanelHeight = 44.0f;
-    static constexpr float kHudHpMarginLeft = 32.0f;
-    static constexpr float kHudHpMarginBottom = 32.0f;
-    static constexpr float kHudHpBarPadding = 6.0f;
+    static constexpr float kHudHpPanelHeight = 58.0f;
+    static constexpr float kHudHpBarPadding = 10.0f;
     static constexpr float kHudHpBarHeight = 12.0f;
 
-    static constexpr float kHudAmmoPanelWidth = 210.0f;
-    static constexpr float kHudAmmoPanelHeight = 44.0f;
-    static constexpr float kHudAmmoMarginRight = 32.0f;
-    static constexpr float kHudAmmoMarginBottom = 32.0f;
+    static constexpr float kHudAmmoPanelWidth = 230.0f;
+    static constexpr float kHudAmmoPanelHeight = 56.0f;
+    static constexpr float kHudAmmoMarginRight = 28.0f;
+    static constexpr float kHudAmmoMarginBottom = 24.0f;
+    static constexpr float kHudAmmoBarPadding = 10.0f;
+    static constexpr float kHudAmmoBarHeight = 10.0f;
 
-    static constexpr float kHudAreaPanelWidth = 240.0f;
+    static constexpr float kHudAreaPanelWidth = 248.0f;
     static constexpr float kHudAreaPanelHeight = 36.0f;
-    static constexpr float kHudAreaMarginTop = 24.0f;
+    static constexpr float kHudAreaMarginTop = 14.0f;
     static constexpr float kHudAreaBelowCompassGap = 6.0f;
+    static constexpr float kHudAreaBarPadding = 10.0f;
+    static constexpr float kHudAreaBarHeight = 5.0f;
+    static constexpr float kHudAreaBarBottomPad = 5.0f;
 
     // 画面上部コンパスHUD（方位バー）定数
     static constexpr float kCompassBarWidth = 380.0f;
-    static constexpr float kCompassBarHeight = 26.0f;
-    static constexpr float kCompassBarY = 20.0f;
+    static constexpr float kCompassBarHeight = 24.0f;
+    static constexpr float kCompassBarY = 14.0f;
     static constexpr float kCompassFovDegrees = 120.0f;
     static constexpr float kCompassTickMajorHeight = 10.0f;
     static constexpr float kCompassTickMinorHeight = 6.0f;
@@ -156,7 +165,7 @@ private:
     // 拘束警告バナー定数
     static constexpr float kRestraintPanelWidth = 360.0f;
     static constexpr float kRestraintPanelHeight = 76.0f;
-    static constexpr float kRestraintPanelTopMargin = 92.0f;
+    static constexpr float kRestraintPanelTopMargin = 88.0f;
     static constexpr float kRestraintBarHeight = 10.0f;
     static constexpr float kRestraintBarPadding = 16.0f;
     static constexpr float kRestraintEdgeThickness = 5.0f;
@@ -165,7 +174,7 @@ private:
 
     // ポップアップ＆フラッシュ定数
     static constexpr int kHudPopupDurationFrames = 95;
-    static constexpr float kHudPopupBaseY = 158.0f;
+    static constexpr float kHudPopupBaseY = 146.0f;
     static constexpr float kHudPopupRiseDist = 34.0f;
     static constexpr float kFlashFadeSpeed = 2.8f;
 
@@ -194,13 +203,19 @@ private:
     std::unique_ptr<Line2DObject> hudHpBorders_[kBorderCount];
     std::unique_ptr<TextObject2D> hudHpTextObj_;
     std::unique_ptr<TextTextureGenerator> hudHpTextGen_;
+    std::unique_ptr<TextObject2D> hudHpValueTextObj_;
+    std::unique_ptr<TextTextureGenerator> hudHpValueTextGen_;
 
     std::unique_ptr<SpriteObject> hudAmmoBgSprite_;
+    std::unique_ptr<SpriteObject> hudAmmoBarBgSprite_;
+    std::unique_ptr<SpriteObject> hudAmmoBarFillSprite_;
     std::unique_ptr<Line2DObject> hudAmmoBorders_[kBorderCount];
     std::unique_ptr<TextObject2D> hudAmmoTextObj_;
     std::unique_ptr<TextTextureGenerator> hudAmmoTextGen_;
 
     std::unique_ptr<SpriteObject> hudAreaBgSprite_;
+    std::unique_ptr<SpriteObject> hudAreaBarBgSprite_;
+    std::unique_ptr<SpriteObject> hudAreaBarFillSprite_;
     std::unique_ptr<Line2DObject> hudAreaBorders_[kBorderCount];
     std::unique_ptr<TextObject2D> hudAreaTextObj_;
     std::unique_ptr<TextTextureGenerator> hudAreaTextGen_;

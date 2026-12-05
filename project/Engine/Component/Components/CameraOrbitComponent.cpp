@@ -9,7 +9,7 @@
 #endif
 
 namespace {
-    // デルタタイム定数（60FPS基準: マジックナンバー排除）
+    // デルタタイム定数（60 FPS 基準）
     constexpr float kDefaultDeltaTime = 1.0f / 60.0f;
 
     // インスペクター編集用定数
@@ -42,7 +42,7 @@ void CameraOrbitComponent::Update() {
     };
     owner_->SetPosition(newPos);
 
-    // 中心点への視線ベクトルとオイラー角の計算 (マジックナンバー排除)
+    // 中心点への視線ベクトルとオイラー角の計算
     Vector3 dir = {
         targetCenter_.x - newPos.x,
         targetCenter_.y - newPos.y,

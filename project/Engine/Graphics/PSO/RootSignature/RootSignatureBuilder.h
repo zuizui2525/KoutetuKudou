@@ -34,6 +34,6 @@ private:
     // メモリ保持用
     std::vector<D3D12_ROOT_DESCRIPTOR> descriptors_;
 
-    // ★追加: Descriptor Table を使うために範囲指定データを保持する必要がある
+    // Descriptor Table の範囲指定データを Build() まで保持
     std::vector<D3D12_DESCRIPTOR_RANGE> ranges_;
 };

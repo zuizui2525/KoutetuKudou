@@ -55,24 +55,24 @@ private:
 private:
     static inline ReticleControllerScript* sInstance_ = nullptr;
 
-    // マジックナンバー排除のための定数
+    // レティクル描画・照準定数
     static constexpr float kDefaultReticleSize = 52.0f;      // シャープなFPS標準レティクルサイズ (px: 半径26px)
     static constexpr float kDefaultHalfSize = 26.0f;         // レティクル半長 (px)
-    static constexpr int kDefaultHitMarkerDuration = 10;     // 命中演出の持続フレーム数 (約0.17秒)
-    static constexpr float kHitRingStartRadius = 14.0f;      // ヒット確認リング開始半径 (px)
-    static constexpr float kHitRingEndRadius = 38.0f;        // 通常ヒット確認リング終了半径 (px: レティクル外周を突き抜けて広がる)
-    static constexpr float kCriticalRingStartRadius = 16.0f; // クリティカル確認リング開始半径 (px)
-    static constexpr float kCriticalRingEndRadius = 46.0f;   // クリティカル確認リング終了半径 (px)
-    static constexpr float kHitRingThickness = 2.8f;         // 通常確認リングの太さ (px)
-    static constexpr float kCriticalRingThickness = 3.6f;    // クリティカル確認リングの太さ (px)
-    static constexpr float kHitTickBaseGap = 15.0f;          // 外周4方向ティックの中心からの基準離れ幅 (px)
-    static constexpr float kHitTickPopDist = 10.0f;          // 命中瞬間の外側弾け移動距離 (px)
-    static constexpr float kHitTickLength = 12.0f;           // 通常ヒットティック長さ (px)
-    static constexpr float kCriticalTickLength = 16.0f;      // クリティカルティック長さ (px)
-    static constexpr float kHitTickThickness = 3.2f;         // 通常ヒットティック太さ (px)
-    static constexpr float kCriticalTickThickness = 4.0f;    // クリティカルティック太さ (px)
-    static constexpr Vector4 kNormalHitColor = { 1.0f, 0.88f, 0.20f, 1.0f };    // 通常ヒット: 鮮明なゴールドイエロー
-    static constexpr Vector4 kCriticalHitColor = { 1.0f, 0.20f, 0.22f, 1.0f };  // ヘッドショット: 鮮烈レッド
+    static constexpr int kDefaultHitMarkerDuration = 8;      // 命中演出の持続フレーム数 (約0.13秒)
+    static constexpr float kHitRingStartRadius = 13.0f;      // ヒット確認リング開始半径 (px)
+    static constexpr float kHitRingEndRadius = 32.0f;        // 通常ヒット確認リング終了半径 (px: 視界と手応えの両立幅)
+    static constexpr float kCriticalRingStartRadius = 14.5f; // クリティカル確認リング開始半径 (px)
+    static constexpr float kCriticalRingEndRadius = 39.0f;   // クリティカル確認リング終了半径 (px)
+    static constexpr float kHitRingThickness = 2.3f;         // 通常確認リングの太さ (px)
+    static constexpr float kCriticalRingThickness = 2.9f;    // クリティカル確認リングの太さ (px)
+    static constexpr float kHitTickBaseGap = 13.5f;          // 外周4方向ティックの中心からの基準離れ幅 (px)
+    static constexpr float kHitTickPopDist = 8.0f;           // 命中瞬間の外側弾け移動距離 (px)
+    static constexpr float kHitTickLength = 10.0f;           // 通常ヒットティック長さ (px)
+    static constexpr float kCriticalTickLength = 14.0f;      // クリティカルティック長さ (px)
+    static constexpr float kHitTickThickness = 2.6f;         // 通常ヒットティック太さ (px)
+    static constexpr float kCriticalTickThickness = 3.2f;    // クリティカルティック太さ (px)
+    static constexpr Vector4 kNormalHitColor = { 1.0f, 0.88f, 0.24f, 0.92f };    // 通常ヒット: 明快なゴールドイエロー
+    static constexpr Vector4 kCriticalHitColor = { 1.0f, 0.22f, 0.24f, 0.98f };  // ヘッドショット: 鮮烈レッド
 
     float reticleSize_ = kDefaultReticleSize;
     float halfSize_ = kDefaultHalfSize;

@@ -24,9 +24,11 @@ PlayerHealthScript::PlayerHealthScript()
 }
 
 PlayerHealthScript::~PlayerHealthScript() {
-    if (auto engine = EngineResource::GetEngine()) {
-        if (auto dxCommon = engine->GetDxCommon()) {
-            dxCommon->FlushGPU();
+    if (!GameObject::IsBatchGpuFlushed()) {
+        if (auto engine = EngineResource::GetEngine()) {
+            if (auto dxCommon = engine->GetDxCommon()) {
+                dxCommon->FlushGPU();
+            }
         }
     }
     damageVignetteSprite_.reset();

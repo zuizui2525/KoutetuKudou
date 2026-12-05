@@ -13,7 +13,15 @@ class DebugEditor;
 /// DirectX 12・ウィンドウ・ログ・PSO・ImGui・デバッグエディタを統合管理するエンジン中核クラス（シングルトン）
 /// </summary>
 class Zuizui {
+private:
+    struct PrivateTag {};
+
 public:
+    explicit Zuizui(PrivateTag);
+    ~Zuizui();
+    Zuizui(const Zuizui&) = delete;
+    Zuizui& operator=(const Zuizui&) = delete;
+
     /// <summary>
     /// Zuizui エンジンのシングルトンインスタンスを取得します。
     /// </summary>
@@ -26,11 +34,6 @@ public:
         const wchar_t* title = L"title",
         const int32_t width = WindowApp::kClientWidth,
         const int32_t height = WindowApp::kClientHeight);
-
-    /// <summary>
-    /// エンジン基盤の毎フレーム更新処理を実行します。
-    /// </summary>
-    void Update();
 
     /// <summary>
     /// エンジン基盤・DirectX 12・ウィンドウを安全な順序で終了・解放します。
@@ -94,11 +97,10 @@ public:
 #endif
 
 private:
-    Zuizui() = default;
-    static Zuizui* instance;
+    static constexpr uint32_t kTargetFps = 60;
+    static std::unique_ptr<Zuizui> sInstance_;
 
     std::unique_ptr<WindowApp> window;
-    std::unique_ptr<Log> logger;
     std::unique_ptr<DxCommon> dxCommon;
     std::unique_ptr<PSOManager> psoManager;
 

@@ -9,7 +9,7 @@
 /// </summary>
 class TextShapeSampler {
 public:
-    // マジックナンバー排除用定数定義
+    // サンプリング設定定数
     static constexpr uint32_t kDefaultFontSize = 64;
     static constexpr uint32_t kMinBitmapDimension = 64;
     static constexpr uint32_t kMaxBitmapDimension = 1024;

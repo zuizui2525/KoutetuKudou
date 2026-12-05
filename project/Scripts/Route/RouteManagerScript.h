@@ -1,6 +1,7 @@
 #pragma once
 #include "Engine/Component/ScriptComponent.h"
 #include "Engine/Math/MathStructs.h"
+#include <cstdint>
 #include <vector>
 
 /// <summary>
@@ -111,6 +112,11 @@ public:
     /// </summary>
     float GetAreaRadius() const { return kAreaRadius; }
 
+    /// <summary>
+    /// ルートのリセットやエリア切替が行われるたびに増加する世代番号を取得します。
+    /// </summary>
+    uint32_t GetRouteRevision() const { return routeRevision_; }
+
 private:
     /// <summary>
     /// Catmull-Rom補間された各制御点間のユークリッド距離を積算し、
@@ -119,7 +125,7 @@ private:
     void BuildEqualSpacingTable();
 
 private:
-    // マジックナンバー排除のための定数
+    // ルート管理・補間定数
     static constexpr float kAreaRadius = 5.0f;
     static constexpr float kMinPointDistance = 0.5f;
     static constexpr float kMapBoundaryX = 50.0f;
@@ -138,4 +144,5 @@ private:
 
     bool isDrawing_ = false;
     bool hasReachedGoal_ = false;
+    uint32_t routeRevision_ = 0;
 };

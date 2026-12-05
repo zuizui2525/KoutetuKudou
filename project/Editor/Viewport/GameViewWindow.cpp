@@ -10,12 +10,11 @@
 #ifdef _USEIMGUI
 #include "Engine/Graphics/PostProcess/PostProcess.h"
 #include "App/Scene/Core/SceneManager.h"
-#include "App/Scene/Core/SceneTransitionManager.h"
 #include <imgui.h>
 #include "Editor/Core/DebugEditor.h"
 
 namespace {
-    // ゲーム状態に応じたGameView枠線（ボーダー）の定数 (マジックナンバー排除)
+    // ゲーム状態に応じた GameView 枠線（ボーダー）の定数
     static constexpr float kGameViewBorderThickness = 4.0f;
     static constexpr ImU32 kPausedBorderColor = IM_COL32(235, 55, 55, 255);       // 一時停止中: 鮮明な赤
     static constexpr ImU32 kRunningBorderColor = IM_COL32(45, 140, 245, 255);     // 再生中: 爽やかな青
@@ -53,7 +52,7 @@ void GameViewWindow::Draw(bool* show, bool* isVisible, const char* windowIdSuffi
             // 子ウィンドウのサイズを取得し、アスペクト比を維持したサイズを計算
             ImVec2 contentSize = ImGui::GetContentRegionAvail();
 
-            // ゲーム画面の本来のアスペクト比（16:9）を定数定義（マジックナンバー排除）
+            // ゲーム画面の基準アスペクト比 (16:9) 定数
             constexpr float kGameAspectWidth = 16.0f;
             constexpr float kGameAspectHeight = 9.0f;
             constexpr float kGameAspectRatio = kGameAspectWidth / kGameAspectHeight;
@@ -97,13 +96,6 @@ void GameViewWindow::Draw(bool* show, bool* isVisible, const char* windowIdSuffi
             ImDrawList* drawList = ImGui::GetWindowDrawList();
             ImU32 borderColor = isPaused ? kPausedBorderColor : kRunningBorderColor;
             ImVec2 imgPosMax = ImVec2(imgPosMin.x + width, imgPosMin.y + height);
-
-            // シーン画面遷移オーバーレイ（フェード、透明度、ワイプ）の描画
-            SceneTransitionManager::GetInstance()->DrawEditorOverlay(
-                drawList,
-                Vector2{ imgPosMin.x, imgPosMin.y },
-                Vector2{ imgPosMax.x, imgPosMax.y }
-            );
 
             drawList->AddRect(imgPosMin, imgPosMax, borderColor, 0.0f, 0, kGameViewBorderThickness);
 

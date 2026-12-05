@@ -87,7 +87,17 @@ public:
 private:
     WorkspaceWindowState CollectCurrentWindowState() const;
     void DrawMenuBar(HWND hwnd);
+    void DrawFileAndEditMenus(HWND hwnd);
+    void DrawSceneMenu();
+    void DrawViewMenu();
+    void DrawWindowMenu(HWND hwnd);
+    void DrawHelpMenu();
+    void DrawWorkspaceTabs();
+    void DrawMenuBarRightControls();
+    void DrawDeleteSceneConfirmModal();
     void DrawShortcutsWindow();
+    void DrawHelpSearchResults();
+    void DrawHelpTabBar();
 
     // 各ウィンドウクラスのインスタンス
     std::unique_ptr<class SceneViewWindow> sceneViewWindow_;

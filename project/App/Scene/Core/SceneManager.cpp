@@ -124,6 +124,12 @@ void SceneManager::ChangeSceneImmediate(const std::string& sceneName) {
 }
 
 void SceneManager::ClearCurrentScene() {
+    if (auto engine = EngineResource::GetEngine()) {
+        if (auto dxCommon = engine->GetDxCommon()) {
+            dxCommon->FlushGPU();
+        }
+    }
+    GameObject::ScopedBatchGpuFlushGuard batchFlushGuard;
     currentScene_.reset();
     dbgCameraModel_.reset();
     dbgLightModel_.reset();
@@ -167,16 +173,18 @@ bool SceneManager::ProcessPendingSceneChange() {
         CameraResource::GetCameraManager()->Clear();
         LightResource::GetLightManager()->Clear();
         SceneHierarchy::GetInstance()->Clear();
-        CommandHistory::GetInstance()->Clear();
 
-        // ポストプロセスのエフェクトおよびクリアカラーのリセット（シーン遷移時の自動解除）
+        // ポストプロセスのエフェクトをリセット（シーン遷移時の自動解除）
         if (postProcess_) {
             postProcess_->ClearEffects();
-            postProcess_->SetClearColorMode(PostClearColorMode::Blue);
         }
 
-        // 古いシーンを破棄して新しいシーンへ
-        currentScene_ = std::move(nextScene_);
+        // 先頭で GPU 完了待機済みのため、旧シーン＆履歴の一括破棄中は多重 FlushGPU() を抑止する
+        {
+            GameObject::ScopedBatchGpuFlushGuard batchFlushGuard;
+            CommandHistory::GetInstance()->Clear();
+            currentScene_ = std::move(nextScene_);
+        }
         currentSceneName_ = nextSceneName_;
 
         Log::Write(std::format(L" ├─ 【シーン遷移完了】 「{}」シーンへ遷移し、初期化しました。", ConvertString(currentSceneName_)));
@@ -199,13 +207,6 @@ bool SceneManager::ProcessPendingSceneChange() {
         for (auto* obj : objectsSnapshot) {
             if (obj) {
                 obj->UpdateEditor();
-            }
-        }
-
-        // 古いシーンの破棄や新シーンの初期化・定数バッファ転送完了をGPUと同期待機
-        if (auto engine = EngineResource::GetEngine()) {
-            if (auto dxCommon = engine->GetDxCommon()) {
-                dxCommon->FlushGPU();
             }
         }
     }

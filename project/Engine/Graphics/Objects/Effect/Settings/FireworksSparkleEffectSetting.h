@@ -31,7 +31,7 @@ public:
         scaleEndMin = { 0.0f, 0.0f, 0.0f };
         scaleEndMax = { 0.0f, 0.0f, 0.0f };
 
-        // 色は明るい白〜ピカッと光る黄色
+        // 色は明るい白〜高輝度イエローの範囲で遷移
         colorStartMin = { 1.0f, 0.9f, 0.5f, 1.0f };
         colorStartMax = { 1.0f, 1.0f, 0.8f, 1.0f };
         colorEndMin = { 1.0f, 0.5f, 0.0f, 0.0f };

@@ -211,6 +211,8 @@ void DrawRouteCameraScript::ApplyToActiveCamera() const {
         if (BaseCamera* camera = cameraMgr->GetActiveCamera()) {
             camera->SetPosition(currentPos_);
             camera->SetRotation(currentRot_);
+            // 同一フレーム内の 3D 上空タグ投影・ホバー判定が前フレームの古い行列を参照しないよう即時同期する
+            camera->Update();
         }
     }
 }

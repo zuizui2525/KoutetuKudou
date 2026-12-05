@@ -1,4 +1,5 @@
 #include "App/Scene/Core/SceneDirector.h"
+#include "Engine/Component/GameObject.h"
 #include "Engine/Component/ScriptComponent.h"
 #include "Engine/Component/ScriptRegistry.h"
 #include "Engine/Base/Log/Log.h"
@@ -13,12 +14,12 @@
 #endif
 
 namespace {
-    // スタイル定数 (マジックナンバー排除)
+    // スタイル定数
     constexpr float kAddBtnHeight = 26.0f;
     constexpr ImVec4 kHeaderColor = { 0.4f, 0.75f, 1.0f, 1.0f };
     constexpr ImVec4 kSubtextColor = { 0.7f, 0.7f, 0.7f, 1.0f };
 
-    // --- AntiGravity風モダンUI インスペクター定数 (マジックナンバー排除) ---
+    // --- モダンUI インスペクター定数 ---
     // カード背景色: ウィンドウ背景(0.06f)よりさらに深く沈み込んだ漆黒ダーク（引き締まった外観）
     constexpr ImVec4 kModernCardBg = { 0.035f, 0.035f, 0.045f, 0.98f };
     // カード外枠ボーダー: 繊細でシャープな1px暗色ボーダー
@@ -31,7 +32,7 @@ namespace {
     constexpr float kCardSpacingY = 8.0f;
     constexpr float kCardExpandX = 3.0f;  // カード枠を左右へダイナミックにワイド化
 
-    // コントロール文字飛び出し防止＆引き延ばし連動用プロポーショナル幅定数 (マジックナンバー排除)
+    // コントロール文字飛び出し防止＆引き延ばし連動用プロポーショナル幅定数
     constexpr float kComponentItemWidthRatio = 0.45f; // 利用可能幅の45%をコントロールに割り当て、55%をラベル領域に確保
     constexpr float kComponentItemMinWidth = 100.0f;  // 最小スライダー幅
     constexpr float kComponentItemMaxWidth = 200.0f;  // 最大スライダー幅（引き延ばした際にラベルスペースが広大に広がる）
@@ -46,6 +47,9 @@ namespace {
     constexpr ImVec4 kScriptAccentBar = { 0.28f, 0.45f, 0.65f, 0.85f }; // スクリプト用控えめなスレートブルー
 
     void SyncGPUForDeletion() {
+        if (GameObject::IsBatchGpuFlushed()) {
+            return;
+        }
         if (auto engine = EngineResource::GetEngine()) {
             if (auto dxCommon = engine->GetDxCommon()) {
                 dxCommon->FlushGPU();
@@ -90,7 +94,7 @@ void SceneDirector::Update() {
         for (auto& script : pendingAddScripts_) {
             if (script) {
                 script->Awake();
-                script->Start();
+                script->CallStart();
                 scripts_.push_back(std::move(script));
             }
         }
@@ -111,6 +115,14 @@ void SceneDirector::Update() {
     }
 }
 
+void SceneDirector::LateUpdate() {
+    for (size_t i = 0; i < scripts_.size(); ++i) {
+        if (scripts_[i] && scripts_[i]->IsActive()) {
+            scripts_[i]->LateUpdate();
+        }
+    }
+}
+
 void SceneDirector::Draw() {
     for (auto& script : scripts_) {
         if (script && script->IsActive()) {
@@ -127,13 +139,17 @@ void SceneDirector::Draw2D() {
     }
 }
 
-void SceneDirector::AddScript(std::unique_ptr<ScriptComponent> script) {
-    if (!script) return;
+void SceneDirector::AddScript(std::unique_ptr<ScriptComponent> script, bool callLifecycle) {
+    if (!script) {
+        return;
+    }
     if (isUpdating_) {
         pendingAddScripts_.push_back(std::move(script));
     } else {
-        script->Awake();
-        script->Start();
+        if (callLifecycle) {
+            script->Awake();
+            script->CallStart();
+        }
         scripts_.push_back(std::move(script));
     }
 }

@@ -56,9 +56,11 @@ PlayerGhostVacuumScript::PlayerGhostVacuumScript()
 }
 
 PlayerGhostVacuumScript::~PlayerGhostVacuumScript() {
-    if (auto engine = EngineResource::GetEngine()) {
-        if (auto dxCommon = engine->GetDxCommon()) {
-            dxCommon->FlushGPU();
+    if (!GameObject::IsBatchGpuFlushed()) {
+        if (auto engine = EngineResource::GetEngine()) {
+            if (auto dxCommon = engine->GetDxCommon()) {
+                dxCommon->FlushGPU();
+            }
         }
     }
     for (int i = 0; i < kVacuumVortexRingCount; ++i) {

@@ -71,7 +71,7 @@ private:
     PlayerGunViewModelScript* GetGunViewModelScript() const;
 
 private:
-    // 幽霊吸引（Ghost Vacuum）定数 (マジックナンバー排除)
+    // 幽霊吸引（Ghost Vacuum）定数
     static constexpr int kVacuumMouseKey = 1;                   // マウス右クリック
     static constexpr float kVacuumMaxRange = 18.0f;             // 吸引ビームの最大有効射程 (m)
     static constexpr float kVacuumNearAutoCatchDist = 7.5f;     // カメラ前方付近に取り憑いている全幽霊を漏れなく捕捉する距離 (m)

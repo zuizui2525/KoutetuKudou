@@ -76,6 +76,19 @@ public:
     virtual void OnUpdate() {}
 
     /// <summary>
+    /// シーン内の全 GameObject 更新完了後に実行される遅延更新処理
+    /// </summary>
+    void LateUpdate() {
+        CallStart();
+        OnLateUpdate();
+    }
+
+    /// <summary>
+    /// 全 GameObject 更新後に実行される遅延更新ロジック（派生クラスでオーバーライド）
+    /// </summary>
+    virtual void OnLateUpdate() {}
+
+    /// <summary>
     /// コンポーネント破棄時の処理
     /// </summary>
     virtual void OnDestroy() {}

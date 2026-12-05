@@ -62,7 +62,7 @@ void SpriteObject::Initialize(int lightingMode) {
     vbView_.SizeInBytes = sizeof(VertexData) * 4;
     vbView_.StrideInBytes = sizeof(VertexData);
 
-    // Mapしてポインタを保存しておく
+    // 永続マップしてデータポインタを保持
     vertexResource_->Map(0, nullptr, reinterpret_cast<void**>(&vertexData_));
 
     // 初期サイズで頂点を設定

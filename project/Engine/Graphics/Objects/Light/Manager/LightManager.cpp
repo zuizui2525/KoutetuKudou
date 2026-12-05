@@ -1,5 +1,6 @@
 #include "Engine/Graphics/Objects/Light/Manager/LightManager.h"
 #include "Engine/Component/Components/LightComponent.h"
+#include "Engine/Component/GameObject.h"
 #include "Engine/Base/Utils/DxUtils.h"
 #include "Engine/Base/BaseResource.h"
 #include "Engine/Zuizui.h"
@@ -39,7 +40,30 @@ void LightManager::UnregisterLightComponent(LightComponent* comp) {
     }
 }
 
+void LightManager::ClearDynamicLights() {
+    dynamicPointLights_.clear();
+    dynamicSpotLights_.clear();
+}
+
+void LightManager::AddDynamicSpotLight(const SpotLight& light) {
+    if (static_cast<int>(dynamicSpotLights_.size()) < kMaxSpotLights) {
+        dynamicSpotLights_.push_back(light);
+    }
+}
+
+void LightManager::AddDynamicPointLight(const PointLight& light) {
+    if (static_cast<int>(dynamicPointLights_.size()) < kMaxPointLights) {
+        dynamicPointLights_.push_back(light);
+    }
+}
+
 void LightManager::Update() {
+    auto isComponentLightEnabled = [](const LightComponent* comp) {
+        if (!comp || !comp->IsActive()) return false;
+        const GameObject* owner = comp->GetOwner();
+        return owner != nullptr && owner->IsVisible();
+    };
+
     // 平行光源のデータを集計
     int dirCount = 0;
     for (size_t i = 0; i < directionalLights_.size() && dirCount < kMaxDirectionalLights; ++i) {
@@ -49,14 +73,17 @@ void LightManager::Update() {
     }
     for (auto* comp : lightComponents_) {
         if (dirCount >= kMaxDirectionalLights) break;
-        if (comp && comp->IsActive() && comp->GetLightType() == LightComponent::LightType::Directional) {
+        if (isComponentLightEnabled(comp) && comp->GetLightType() == LightComponent::LightType::Directional) {
             directionalLightData_->lights[dirCount++] = comp->GetDirectionalLightData();
         }
     }
     directionalLightData_->numLights = dirCount;
 
-    // 点光源のデータを集計
+    // 点光源のデータを集計（動的ライトを優先割当）
     int pointCount = 0;
+    for (size_t i = 0; i < dynamicPointLights_.size() && pointCount < kMaxPointLights; ++i) {
+        pointLightData_->lights[pointCount++] = dynamicPointLights_[i];
+    }
     for (size_t i = 0; i < pointLights_.size() && pointCount < kMaxPointLights; ++i) {
         if (pointLights_[i]) {
             pointLightData_->lights[pointCount++] = pointLights_[i]->GetLightData();
@@ -64,14 +91,17 @@ void LightManager::Update() {
     }
     for (auto* comp : lightComponents_) {
         if (pointCount >= kMaxPointLights) break;
-        if (comp && comp->IsActive() && comp->GetLightType() == LightComponent::LightType::Point) {
+        if (isComponentLightEnabled(comp) && comp->GetLightType() == LightComponent::LightType::Point) {
             pointLightData_->lights[pointCount++] = comp->GetPointLightData();
         }
     }
     pointLightData_->numLights = pointCount;
 
-    // スポットライトのデータを集計
+    // スポットライトのデータを集計（動的ライトを先頭優先割当し、スロット0をプレイヤーへ確保）
     int spotCount = 0;
+    for (size_t i = 0; i < dynamicSpotLights_.size() && spotCount < kMaxSpotLights; ++i) {
+        spotLightData_->lights[spotCount++] = dynamicSpotLights_[i];
+    }
     for (size_t i = 0; i < spotLights_.size() && spotCount < kMaxSpotLights; ++i) {
         if (spotLights_[i]) {
             spotLightData_->lights[spotCount++] = spotLights_[i]->GetLightData();
@@ -79,7 +109,7 @@ void LightManager::Update() {
     }
     for (auto* comp : lightComponents_) {
         if (spotCount >= kMaxSpotLights) break;
-        if (comp && comp->IsActive() && comp->GetLightType() == LightComponent::LightType::Spot) {
+        if (isComponentLightEnabled(comp) && comp->GetLightType() == LightComponent::LightType::Spot) {
             spotLightData_->lights[spotCount++] = comp->GetSpotLightData();
         }
     }
@@ -87,11 +117,14 @@ void LightManager::Update() {
 }
 
 void LightManager::Clear() {
-    if (!directionalLights_.empty() || !pointLights_.empty() || !spotLights_.empty() || !lightComponents_.empty()) {
+    if (!directionalLights_.empty() || !pointLights_.empty() || !spotLights_.empty()
+        || !lightComponents_.empty() || !dynamicPointLights_.empty() || !dynamicSpotLights_.empty()) {
         Log::Write(L" ├─ 【ライトシステムクリア】 登録されていたすべての光源リソースを破棄しました。");
     }
     directionalLights_.clear();
     pointLights_.clear();
     spotLights_.clear();
     lightComponents_.clear();
+    dynamicPointLights_.clear();
+    dynamicSpotLights_.clear();
 }

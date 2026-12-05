@@ -51,8 +51,8 @@ public:
     void SetMouseSensitivity(float sens) { mouseSensitivity_ = sens; }
 
 private:
-    // マジックナンバー排除のための定数
-    static constexpr float kCameraUpHeight = 0.72f;              // 目の高さオフセット（自機中心からの高さ。モデルのトップ面1.44mにピッタリ一致）
+    // カメラ制御定数
+    static constexpr float kCameraUpHeight = 0.72f;              // 目の高さオフセット（自機中心からの高さ。モデル上面 1.44m と一致）
     static constexpr float kCameraLookAhead = 8.0f;             // 注視点前方距離
     static constexpr float kCameraYawLimitHalf = std::numbers::pi_v<float>; // 全周360度視点旋回制限（左右最大各180度 = π rad）
     static constexpr float kMaxPitchLimit = 1.30f;              // 上下最大見上げ・見下ろし角 (約75度 = 1.30 rad)
@@ -90,4 +90,12 @@ private:
     // ゲーム中カーソル中央固定・非表示管理
     bool isCursorLocked_ = false;
     void UpdateCursorLock(bool shouldLock);
+    void UpdateAimAngles(const Vector3& tangent, bool isMelting, bool isAutoMoving);
+    void ApplyDeathCinematicCamera(
+        const Vector3& targetPos,
+        const Vector3& tangent,
+        const Vector3& normalCamPos,
+        const Vector3& normalLookAt,
+        Vector3& inOutCamPos,
+        Vector3& inOutLookAt) const;
 };

@@ -14,7 +14,7 @@
 #endif
 
 namespace {
-    // インスペクター編集用定数 (マジックナンバー排除)
+    // インスペクター編集用定数
     constexpr float kDragSpeed = 0.05f;
     constexpr float kMinSize = 0.01f;
     constexpr float kMaxSize = 1000.0f;

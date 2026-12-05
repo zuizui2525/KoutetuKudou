@@ -29,7 +29,7 @@ Skeleton CreateSkeleton(const Node& rootNode) {
         skeleton.jointMap.emplace(joint.name, joint.index);
     }
 
-    // 初期ポーズで全Jointの行列を更新しておく
+    // 初期ポーズで全 Joint の行列を更新
     Update(skeleton);
 
     return skeleton;

@@ -4,7 +4,7 @@
 #include <string>
 #include "Engine/Math/MathStructs.h"
 
-static const int kMaxSpotLights = 10;
+static const int kMaxSpotLights = 24;
 
 /// <summary>
 /// スポットライトのGPU転送データ構造体
@@ -25,7 +25,7 @@ struct SpotLight {
 /// シェーダへ一括転送する複数スポットライトグループ構造体
 /// </summary>
 struct SpotLightGroup {
-    SpotLight lights[kMaxSpotLights];   // 10個の配列
+    SpotLight lights[kMaxSpotLights];   // スポットライト配列
     int32_t numLights;                  // 実際に使う数
     float padding[3];                   // 16バイトアライメントのための隙間
 };

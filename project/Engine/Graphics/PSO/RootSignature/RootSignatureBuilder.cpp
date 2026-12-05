@@ -1,4 +1,6 @@
 #include "Engine/Graphics/PSO/RootSignature/RootSignatureBuilder.h"
+#include "Engine/Base/Log/Log.h"
+#include <string>
 
 RootSignatureBuilder::RootSignatureBuilder() {
     rootParams_.clear();
@@ -22,7 +24,7 @@ void RootSignatureBuilder::AddCBV(UINT shaderRegister, D3D12_SHADER_VISIBILITY v
 }
 
 void RootSignatureBuilder::AddSRV(UINT shaderRegister, D3D12_SHADER_VISIBILITY visibility) {
-    // ★修正: テクスチャを使う場合、TYPE_SRV ではなく TYPE_DESCRIPTOR_TABLE が必須！
+    // テクスチャ SRV は TYPE_DESCRIPTOR_TABLE として登録する
 
     // 1. レンジ（範囲）を作成
     D3D12_DESCRIPTOR_RANGE range{};
@@ -90,8 +92,8 @@ void RootSignatureBuilder::AddSampler(const D3D12_SAMPLER_DESC& samplerDesc, UIN
 Microsoft::WRL::ComPtr<ID3D12RootSignature> RootSignatureBuilder::Build(
     ID3D12Device* device,
     D3D12_ROOT_SIGNATURE_FLAGS flags) {
-    // ★重要: Descriptor Table のポインタ設定
-    // ranges_ vector にデータが溜まった状態で、各パラメータに正しいアドレスをセットする
+    // Descriptor Table のレンジポインタを確定させる
+    // ranges_ の再確保が完了した状態で各パラメータへ実アドレスを設定する
     int rangeIndex = 0;
     for (auto& param : rootParams_) {
         if (param.ParameterType == D3D12_ROOT_PARAMETER_TYPE_DESCRIPTOR_TABLE) {
@@ -113,7 +115,7 @@ Microsoft::WRL::ComPtr<ID3D12RootSignature> RootSignatureBuilder::Build(
     HRESULT hr = D3D12SerializeRootSignature(&desc, D3D_ROOT_SIGNATURE_VERSION_1, &signature, &error);
     if (FAILED(hr)) {
         if (error) {
-            OutputDebugStringA(reinterpret_cast<char*>(error->GetBufferPointer()));
+            Log::Write(std::string(reinterpret_cast<const char*>(error->GetBufferPointer()), error->GetBufferSize()));
         }
         return nullptr;
     }

@@ -89,7 +89,7 @@ private:
     void ApplyToActiveCamera() const;
 
 private:
-    // 自動パノラマ見回しカメラ定数 (マジックナンバー排除)
+    // 自動パノラマ見回しカメラ定数
     static constexpr float kDrawCamOrbitRadius = 78.0f;         // エリア中央からの水平パノラマ距離 (m)
     static constexpr float kDrawCamBaseHeight = 45.0f;          // 基準高度 (m)
     static constexpr float kDrawCamHeightAmp = 7.0f;            // 高度の上下うねり幅 (m)
@@ -100,7 +100,7 @@ private:
     static constexpr float kLookSlideFreqRatio = 0.65f;         // 注視点前後スライドの周波数倍率
     static constexpr float kHeightWaveFreqRatio = 1.35f;        // 高度うねりの周波数倍率
 
-    // 自由操作カメラ定数 (マジックナンバー排除)
+    // 自由操作カメラ定数
     static constexpr int kDragRotateMouseButton = 0;            // 左クリックドラッグ
     static constexpr float kFreeCamMoveSpeed = 0.85f;           // 自由カメラ水平移動速度 (m/frame)
     static constexpr float kFreeCamVerticalSpeed = 0.65f;       // 自由カメラ上下移動速度 (m/frame)

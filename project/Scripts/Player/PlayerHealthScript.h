@@ -74,7 +74,7 @@ private:
     void UpdateDeathMeltAnimation();
 
 private:
-    // HP・無敵・点滅定数 (マジックナンバー排除)
+    // HP・無敵・点滅定数
     static constexpr int kDefaultMaxHp = 10;
     static constexpr int kMinHpLimit = 1;
     static constexpr int kMaxHpLimit = 100;
@@ -84,7 +84,7 @@ private:
     static constexpr Vector4 kDefaultOriginalColor = { 0.0f, 0.3f, 1.0f, 1.0f };
     static constexpr Vector4 kInvincibleFlashColor = { 1.0f, 0.2f, 0.2f, 0.5f };
 
-    // 死亡溶解演出定数 (マジックナンバー排除)
+    // 死亡溶解演出定数
     static constexpr int kDeathMeltDuration = 100;              // 死亡演出全体フレーム数 (約1.67秒)
     static constexpr int kCameraAlignFrames = 22;               // カメラ正面回り込み待機フレーム数 (約0.36秒)
     static constexpr float kMeltHorizontalSpreadFactor = 2.0f;  // 溶解時の横方向液状化拡大率
@@ -105,7 +105,7 @@ private:
     static constexpr float kMeltColorGreen = 0.02f;
     static constexpr Vector4 kMeltAlignFlashColor = { 1.0f, 0.3f, 0.3f, 1.0f };
 
-    // 被弾ダメージビネット（画面外周の赤い靄）＆ 瞬間赤フラッシュ定数 (マジックナンバー排除)
+    // 被弾ダメージビネット（画面外周の赤い靄）＆ 瞬間赤フラッシュ定数
     static constexpr float kDamageVignetteInitialAlpha = 0.85f; // 被弾瞬間の靄の最大濃度
     static constexpr float kDamageVignetteFadeSpeed = 0.022f;   // 靄の減衰速度（約38フレーム＝約0.63秒）
     static constexpr float kDamageFlashInitialAlpha = 0.18f;    // 被弾瞬間の全画面赤フラッシュ濃度

@@ -8,7 +8,7 @@
 #include <cassert>
 
 namespace {
-    // マジックナンバー排除のための定数定義
+    // ガウスブラーパラメータ定数
     constexpr int32_t kDefaultKernelRadius = 1; // デフォルト半径 3x3 (k=1)
     constexpr float kDefaultSigma = 2.0f;
     constexpr UINT kRootParamIndexSRV = 0;

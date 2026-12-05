@@ -55,7 +55,13 @@ struct SpotLight
 
 static const int kMaxDirectionalLights = 2;
 static const int kMaxPointLights = 10;
-static const int kMaxSpotLights = 10;
+static const int kMaxSpotLights = 24;
+
+// ホラー暗闇環境での正面フラッシュライト・多灯重複による白飛びを抑える鏡面反射定数
+static const float kSpecularIntensityScale = 0.16f;
+static const float kSpecularTintBlend = 0.35f;
+static const float kSpecularMaxComponent = 0.45f;
+static const float32_t3 kSpecularWhiteTint = float32_t3(1.0f, 1.0f, 1.0f);
 
 struct DirectionalLightGroup
 {
@@ -98,6 +104,17 @@ float CalculateCos(float NdotL, int32_t mode)
     return 1.0f;
 }
 
+// 鏡面反射の共通計算（shininess <= 0 はマット素材として無効、裏面 NdotL <= 0 も無効）
+float CalculateSpecular(float32_t3 normal, float32_t3 lightDir, float32_t3 toEye, float NdotL, float shininess)
+{
+    if (shininess <= 0.0f || NdotL <= 0.0f)
+    {
+        return 0.0f;
+    }
+    float32_t3 halfVector = normalize(lightDir + toEye);
+    return pow(saturate(dot(normal, halfVector)), shininess);
+}
+
 // --- メイン関数 ---
 PixelShaderOutput main(VertexShaderOutput input)
 {
@@ -135,9 +152,8 @@ PixelShaderOutput main(VertexShaderOutput input)
             float cos = CalculateCos(NdotL, gMaterial.enableLighting);
     
             totalDiffuse += materialColor * light.color.rgb * cos * light.intensity;
-    
-            float32_t3 halfVector = normalize(L + toEye);
-            float spec = pow(saturate(dot(normal, halfVector)), gMaterial.shininess);
+
+            float spec = CalculateSpecular(normal, L, toEye, NdotL, gMaterial.shininess) * kSpecularIntensityScale;
             totalSpecular += light.color.rgb * light.intensity * spec;
         }
 
@@ -156,8 +172,7 @@ PixelShaderOutput main(VertexShaderOutput input)
 
             totalDiffuse += (materialColor * light.color.rgb * cos * light.intensity) * attenuation;
 
-            float32_t3 halfVector = normalize(L + toEye);
-            float spec = pow(saturate(dot(normal, halfVector)), gMaterial.shininess);
+            float spec = CalculateSpecular(normal, L, toEye, NdotL, gMaterial.shininess) * kSpecularIntensityScale;
             totalSpecular += (light.color.rgb * light.intensity * spec) * attenuation;
         }
 
@@ -172,7 +187,8 @@ PixelShaderOutput main(VertexShaderOutput input)
 
             float distAtten = pow(saturate(-dist / light.distance + 1.0f), light.decay);
             float cosDiffuse = dot(L, -light.direction);
-            float angleAtten = saturate((cosDiffuse - light.cosAngle) / (light.cosFalloffStart - light.cosAngle));
+            float cosRange = max(light.cosFalloffStart - light.cosAngle, 0.0001f);
+            float angleAtten = saturate((cosDiffuse - light.cosAngle) / cosRange);
             float totalAtten = distAtten * angleAtten;
 
             float NdotL = dot(normal, L);
@@ -180,13 +196,14 @@ PixelShaderOutput main(VertexShaderOutput input)
 
             totalDiffuse += (materialColor * light.color.rgb * cos * light.intensity) * totalAtten;
 
-            float32_t3 halfVector = normalize(L + toEye);
-            float spec = pow(saturate(dot(normal, halfVector)), gMaterial.shininess);
+            float spec = CalculateSpecular(normal, L, toEye, NdotL, gMaterial.shininess) * kSpecularIntensityScale;
             totalSpecular += (light.color.rgb * light.intensity * spec) * totalAtten;
         }
 
-        // 最終色の合成
-        output.color.rgb = totalDiffuse + totalSpecular;
+        // 最終色の合成（素材色をわずかに馴染ませ、多灯重複時の鏡面白飛びを上限クランプ）
+        float32_t3 specularTint = lerp(kSpecularWhiteTint, materialColor, kSpecularTintBlend);
+        float32_t3 clampedSpecular = min(totalSpecular * specularTint, float32_t3(kSpecularMaxComponent, kSpecularMaxComponent, kSpecularMaxComponent));
+        output.color.rgb = totalDiffuse + clampedSpecular;
         output.color.a = gMaterial.color.a * textureColor.a;
 
         // 環境マップ

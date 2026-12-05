@@ -76,7 +76,7 @@ private:
     PlayerWeaponScript* GetWeaponScript() const;
 
 private:
-    // 自機本体・走行速度定数 (マジックナンバー排除)
+    // 自機本体・走行速度定数
     static constexpr float kPlayerBaseScale = 0.72f;                   // マップ縮尺に美しく調和する自機基本スケール (m)
     static constexpr float kDefaultMoveSpeed = 0.15f;                  // 標準ルート走行速度
     static constexpr float kMinMoveSpeed = 0.01f;                      // 最小走行速度

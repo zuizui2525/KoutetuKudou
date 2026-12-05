@@ -12,7 +12,7 @@
 #endif
 
 namespace {
-    // マジックナンバー排除用のデフォルトパラメータ
+    // デフォルトパラメータ
     const float kDefaultDistortionStrength = 0.003f;
     const float kDefaultDistortionFrequency = 12.0f;
     const float kDefaultBlurStrength = 1.5f;

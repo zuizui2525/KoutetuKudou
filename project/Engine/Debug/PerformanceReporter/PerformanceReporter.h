@@ -154,7 +154,7 @@ private:
     static void* hMapFile_;
     static ZuizuiPerf::SharedPerfData* sharedData_;
 
-    // 定数（マジックナンバー排除）
+    // パフォーマンス計測定数
     static constexpr size_t kFpsLogLimit = 300; // 統計ログの最大保持フレーム数（60fps換算で約5秒分）
     static constexpr float kDefaultFpsDropThreshold = 30.0f;
     static constexpr size_t kFpsHistorySampleLimit = 60; // FPS移動平均の最大サンプルフレーム数

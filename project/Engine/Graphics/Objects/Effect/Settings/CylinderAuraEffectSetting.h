@@ -30,7 +30,7 @@ struct CylinderAuraEffectSetting : public EffectSetting {
         rotationVelocityMin = { 0.0f, 0.5f, 0.0f };
         rotationVelocityMax = { 0.0f, 0.8f, 0.0f };
 
-        // 初期スケール (サイン波の最小値。少し残しておく)
+        // 初期スケール（サイン波の最小値として微小値を維持）
         scaleMin = { 1.0f, 0.0f, 1.0f };
         scaleMax = { 1.5f, 0.0f, 1.5f };
 

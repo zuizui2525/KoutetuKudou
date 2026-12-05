@@ -37,7 +37,7 @@ public:
     /// <summary>カメラ管理ウィンドウの開閉状態を設定します。</summary>
     static void SetWindowOpen(bool open) { showWindow_ = open; }
 
-    // --- カメラ管理定数 (マジックストリング排除) ---
+    // --- カメラ管理定数 ---
     static inline const std::string kEditorCameraName = "Editor";
     static inline const std::string kZoomCameraName = "Zoom";
     static inline const std::string kDefaultCameraName = "Camera";

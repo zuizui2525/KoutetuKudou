@@ -1,10 +1,10 @@
 #define NOMINMAX
 #include "App/Scene/Core/SceneTransitionManager.h"
+#include "Engine/Base/WindowApp/WindowApp.h"
+#include "Engine/Debug/SceneHierarchy.h"
+#include "Engine/Graphics/Objects/2d/Sprite/SpriteObject.h"
 #include "Engine/Graphics/PostProcess/PostProcess.h"
 #include "Engine/Base/Log/Log.h"
-#ifdef _USEIMGUI
-#include <imgui.h>
-#endif
 #include <algorithm>
 #include <cmath>
 #include <fstream>
@@ -13,11 +13,18 @@
 #include <format>
 
 namespace {
-    // 定数定義 (マジックナンバー・マジックストリング排除)
+    // 定数定義
     constexpr const char* kTransitionsConfigFilePath = "resources/Config/Transitions.json";
+    constexpr const char* kOverlayWhiteTextureKey = "white";
     constexpr float kEpsilon = 0.0001f;
-    constexpr float kColorScale = 255.0f;
+    constexpr float kZeroCoord = 0.0f;
+    constexpr float kColorChannelMin = 0.0f;
+    constexpr float kColorChannelMax = 1.0f;
+    constexpr Vector4 kOpaqueBlackColor = { 0.0f, 0.0f, 0.0f, 1.0f };
     constexpr int32_t kMinGaussianRadius = 1;
+    constexpr float kEaseCoeffA = 3.0f;
+    constexpr float kEaseCoeffB = 2.0f;
+    constexpr Vector2 kRadialBlurCenter = { 0.5f, 0.5f };
 
     // 単体設定をストリームに書き込むヘルパー
     void WriteSingleSetting(std::ofstream& ofs, const std::string& prefix, const SingleTransitionSetting& s) {
@@ -69,9 +76,15 @@ namespace {
     }
 }
 
+SceneTransitionManager::~SceneTransitionManager() = default;
+
 SceneTransitionManager* SceneTransitionManager::GetInstance() {
     static SceneTransitionManager instance;
     return &instance;
+}
+
+void SceneTransitionManager::Finalize() {
+    overlaySprite_.reset();
 }
 
 void SceneTransitionManager::Initialize() {
@@ -156,6 +169,11 @@ void SceneTransitionManager::SetConfig(const std::string& sceneName, const Scene
 }
 
 void SceneTransitionManager::StartTransition(const std::string& fromSceneName, const std::string& toSceneName) {
+    // すでに退場演出またはロード遷移が進行中であれば、連打によるタイマー初期化を防止して無視する
+    if (currentPhase_ == TransitionPhase::FadeOut || currentPhase_ == TransitionPhase::Loading) {
+        return;
+    }
+
     pendingSceneName_ = toSceneName;
 
     activeOutSetting_ = GetConfig(fromSceneName).outSetting;
@@ -180,14 +198,15 @@ void SceneTransitionManager::StartTransition(const std::string& fromSceneName, c
         currentPhase_ = TransitionPhase::FadeOut;
         timer_ = kZeroTime;
         currentProgress_ = kMinProgress;
+        hasTriggeredSceneSwitch_ = false;
+        loadingBlackoutFrames_ = 0;
     } else {
-        // OUT演出がなくIN演出のみの場合はロード画面（Loadingステート）を挟んでからFadeInへ移行
+        // OUT演出がなくIN演出のみの場合も、先に完全暗転フレームを描画してから裏でシーンを切り替える
         currentPhase_ = TransitionPhase::Loading;
         timer_ = kZeroTime;
         currentProgress_ = kMaxProgress;
-        if (onSceneSwitchCallback_) {
-            onSceneSwitchCallback_(pendingSceneName_);
-        }
+        hasTriggeredSceneSwitch_ = false;
+        loadingBlackoutFrames_ = 0;
     }
 }
 
@@ -242,7 +261,7 @@ bool SceneTransitionManager::IsTransitioning() const {
 
 float SceneTransitionManager::CalculateEaseInOut(float t) const {
     float clamped = (std::clamp)(t, kMinProgress, kMaxProgress);
-    return clamped * clamped * (3.0f - 2.0f * clamped);
+    return clamped * clamped * (kEaseCoeffA - kEaseCoeffB * clamped);
 }
 
 void SceneTransitionManager::Update(float deltaTime) {
@@ -261,15 +280,14 @@ void SceneTransitionManager::Update(float deltaTime) {
             timer_ = kZeroTime;
 
             if (currentPhase_ == TransitionPhase::FadeOut) {
-                // 完全暗転・ロード画面（Loadingステート）へ移行
+                // 完全暗転（Loadingステート）へ移行し、まずは真っ黒画面を画面反映させる
+                // （同一フレームで即座に同期ロードへ入ると TV ノイズ途中で画面が止まって見えるため）
+                ResetPostEffects();
                 currentPhase_ = TransitionPhase::Loading;
                 timer_ = kZeroTime;
                 currentProgress_ = kMaxProgress;
-
-                // シーン入替を予約（完全暗転の裏で実行される）
-                if (onSceneSwitchCallback_) {
-                    onSceneSwitchCallback_(pendingSceneName_);
-                }
+                hasTriggeredSceneSwitch_ = false;
+                loadingBlackoutFrames_ = 0;
             } else {
                 // 通しプレビューでIN演出があればPreviewFadeInへ移行、なければ終了
                 if (activeInSetting_.IsActive()) {
@@ -286,12 +304,25 @@ void SceneTransitionManager::Update(float deltaTime) {
         }
     }
     else if (currentPhase_ == TransitionPhase::Loading) {
-        // 設定された最低ロード待機時間（Now Loading... 表示時間）を満たすまで待機
+        // 1. まず完全暗転フレームが画面へ出力されるまで待機してからシーン切替を実行する
+        if (!hasTriggeredSceneSwitch_) {
+            const bool blackoutPresented = (loadingBlackoutFrames_ >= kRequiredBlackoutFramesBeforeSwitch);
+            const bool fallbackReached = (timer_ >= kBlackoutFallbackWaitSec);
+            if (blackoutPresented || fallbackReached) {
+                hasTriggeredSceneSwitch_ = true;
+                timer_ = kZeroTime;
+                if (onSceneSwitchCallback_) {
+                    onSceneSwitchCallback_(pendingSceneName_);
+                }
+            }
+            return;
+        }
+
+        // 2. シーン切替＆初期化完了後、最低暗転安定化時間を満たしたら FadeIn へ移行
         if (timer_ < kDefaultLoadingDuration) {
             return;
         }
 
-        // 最低ロード待機時間を満たし、新シーンの初期化完了後にFadeInへ移行
         if (activeInSetting_.IsActive()) {
             currentActiveSetting_ = activeInSetting_;
             currentPhase_ = TransitionPhase::FadeIn;
@@ -331,7 +362,7 @@ void SceneTransitionManager::ApplyPostEffects(float progress, const SingleTransi
     case TransitionEffectType::RadialBlur:
         postProcess_->SetRadialBlurActive(true);
         postProcess_->SetRadialBlurParams(
-            { 0.5f, 0.5f },
+            kRadialBlurCenter,
             progress * TransitionConstants::kMaxRadialBlurWidth * setting.blurStrength
         );
         break;
@@ -371,56 +402,82 @@ void SceneTransitionManager::ResetPostEffects() {
     }
 }
 
-#ifdef _USEIMGUI
-void SceneTransitionManager::DrawEditorOverlay(ImDrawList* drawList, const Vector2& posMin, const Vector2& posMax) {
-    if (!drawList || currentPhase_ == TransitionPhase::Idle) return;
+void SceneTransitionManager::EnsureOverlaySprite() {
+    if (overlaySprite_) {
+        return;
+    }
+    overlaySprite_ = std::make_unique<SpriteObject>();
+    overlaySprite_->Initialize();
+    SceneHierarchy::GetInstance()->Unregister(overlaySprite_.get());
+}
 
-    float width = posMax.x - posMin.x;
-    float height = posMax.y - posMin.y;
-    if (width <= 0.0f || height <= 0.0f) return;
+void SceneTransitionManager::DrawOverlayRect(float x, float y, float width, float height, const Vector4& color) {
+    if (!overlaySprite_ || width <= kEpsilon || height <= kEpsilon) {
+        return;
+    }
+    overlaySprite_->SetPosition({ x, y, kZeroCoord });
+    overlaySprite_->SetSize(width, height);
+    if (Material* mat = overlaySprite_->GetMaterialData()) {
+        mat->color = color;
+    }
+    overlaySprite_->Update();
+    overlaySprite_->Draw(kOverlayWhiteTextureKey, true);
+}
 
-    // Loading フェーズ: 完全暗転（黒板）
+void SceneTransitionManager::DrawOverlay2D() {
+    if (currentPhase_ == TransitionPhase::Idle) {
+        return;
+    }
+
+    EnsureOverlaySprite();
+    if (!overlaySprite_) {
+        return;
+    }
+
+    constexpr float kScreenWidth = static_cast<float>(WindowApp::kClientWidth);
+    constexpr float kScreenHeight = static_cast<float>(WindowApp::kClientHeight);
+
+    // Loading フェーズ: 全 2D / UI 文字の上から完全不透明な黒板で覆う
     if (currentPhase_ == TransitionPhase::Loading) {
-        constexpr ImU32 kOpaqueBlack = IM_COL32(0, 0, 0, 255);
-        drawList->AddRectFilled(ImVec2(posMin.x, posMin.y), ImVec2(posMax.x, posMax.y), kOpaqueBlack);
+        DrawOverlayRect(kZeroCoord, kZeroCoord, kScreenWidth, kScreenHeight, kOpaqueBlackColor);
+        if (!hasTriggeredSceneSwitch_) {
+            loadingBlackoutFrames_++;
+        }
         return;
     }
 
     // 設定された最大アルファ値と進行度を乗算
-    float currentAlpha = (std::clamp)(currentActiveSetting_.color.w * currentProgress_, kMinProgress, kMaxProgress);
+    const float currentAlpha = (std::clamp)(currentActiveSetting_.color.w * currentProgress_, kMinProgress, kMaxProgress);
+    if (currentAlpha <= kEpsilon) {
+        return;
+    }
 
-    uint32_t r = static_cast<uint32_t>((std::clamp)(currentActiveSetting_.color.x, 0.0f, 1.0f) * kColorScale);
-    uint32_t g = static_cast<uint32_t>((std::clamp)(currentActiveSetting_.color.y, 0.0f, 1.0f) * kColorScale);
-    uint32_t b = static_cast<uint32_t>((std::clamp)(currentActiveSetting_.color.z, 0.0f, 1.0f) * kColorScale);
-    uint32_t a = static_cast<uint32_t>(currentAlpha * kColorScale);
-    ImU32 overlayColor = IM_COL32(r, g, b, a);
+    const Vector4 overlayColor = {
+        (std::clamp)(currentActiveSetting_.color.x, kColorChannelMin, kColorChannelMax),
+        (std::clamp)(currentActiveSetting_.color.y, kColorChannelMin, kColorChannelMax),
+        (std::clamp)(currentActiveSetting_.color.z, kColorChannelMin, kColorChannelMax),
+        currentAlpha
+    };
 
     switch (currentActiveSetting_.effectType) {
-    case TransitionEffectType::ColorFade:
-        if (a > 0) {
-            drawList->AddRectFilled(ImVec2(posMin.x, posMin.y), ImVec2(posMax.x, posMax.y), overlayColor);
-        }
-        break;
-
     case TransitionEffectType::WipeLeft: {
-        float wipeX = posMax.x - width * currentProgress_;
-        drawList->AddRectFilled(ImVec2(wipeX, posMin.y), ImVec2(posMax.x, posMax.y), overlayColor);
+        const float wipeWidth = kScreenWidth * currentProgress_;
+        const float wipeX = kScreenWidth - wipeWidth;
+        DrawOverlayRect(wipeX, kZeroCoord, wipeWidth, kScreenHeight, overlayColor);
         break;
     }
 
     case TransitionEffectType::WipeRight: {
-        float wipeX = posMin.x + width * currentProgress_;
-        drawList->AddRectFilled(ImVec2(posMin.x, posMin.y), ImVec2(wipeX, posMax.y), overlayColor);
+        const float wipeWidth = kScreenWidth * currentProgress_;
+        DrawOverlayRect(kZeroCoord, kZeroCoord, wipeWidth, kScreenHeight, overlayColor);
         break;
     }
 
+    case TransitionEffectType::ColorFade:
     default:
         // ポストプロセス系演出（TVNoise, RadialBlur, GaussianBlur, Dissolve, GrayscaleFade）でも、
-        // 設定カラー（colorA > 0）がある場合はアルファブレンドで重ねて滑らかに暗転・明転を接続する
-        if (a > 0) {
-            drawList->AddRectFilled(ImVec2(posMin.x, posMin.y), ImVec2(posMax.x, posMax.y), overlayColor);
-        }
+        // 設定カラー（colorA > 0）がある場合は最前面 2D アルファブレンドで全テキストごと滑らかに暗転・明転する
+        DrawOverlayRect(kZeroCoord, kZeroCoord, kScreenWidth, kScreenHeight, overlayColor);
         break;
     }
 }
-#endif

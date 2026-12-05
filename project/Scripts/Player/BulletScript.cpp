@@ -10,11 +10,13 @@
 #include "Engine/Component/ScriptRegistry.h"
 #include "Engine/Component/Components/BoxColliderComponent.h"
 #include "Engine/Component/Components/SphereColliderComponent.h"
+#include "Engine/Component/Components/MeshRendererComponent.h"
 #include "Engine/Math/Collision/Collision.h"
 #include "App/Scene/Core/SceneManager.h"
 #include "App/Scene/Generic/GenericScene.h"
 #include "Engine/Debug/SceneHierarchy.h"
 #include "Engine/Graphics/Objects/Effect/Manager/EffectManager.h"
+#include "Engine/Graphics/Objects/Effect/Settings/TacticalParticleEffectSettings.h"
 #include "Engine/Component/Components/GPUParticleComponent.h"
 #include "Engine/Graphics/Objects/Effect/GPU/GPUParticleObject.h"
 #ifdef _USEIMGUI
@@ -26,18 +28,71 @@
 
 REGISTER_SCRIPT(BulletScript)
 
+std::vector<BulletScript*> BulletScript::sPlayerBulletPool_;
+std::vector<BulletScript*> BulletScript::sEnemyBulletPool_;
+
+namespace {
+    constexpr const char* kBulletPrefabName = "Bullet";
+    constexpr size_t kMaxPlayerBulletPoolSize = 64;
+    constexpr size_t kMaxEnemyBulletPoolSize = 48;
+    constexpr Vector3 kPooledParkPosition = { 0.0f, -500.0f, 0.0f };
+    constexpr Vector4 kPrefabDefaultBulletColor = { 0.08f, 0.08f, 0.10f, 1.0f };
+    constexpr Vector4 kEnemyTrailStartColor = { 1.0f, 0.2f, 0.4f, 1.0f };
+    constexpr Vector4 kEnemyTrailEndColor = { 0.8f, 0.0f, 0.2f, 0.0f };
+    constexpr float kEnemyTrailDefaultSpawnRate = 50.0f;
+}
+
 BulletScript::BulletScript()
     : ScriptComponent("BulletScript") {
+}
+
+BulletScript::~BulletScript() {
+    auto removeFromPool = [this](std::vector<BulletScript*>& pool) {
+        auto it = std::find(pool.begin(), pool.end(), this);
+        if (it != pool.end()) {
+            pool.erase(it);
+        }
+    };
+    removeFromPool(sPlayerBulletPool_);
+    removeFromPool(sEnemyBulletPool_);
+}
+
+GameObject* BulletScript::AcquirePooledBullet(const Vector3& spawnPos, bool isPlayerBullet) {
+    auto& pool = isPlayerBullet ? sPlayerBulletPool_ : sEnemyBulletPool_;
+    while (!pool.empty()) {
+        BulletScript* recycled = pool.back();
+        pool.pop_back();
+        if (recycled && recycled->GetOwner()) {
+            recycled->PrepareForReuse(spawnPos, isPlayerBullet);
+            return recycled->GetOwner();
+        }
+    }
+
+    GameObject* bulletObj = ScriptComponent::Instantiate(kBulletPrefabName, spawnPos);
+    if (bulletObj) {
+        if (auto* script = bulletObj->GetComponent<BulletScript>()) {
+            script->SetIsPlayerBullet(isPlayerBullet);
+        }
+    }
+    return bulletObj;
 }
 
 void BulletScript::Awake() {
     currentLifeTimer_ = 0;
     isDead_ = false;
+    isPooled_ = false;
     hasPreviousPos_ = false;
     useSeparateCollisionRay_ = false;
     initialCollisionSyncDist_ = 0.0f;
     pierceCount_ = 0;
     hitTargets_.clear();
+}
+
+void BulletScript::SetVisualScale(const Vector3& scale) {
+    visualScale_ = scale;
+    if (owner_) {
+        owner_->SetScale(visualScale_);
+    }
 }
 
 void BulletScript::SetCollisionRay(const Vector3& origin, const Vector3& direction, float initialForwardSyncDist) {
@@ -47,38 +102,98 @@ void BulletScript::SetCollisionRay(const Vector3& origin, const Vector3& directi
     initialCollisionSyncDist_ = (std::max)(0.0f, initialForwardSyncDist);
 }
 
-void BulletScript::Start() {
-    if (owner_) {
-        // 弾丸の見た目スケールを設定（自機弾: VALORANT風一本線レーザービーム）
-        owner_->SetScale(visualScale_);
+void BulletScript::PrepareForReuse(const Vector3& spawnPos, bool isPlayerBullet) {
+    currentLifeTimer_ = 0;
+    isDead_ = false;
+    isPooled_ = false;
+    hasPreviousPos_ = false;
+    useSeparateCollisionRay_ = false;
+    initialCollisionSyncDist_ = 0.0f;
+    pierceCount_ = 0;
+    hitTargets_.clear();
+    speed_ = kDefaultSpeed;
+    maxLifeTime_ = kDefaultMaxLifeTime;
+    damage_ = kDefaultDamage;
+    collisionRadius_ = kDefaultCollisionRadius;
+    visualScale_ = kDefaultVisualScale;
+    inheritedVelocity_ = { 0.0f, 0.0f, 0.0f };
+    isPlayerBullet_ = isPlayerBullet;
 
-        // 自機弾は細かい粒々パーティクルを一切噴射せず、一本のシャープな光線ビームとして飛翔！
-        if (!isPlayerBullet_) {
-            auto* gpuParticle = owner_->GetComponent<GPUParticleComponent>();
-            if (!gpuParticle) {
-                gpuParticle = owner_->AddComponent<GPUParticleComponent>();
-            }
-            if (gpuParticle) {
-                gpuParticle->ApplyPreset("BulletTrail");
-                if (auto* obj = gpuParticle->GetParticleObject()) {
-                    auto& s = obj->GetSetting();
-                    constexpr Vector4 kEnemyTrailStartColor = { 1.0f, 0.2f, 0.4f, 1.0f };
-                    constexpr Vector4 kEnemyTrailEndColor = { 0.8f, 0.0f, 0.2f, 0.0f };
-                    s.startColor = kEnemyTrailStartColor;
-                    s.endColor = kEnemyTrailEndColor;
-                }
-            }
-        } else {
-            // 自機弾の場合、既存のGPUParticleComponentがあれば自動噴射を完全停止
-            if (auto* gpuParticle = owner_->GetComponent<GPUParticleComponent>()) {
-                gpuParticle->SetSpawnRate(0.0f);
-                if (auto* obj = gpuParticle->GetParticleObject()) {
-                    auto& s = obj->GetSetting();
-                    s.isAutoSpawning = false;
-                    s.spawnRatePerSec = 0.0f;
-                }
+    if (owner_) {
+        owner_->SetPosition(spawnPos);
+        owner_->SetScale(visualScale_);
+        owner_->SetVisible(true);
+        if (auto* mr = owner_->GetComponent<MeshRendererComponent>()) {
+            mr->SetColor(kPrefabDefaultBulletColor);
+        }
+    }
+    ApplyTrailSetup();
+}
+
+void BulletScript::ApplyTrailSetup() {
+    if (!owner_) return;
+
+    // 自機弾は粒子パーティクルを噴射せず、一本のシャープな光線ビームとして飛翔する
+    if (!isPlayerBullet_) {
+        auto* gpuParticle = owner_->GetComponent<GPUParticleComponent>();
+        if (!gpuParticle) {
+            gpuParticle = owner_->AddComponent<GPUParticleComponent>();
+        }
+        if (gpuParticle) {
+            gpuParticle->ApplyPreset("BulletTrail");
+            gpuParticle->SetAutoSpawning(true);
+            gpuParticle->SetSpawnRate(kEnemyTrailDefaultSpawnRate);
+            if (auto* obj = gpuParticle->GetParticleObject()) {
+                obj->Reset();
+                auto& s = obj->GetSetting();
+                s.startColor = kEnemyTrailStartColor;
+                s.endColor = kEnemyTrailEndColor;
             }
         }
+    } else {
+        if (auto* gpuParticle = owner_->GetComponent<GPUParticleComponent>()) {
+            gpuParticle->SetAutoSpawning(false);
+            gpuParticle->SetSpawnRate(0.0f);
+            if (auto* obj = gpuParticle->GetParticleObject()) {
+                obj->Reset();
+                auto& s = obj->GetSetting();
+                s.isAutoSpawning = false;
+                s.spawnRatePerSec = 0.0f;
+            }
+        }
+    }
+}
+
+void BulletScript::ReleaseBullet() {
+    isDead_ = true;
+    if (!owner_) return;
+
+    owner_->SetVisible(false);
+    owner_->SetPosition(kPooledParkPosition);
+
+    if (auto* gpuParticle = owner_->GetComponent<GPUParticleComponent>()) {
+        gpuParticle->SetAutoSpawning(false);
+        gpuParticle->SetSpawnRate(0.0f);
+        if (auto* obj = gpuParticle->GetParticleObject()) {
+            obj->Reset();
+        }
+    }
+
+    auto& pool = isPlayerBullet_ ? sPlayerBulletPool_ : sEnemyBulletPool_;
+    const size_t maxPoolSize = isPlayerBullet_ ? kMaxPlayerBulletPoolSize : kMaxEnemyBulletPoolSize;
+    if (!isPooled_ && pool.size() < maxPoolSize) {
+        isPooled_ = true;
+        pool.push_back(this);
+        return;
+    }
+
+    Destroy(owner_);
+}
+
+void BulletScript::Start() {
+    if (owner_) {
+        owner_->SetScale(visualScale_);
+        ApplyTrailSetup();
     }
 }
 
@@ -100,6 +215,8 @@ namespace {
     constexpr float kMinWallSweepStep = 0.15f;
     constexpr float kWallSweepRadiusRatio = 0.5f;
     constexpr float kPlayerWallCheckRadius = 0.06f;   // 建物遮蔽判定はレーザー実寸幅に合わせ、壁角での誤爆抜けを防止
+    constexpr float kStageFloorY = 0.0f;              // ステージ床面（StageFloor 上面）のワールド Y 座標
+    constexpr float kFloorSparkOffsetY = 0.03f;       // 床着弾スパークが地面に埋まらないための微小浮かせ量
     constexpr float kWallHitShakeScale = 0.5f;
 
     constexpr float kHitShakeIntensity = 0.03f;       // 通常ヒット時の控えめな反動シェイク振幅
@@ -204,6 +321,28 @@ namespace {
         return false;
     }
 
+    // ステージ床面 (Y = floorY) との連続線分交差判定（最初に床へ到達するパラメータ t ∈ [0, 1] を返す）
+    bool FindFloorHitT(
+        const Vector3& segStart,
+        const Vector3& segEnd,
+        float floorY,
+        float& outHitT) {
+        if (segStart.y <= floorY) {
+            outHitT = kZero;
+            return true;
+        }
+        if (segEnd.y <= floorY) {
+            const float deltaY = segEnd.y - segStart.y;
+            if (std::abs(deltaY) < kAxisEpsilon) {
+                outHitT = kZero;
+                return true;
+            }
+            outHitT = std::clamp((floorY - segStart.y) / deltaY, kZero, kOne);
+            return true;
+        }
+        return false;
+    }
+
     Vector3 LerpVec3(const Vector3& a, const Vector3& b, float t) {
         return {
             a.x + (b.x - a.x) * t,
@@ -248,7 +387,7 @@ namespace {
 }
 
 void BulletScript::OnUpdate() {
-    if (isDead_ || !owner_) {
+    if (isDead_ || isPooled_ || !owner_) {
         return;
     }
 
@@ -262,9 +401,7 @@ void BulletScript::OnUpdate() {
     // 1. 寿命タイマーの更新
     currentLifeTimer_++;
     if (currentLifeTimer_ >= maxLifeTime_) {
-        isDead_ = true;
-        owner_->SetVisible(false);
-        Destroy(owner_);
+        ReleaseBullet();
         return;
     }
 
@@ -302,10 +439,27 @@ void BulletScript::OnUpdate() {
 void BulletScript::CheckCollisions(const Vector3& segmentStart, const Vector3& segmentEnd) {
     if (!owner_ || isDead_) return;
 
-    // 1. 建物（ビル）との線分スイープ遮蔽判定（自機弾はレーザー実寸幅で判定し、ビル角からのピーク射撃時の誤爆を防止）
+    // 1. 建物（ビル）およびステージ床面（Y = 0）との連続線分遮蔽判定
+    //    自機弾はレーザー実寸幅でビル判定を行い、ビル角からのピーク射撃時の誤爆を防止する
     float wallHitT = kOne;
     const float wallCheckRadius = isPlayerBullet_ ? (std::min)(collisionRadius_, kPlayerWallCheckRadius) : collisionRadius_;
     const bool hasWallHit = FindBuildingHitT(segmentStart, segmentEnd, wallCheckRadius, wallHitT);
+
+    float floorHitT = kOne;
+    const bool hasFloorHit = FindFloorHitT(segmentStart, segmentEnd, kStageFloorY, floorHitT);
+
+    bool hasEnvHit = false;
+    bool isFloorHit = false;
+    float envHitT = kOne;
+    if (hasWallHit) {
+        hasEnvHit = true;
+        envHitT = wallHitT;
+    }
+    if (hasFloorHit && (!hasEnvHit || floorHitT < envHitT)) {
+        hasEnvHit = true;
+        isFloorHit = true;
+        envHitT = floorHitT;
+    }
 
     // シーン上の GameObject 群を取得して判定
     auto* scene = dynamic_cast<GenericScene*>(SceneManager::GetInstance()->GetCurrentScene());
@@ -344,7 +498,7 @@ void BulletScript::CheckCollisions(const Vector3& segmentStart, const Vector3& s
                 const AABB bombAABB = boxCol->GetWorldAABB();
                 float hitT = kOne;
                 if (IntersectSweptSphereAABB(segmentStart, segmentEnd, collisionRadius_, bombAABB, hitT)) {
-                    if (!hasWallHit || hitT <= wallHitT) {
+                    if (!hasEnvHit || hitT <= envHitT) {
                         candidates.push_back({ targetObj.get(), nullptr, bombScript, true, hitT });
                     }
                 }
@@ -358,17 +512,17 @@ void BulletScript::CheckCollisions(const Vector3& segmentStart, const Vector3& s
                                       name.find(kBodyKeyword) != std::string::npos);
             if (!isEnemyPart) continue;
 
-            // 幽霊化または死亡済みの個体はすり抜け、奥の敵を狙い撃てるようにする
+            // 幽霊化・撃破崩壊中・死亡済みの個体はすり抜け、奥の敵を狙い撃てるようにする
             EnemyAIScript* enemyAI = targetObj->GetComponent<EnemyAIScript>();
             EnemyHealthScript* enemyHealth = targetObj->GetComponent<EnemyHealthScript>();
-            if ((enemyAI && enemyAI->IsGhost()) || (enemyHealth && enemyHealth->IsDead())) {
+            if ((enemyAI && enemyAI->IsGhost()) || (enemyHealth && (enemyHealth->IsDead() || enemyHealth->IsDying()))) {
                 continue;
             }
 
             const AABB stableAABB = ComputeStableEnemyAABB(boxCol, enemyHealth);
             float hitT = kOne;
             if (IntersectSweptSphereAABB(segmentStart, segmentEnd, collisionRadius_, stableAABB, hitT)) {
-                if (!hasWallHit || hitT <= wallHitT) {
+                if (!hasEnvHit || hitT <= envHitT) {
                     const bool isCritical = (name.find(kHeadKeyword) != std::string::npos);
                     candidates.push_back({ targetObj.get(), enemyHealth, nullptr, isCritical, hitT });
                 }
@@ -394,8 +548,17 @@ void BulletScript::CheckCollisions(const Vector3& segmentStart, const Vector3& s
                 ReticleControllerScript::TriggerHitMarker(hit.isCritical);
 
                 if (auto* effectMgr = EffectManager::GetInstance()) {
-                    const uint32_t sparkCount = hit.isCritical ? kCriticalHitGpuSparkCount : kHitGpuSparkCount;
-                    effectMgr->PlayGPUEffect(impactPos, sparkCount);
+                    if (auto* sparkPool = effectMgr->GetEffect(RouteSparkEffectSetting::kEffectName)) {
+                        const uint32_t sparkCount = hit.isCritical ? kCriticalHitSparkCount : kHitSparkCount;
+                        const float sparkScale = hit.isCritical ? kCriticalHitSparkScale : kHitSparkScale;
+                        EffectPlayParam sparkParam;
+                        sparkParam.position = impactPos;
+                        sparkParam.scale = { sparkScale, sparkScale, sparkScale };
+                        sparkParam.colorOverride = hit.isCritical ? kCriticalHitSparkColor : kHitSparkColor;
+                        sparkPool->EmitAt(sparkCount, sparkParam);
+                    }
+                    const uint32_t gpuSparkCount = hit.isCritical ? kCriticalHitGpuSparkCount : kHitGpuSparkCount;
+                    effectMgr->PlayGPUEffect(impactPos, gpuSparkCount);
                 }
 
                 const float shakeIntensity = hit.isCritical ? kCriticalShakeIntensity : kHitShakeIntensity;
@@ -408,9 +571,7 @@ void BulletScript::CheckCollisions(const Vector3& segmentStart, const Vector3& s
                 continue;
             }
 
-            isDead_ = true;
-            owner_->SetVisible(false);
-            Destroy(owner_);
+            ReleaseBullet();
             return;
         }
     } else {
@@ -427,14 +588,12 @@ void BulletScript::CheckCollisions(const Vector3& segmentStart, const Vector3& s
                 const AABB targetAABB = boxCol->GetWorldAABB();
                 float hitT = kOne;
                 if (IntersectSweptSphereAABB(segmentStart, segmentEnd, collisionRadius_, targetAABB, hitT)) {
-                    if (!hasWallHit || hitT <= wallHitT) {
+                    if (!hasEnvHit || hitT <= envHitT) {
                         if (auto* playerHealth = targetObj->GetComponent<PlayerHealthScript>()) {
                             playerHealth->TakeDamage(damage_);
                         }
-                        isDead_ = true;
-                        owner_->SetVisible(false);
                         ShakeCamera(kPlayerHurtShakeIntensity, kPlayerHurtShakeDuration);
-                        Destroy(owner_);
+                        ReleaseBullet();
                         return;
                     }
                 }
@@ -442,18 +601,27 @@ void BulletScript::CheckCollisions(const Vector3& segmentStart, const Vector3& s
         }
     }
 
-    // 敵（またはプレイヤー）に消費されず建物へ衝突していた場合は着弾点へスパーク発生＆消滅
-    if (hasWallHit) {
-        const Vector3 wallImpactPos = LerpVec3(segmentStart, segmentEnd, wallHitT);
-        isDead_ = true;
-        owner_->SetVisible(false);
-
-        if (auto* effectMgr = EffectManager::GetInstance()) {
-            effectMgr->PlayGPUEffect(wallImpactPos, kHitGpuSparkCount);
+    // 敵（またはプレイヤー）に消費されず建物・床へ衝突していた場合は着弾点へスパーク発生＆消滅
+    if (hasEnvHit) {
+        Vector3 envImpactPos = LerpVec3(segmentStart, segmentEnd, envHitT);
+        if (isFloorHit) {
+            envImpactPos.y = kStageFloorY + kFloorSparkOffsetY;
         }
 
-        ShakeCamera(kHitShakeIntensity * kWallHitShakeScale, kHitShakeDuration);
-        Destroy(owner_);
+        if (auto* effectMgr = EffectManager::GetInstance()) {
+            if (auto* sparkPool = effectMgr->GetEffect(RouteSparkEffectSetting::kEffectName)) {
+                EffectPlayParam sparkParam;
+                sparkParam.position = envImpactPos;
+                sparkParam.scale = { kWallHitSparkScale, kWallHitSparkScale, kWallHitSparkScale };
+                sparkParam.colorOverride = kWallHitSparkColor;
+                sparkPool->EmitAt(kWallHitSparkCount, sparkParam);
+            }
+        }
+
+        if (isPlayerBullet_) {
+            ShakeCamera(kHitShakeIntensity * kWallHitShakeScale, kHitShakeDuration);
+        }
+        ReleaseBullet();
     }
 }
 

@@ -8,7 +8,7 @@
 #endif
 
 namespace {
-    // デルタタイム定数（60FPS基準: マジックナンバー排除）
+    // デルタタイム定数（60 FPS 基準）
     constexpr float kDefaultDeltaTime = 1.0f / 60.0f;
 
     // インスペクター編集用定数

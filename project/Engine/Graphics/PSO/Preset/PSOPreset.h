@@ -92,6 +92,6 @@ public:
     // シェーダークラス
     ShaderProgram shaderProgram;
 
-    // InputLayout再構築のためにBuilderを持っておく必要がある
+    // InputLayout 再構築用に Builder を保持
     InputLayoutBuilder ilBuilder_;
 };

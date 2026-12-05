@@ -8,7 +8,7 @@
 #include "Engine/Math/Matrix/Matrix.h"
 
 namespace {
-    // 描画・頂点定数 (マジックナンバー排除)
+    // 描画・頂点定数
     constexpr float kHalfFactor = 0.5f;
     constexpr float kDepthZero = 0.0f;
     constexpr float kWComponent = 1.0f;

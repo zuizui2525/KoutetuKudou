@@ -13,7 +13,7 @@
 #include <numbers>
 
 namespace {
-    // 背景色プリセット定数 (マジックナンバー排除)
+    // 背景色プリセット定数
     constexpr Vector4 kBgColorDarkGray  = { 0.12f, 0.12f, 0.14f, 1.0f };
     constexpr Vector4 kBgColorPureBlack = { 0.0f, 0.0f, 0.0f, 1.0f };
     constexpr Vector4 kBgColorBlue      = { 0.1f, 0.2f, 0.4f, 1.0f };
@@ -142,7 +142,8 @@ void ParticleStudioWindow::Update(float deltaTime) {
 
     // 再生状態およびタイムスケールに応じた更新
     if (isPlaying_ || requestStepFrame_) {
-        float effectiveDelta = requestStepFrame_ ? (1.0f / 60.0f) : (deltaTime * timeScale_);
+        constexpr float kStepFrameDeltaSec = 1.0f / 60.0f;
+        float effectiveDelta = requestStepFrame_ ? kStepFrameDeltaSec : (deltaTime * timeScale_);
         previewParticle_->Update(effectiveDelta);
         requestStepFrame_ = false;
 

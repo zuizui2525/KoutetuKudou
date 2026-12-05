@@ -17,7 +17,7 @@ void CommandHistory::PushCommand(std::unique_ptr<IEditorCommand> command) {
     // Undoスタックへ追加
     undoStack_.push_back(std::move(command));
 
-    // 最大履歴数を超えたら古い履歴を削除 (マジックナンバー排除: kMaxHistorySize)
+    // 最大履歴数 (kMaxHistorySize) を超えたら古い履歴を削除
     if (undoStack_.size() > kMaxHistorySize) {
         undoStack_.erase(undoStack_.begin());
     }

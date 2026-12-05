@@ -23,7 +23,7 @@ public:
     void Draw(const std::string& textureKey = "white", const std::string& envMapKey = "");
 
 private:
-    // 頂点数定数 (マジックナンバー排除)
+    // 頂点数定数
     static constexpr uint32_t kVertexCount = 3;
 
     // GPUリソース

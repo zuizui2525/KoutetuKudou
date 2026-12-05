@@ -153,7 +153,7 @@ private:
     void ProcessExpTick();
 
 private:
-    // マジックナンバー排除のための定数
+    // アップグレード強化・レベル計算定数
     static constexpr int kInitialPlayerLevel = 1;               // 初期プレイヤーレベル
     static constexpr int kInitialExpToNextLevel = 100;          // Lv1->2 必要経験値 (以降レベルアップごとに2倍)
     static constexpr int kExpNextLevelMultiplier = 2;           // レベルアップごとの必要経験値倍率 (100 -> 200 -> 400 -> 800...)

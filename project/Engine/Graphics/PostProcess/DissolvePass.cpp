@@ -14,7 +14,7 @@
 #endif
 
 namespace {
-    // デフォルトパラメータ (マジックナンバー排除)
+    // デフォルトパラメータ
     const float kDefaultThreshold = 0.0f;
     const float kDefaultEdgeWidth = 0.05f;
     const Vector3 kDefaultEdgeColor = { 1.0f, 0.5f, 0.0f }; // オレンジ発光

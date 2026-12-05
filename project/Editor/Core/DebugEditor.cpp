@@ -38,18 +38,48 @@ namespace {
     constexpr const char* kDockSpacePrefix = "Zuizui_WS_v2_";
     constexpr const char* kDefaultWorkspaceId = "layout";
 
-    // トランジション設定（IN: 入場演出 / OUT: 退場演出）表示用定数 (マジックナンバー排除)
+    // ウィンドウ解像度プリセット定数
+    constexpr int32_t kAspect16_9LowWidth = 1280;
+    constexpr int32_t kAspect16_9LowHeight = 720;
+    constexpr int32_t kAspect16_9HighWidth = 1920;
+    constexpr int32_t kAspect16_9HighHeight = 1080;
+    constexpr int32_t kAspect4_3Width = 960;
+    constexpr int32_t kAspect4_3Height = 720;
+    constexpr int32_t kAspect1_1Size = 720;
+
+    void GetAspectResolution(AspectType aspect, int32_t& outWidth, int32_t& outHeight) {
+        switch (aspect) {
+        case AspectType::Aspect16_9_Low:
+            outWidth = kAspect16_9LowWidth;
+            outHeight = kAspect16_9LowHeight;
+            break;
+        case AspectType::Aspect16_9_High:
+            outWidth = kAspect16_9HighWidth;
+            outHeight = kAspect16_9HighHeight;
+            break;
+        case AspectType::Aspect4_3:
+            outWidth = kAspect4_3Width;
+            outHeight = kAspect4_3Height;
+            break;
+        case AspectType::Aspect1_1:
+            outWidth = kAspect1_1Size;
+            outHeight = kAspect1_1Size;
+            break;
+        }
+    }
+
+    // トランジション設定（IN: 入場演出 / OUT: 退場演出）表示用定数
     constexpr ImVec4 kTransitionColorIn   = ImVec4(0.2f, 0.8f, 1.0f, 1.0f); // シアン（IN）
     constexpr ImVec4 kTransitionColorOut  = ImVec4(1.0f, 0.6f, 0.2f, 1.0f); // オレンジ（OUT）
     constexpr float  kTransitionStarSpacingX = 4.0f;                         // 星アイコンの水平余白
     constexpr const char* kTransitionStarSymbol = "*";                       // 星アイコン記号
 
-    // シーン削除モーダルID、フォールバックシーン名、最低シーン保持数 (マジックナンバー・ストリング排除)
+    // シーン削除モーダルID、フォールバックシーン名、最低シーン保持数
     constexpr const char* kDeleteSceneModalId = "DeleteSceneConfirmModal";
     const std::string kFallbackPrioritySceneName = "Title";
     constexpr size_t kMinSceneCount = 1;
 
-    // Prefab ドラッグ＆ドロップ用定数 (マジックナンバー・ストリング排除)
+    // Prefab ドラッグ＆ドロップ用定数
     constexpr const char* kPayloadPrefab = "CONTENT_BROWSER_PREFAB";
     constexpr float kMinDropAreaHeight = 32.0f;
 
@@ -57,7 +87,7 @@ namespace {
     static std::string sSceneNameToDelete = "";
     static bool sTriggerOpenDeleteSceneModal = false;
 
-    // エディタ用アイコン定数 (マジックナンバー・ストリング排除)
+    // エディタ用アイコン定数
     constexpr const char* kIconEyeOpenKey    = "sys_icon_eye_open";
     constexpr const char* kIconEyeClosedKey  = "sys_icon_eye_closed";
     constexpr const char* kIconLockClosedKey = "sys_icon_lock_closed";
@@ -91,7 +121,7 @@ namespace {
         return nullHandle;
     }
 
-    // 南京錠（レイアウト固定）トグルボタンのPNG画像＆ベクターフォールバック描画ヘルパー (マジックナンバー排除)
+    // 南京錠（レイアウト固定）トグルボタンの PNG 画像＆ベクターフォールバック描画ヘルパー
     bool RenderLockToggleButton(bool& isLocked) {
         EnsureEditorIconsLoaded();
 
@@ -690,27 +720,10 @@ void DebugEditor::ToggleFullscreen(HWND hwnd) {
 
         wpPrev_.showCmd = SW_SHOWNORMAL;
 
-        // 直前のアスペクト比設定に応じたクライアント解像度を決定（マジックナンバー排除）
-        int32_t restoreWidth = 1280;
-        int32_t restoreHeight = 720;
-        switch (currentAspect_) {
-        case AspectType::Aspect16_9_Low:
-            restoreWidth = 1280;
-            restoreHeight = 720;
-            break;
-        case AspectType::Aspect16_9_High:
-            restoreWidth = 1920;
-            restoreHeight = 1080;
-            break;
-        case AspectType::Aspect4_3:
-            restoreWidth = 960;
-            restoreHeight = 720;
-            break;
-        case AspectType::Aspect1_1:
-            restoreWidth = 720;
-            restoreHeight = 720;
-            break;
-        }
+        // 直前のアスペクト比設定に応じたクライアント解像度を決定
+        int32_t restoreWidth = kAspect16_9LowWidth;
+        int32_t restoreHeight = kAspect16_9LowHeight;
+        GetAspectResolution(currentAspect_, restoreWidth, restoreHeight);
 
         RECT wr = { 0, 0, restoreWidth, restoreHeight };
         AdjustWindowRect(&wr, kOriginalStyle, FALSE);
@@ -731,695 +744,607 @@ void DebugEditor::DrawMenuBar(HWND hwnd) {
         ImGui::Text("ZuizuiEngine");
         ImGui::Separator();
 
-        if (ImGui::BeginMenu("ファイル###File")) {
-            if (ImGui::MenuItem("保存", "Ctrl+S")) {
-                std::string currentSceneName = SceneManager::GetInstance()->GetCurrentSceneName();
-                DebugHierarchyPanel::SaveCurrentSceneAction(currentSceneName);
-                SaveWorkspacesConfig();
-            }
-            ImGui::Separator();
-            if (ImGui::MenuItem("終了", "Alt+F4")) {
-                SendMessage(hwnd, WM_CLOSE, 0, 0);
-            }
-            ImGui::EndMenu();
-        }
-
-        if (ImGui::BeginMenu("編集###Edit")) {
-            auto cmdHistory = CommandHistory::GetInstance();
-            std::string undoLabel = "元に戻す (Undo)";
-            if (cmdHistory->CanUndo()) {
-                undoLabel += " - " + cmdHistory->GetUndoName();
-            }
-            if (ImGui::MenuItem(undoLabel.c_str(), "Ctrl+Z", false, cmdHistory->CanUndo())) {
-                cmdHistory->Undo();
-            }
-
-            std::string redoLabel = "やり直す (Redo)";
-            if (cmdHistory->CanRedo()) {
-                redoLabel += " - " + cmdHistory->GetRedoName();
-            }
-            if (ImGui::MenuItem(redoLabel.c_str(), "Ctrl+Y", false, cmdHistory->CanRedo())) {
-                cmdHistory->Redo();
-            }
-            ImGui::EndMenu();
-        }
-
-        // ----------------------------------------------------
-        // シーン管理メニュー (Scene)
-        // ----------------------------------------------------
-        if (ImGui::BeginMenu("Scene###SceneMenu")) {
-            std::string currentSceneName = SceneManager::GetInstance()->GetCurrentSceneName();
-
-            // 1. JSONシーン一覧（resources/Scenes/ 内の .json ファイルを走査）
-            if (!std::filesystem::exists(kScenesDirectory)) {
-                std::filesystem::create_directories(kScenesDirectory);
-            }
-
-            std::vector<std::string> jsonScenes;
-            for (const auto& entry : std::filesystem::directory_iterator(kScenesDirectory)) {
-                if (entry.is_regular_file() && entry.path().extension() == ".json") {
-                    std::string stemName = entry.path().stem().string();
-                    // 設定用JSONは通常シーン一覧から除外
-                    if (stemName == kTransitionsConfigFileName) {
-                        continue;
-                    }
-                    jsonScenes.push_back(stemName);
-                }
-            }
-
-            std::string currentDebugStartup = SceneManager::GetInstance()->GetDebugStartupSceneName();
-            std::string currentReleaseStartup = SceneManager::GetInstance()->GetReleaseStartupSceneName();
-
-            // シーン一覧表示
-            for (const auto& sName : jsonScenes) {
-                std::string itemId = "json_scene_" + sName;
-                ImGui::PushID(itemId.c_str());
-                bool isSelected = (sName == currentSceneName);
-
-                // トランジション設定の有無を取得（IN/OUT独立バッジ）
-                auto transCfg = SceneTransitionManager::GetInstance()->GetConfig(sName);
-                bool hasOut = transCfg.HasOut();
-                bool hasIn = transCfg.HasIn();
-
-                bool isDebugStartup = (sName == currentDebugStartup);
-                bool isReleaseStartup = (sName == currentReleaseStartup);
-
-                // 起動シーンバッジ
-                std::string startupBadge;
-                if (isDebugStartup && isReleaseStartup) {
-                    startupBadge = " [D/R]";
-                } else if (isDebugStartup) {
-                    startupBadge = " [Debug]";
-                } else if (isReleaseStartup) {
-                    startupBadge = " [Release]";
-                }
-
-                // 星を描画するための余白を確保したラベル
-                std::string label = sName + startupBadge;
-                if (hasIn && hasOut) {
-                    label += "    ";
-                } else if (hasIn || hasOut) {
-                    label += "  ";
-                }
-
-                if (ImGui::MenuItem(label.c_str(), nullptr, isSelected)) {
-                    if (!isSelected) {
-                        // ゲーム実行中（非ポーズ中）の動的変化はキャッシュ保存せず、シーン遷移時に安全のため一時停止にする
-                        if (isPaused_) {
-                            DebugHierarchyPanel::CacheCurrentSceneAction(currentSceneName);
-                        } else {
-                            isPaused_ = true;
-                        }
-                        SceneManager::GetInstance()->ChangeScene(sName, false);
-                        EditorNotification::ShowInfo("シーンを「" + sName + "」に切り替えました");
-                    }
-                }
-
-                // シアン（IN）とオレンジ（OUT）の星を描画
-                if (hasIn || hasOut) {
-                    ImDrawList* drawList = ImGui::GetWindowDrawList();
-                    ImVec2 itemMin = ImGui::GetItemRectMin();
-                    ImVec2 itemMax = ImGui::GetItemRectMax();
-                    float textWidth = ImGui::CalcTextSize((sName + startupBadge).c_str()).x;
-                    float lineHeight = ImGui::GetTextLineHeight();
-                    float posY = itemMin.y + (itemMax.y - itemMin.y - lineHeight) * 0.5f;
-                    float currentX = itemMin.x + textWidth + kTransitionStarSpacingX;
-
-                    if (hasIn) {
-                        drawList->AddText(ImVec2(currentX, posY), ImColor(kTransitionColorIn), kTransitionStarSymbol);
-                        currentX += ImGui::CalcTextSize(kTransitionStarSymbol).x + kTransitionStarSpacingX;
-                    }
-                    if (hasOut) {
-                        drawList->AddText(ImVec2(currentX, posY), ImColor(kTransitionColorOut), kTransitionStarSymbol);
-                    }
-                }
-
-                // 各シーンの右クリックでトランジション設定・起動シーン設定
-                RenderSceneTransitionContextMenu(sName);
-
-                ImGui::PopID();
-            }
-
-            ImGui::Separator();
-            ImGui::TextDisabled("※各シーン右クリック: 画面切り替え & 起動シーン設定");
-            ImGui::TextColored(kTransitionColorIn, " * : 入場演出");
-            ImGui::SameLine();
-            ImGui::TextColored(kTransitionColorOut, " * : 退場演出");
-
-            ImGui::Separator();
-
-            // 起動シーン設定サブメニュー
-            if (ImGui::BeginMenu("起動シーン設定 (Startup Scene)")) {
-                std::string curDebug = SceneManager::GetInstance()->GetDebugStartupSceneName();
-                std::string curRelease = SceneManager::GetInstance()->GetReleaseStartupSceneName();
-
-                ImGui::Text("【現在の起動設定】");
-                ImGui::BulletText("デバッグ起動: %s", curDebug.c_str());
-                ImGui::BulletText("本番(Release)起動: %s", curRelease.c_str());
-                ImGui::Separator();
-
-                if (!currentSceneName.empty() && currentSceneName != "None") {
-                    std::string setCurDebugLabel = "編集中シーン (" + currentSceneName + ") をデバッグ起動に設定";
-                    if (ImGui::MenuItem(setCurDebugLabel.c_str())) {
-                        SceneManager::GetInstance()->SetDebugStartupSceneName(currentSceneName);
-                        EditorNotification::ShowSuccess("デバッグ起動シーンを「" + currentSceneName + "」に設定しました");
-                    }
-                    std::string setCurRelLabel = "編集中シーン (" + currentSceneName + ") を本番起動に設定";
-                    if (ImGui::MenuItem(setCurRelLabel.c_str())) {
-                        SceneManager::GetInstance()->SetReleaseStartupSceneName(currentSceneName);
-                        EditorNotification::ShowSuccess("本番起動シーンを「" + currentSceneName + "」に設定しました");
-                    }
-                    ImGui::Separator();
-                }
-
-                if (ImGui::BeginMenu("デバッグ起動シーンを変更")) {
-                    for (const auto& s : jsonScenes) {
-                        bool sel = (s == curDebug);
-                        if (ImGui::MenuItem(s.c_str(), nullptr, sel)) {
-                            SceneManager::GetInstance()->SetDebugStartupSceneName(s);
-                            EditorNotification::ShowSuccess("デバッグ起動シーンを「" + s + "」に設定しました");
-                        }
-                    }
-                    ImGui::EndMenu();
-                }
-
-                if (ImGui::BeginMenu("本番(Release)起動シーンを変更")) {
-                    for (const auto& s : jsonScenes) {
-                        bool sel = (s == curRelease);
-                        if (ImGui::MenuItem(s.c_str(), nullptr, sel)) {
-                            SceneManager::GetInstance()->SetReleaseStartupSceneName(s);
-                            EditorNotification::ShowSuccess("本番起動シーンを「" + s + "」に設定しました");
-                        }
-                    }
-                    ImGui::EndMenu();
-                }
-
-                ImGui::EndMenu();
-            }
-
-            ImGui::Separator();
-
-            // 2. 新規シーン作成 (New Scene)
-            static char newSceneNameBuf[64] = "";
-            constexpr float kInputWidth = 110.0f;
-            ImGui::SetNextItemWidth(kInputWidth);
-            bool enterPressed = ImGui::InputTextWithHint(
-                "##NewSceneInput", "Scene name...", newSceneNameBuf,
-                sizeof(newSceneNameBuf), ImGuiInputTextFlags_EnterReturnsTrue);
-            ImGui::SameLine();
-            bool newBtnClicked = ImGui::Button("New Scene");
-
-            if ((enterPressed || newBtnClicked) && strlen(newSceneNameBuf) > 0) {
-                // ゲーム実行中の動的状態が混入しないよう、一時停止中のみキャッシュ保存
-                if (isPaused_) {
-                    DebugHierarchyPanel::CacheCurrentSceneAction(currentSceneName);
-                } else {
-                    isPaused_ = true;
-                }
-
-                std::string newName = newSceneNameBuf;
-                std::string newPath = kScenesDirectory + "/" + newName + ".json";
-
-                std::vector<std::unique_ptr<GameObject>> emptyObjects;
-                SceneSerializer::SaveScene(newPath, newName, emptyObjects);
-
-                SceneManager::GetInstance()->ChangeScene(newName, false);
-                EditorNotification::ShowSuccess("新規シーン「" + newName + "」を作成しました");
-
-                newSceneNameBuf[0] = '\0';
-                ImGui::CloseCurrentPopup();
-            }
-
-            ImGui::Separator();
-
-            // 3. 現在のシーン保存 (Save Current Scene)
-            if (ImGui::MenuItem("Save Current Scene", "Ctrl+S")) {
-                DebugHierarchyPanel::SaveCurrentSceneAction(currentSceneName);
-            }
-
-            // 4. シーン削除 (Delete Scene) - 最後の1つ以外はどのシーンでも削除可能
-            if (ImGui::BeginMenu("Delete Scene")) {
-                if (jsonScenes.size() <= kMinSceneCount) {
-                    ImGui::TextDisabled("これ以上削除できません（最低1つのシーンが必要です）");
-                } else {
-                    for (const auto& sName : jsonScenes) {
-                        std::string label = sName;
-                        if (sName == currentSceneName) {
-                            label += " (編集中)";
-                        }
-                        if (ImGui::MenuItem(label.c_str())) {
-                            sSceneNameToDelete = sName;
-                            sTriggerOpenDeleteSceneModal = true;
-                        }
-                    }
-                }
-                ImGui::EndMenu();
-            }
-
-            ImGui::EndMenu();
-        }
-
-        if (ImGui::BeginMenu("表示###View")) {
-            if (ImGui::MenuItem("シーン (編集)", nullptr, showSceneView_)) {
-                showSceneView_ = !showSceneView_;
-                SyncCurrentWorkspaceWindowState();
-            }
-            if (ImGui::MenuItem("ゲーム画面", nullptr, showGameView_)) {
-                showGameView_ = !showGameView_;
-                SyncCurrentWorkspaceWindowState();
-            }
-            if (ImGui::MenuItem("ヒエラルキー", nullptr, showHierarchy_)) {
-                showHierarchy_ = !showHierarchy_;
-                SyncCurrentWorkspaceWindowState();
-            }
-            if (ImGui::MenuItem("インスペクター", nullptr, showInspector_)) {
-                showInspector_ = !showInspector_;
-                SyncCurrentWorkspaceWindowState();
-            }
-            if (auto* consolePtr = Log::GetShowConsolePtr()) {
-                if (ImGui::MenuItem("コンソール", nullptr, *consolePtr)) {
-                    *consolePtr = !*consolePtr;
-                    SyncCurrentWorkspaceWindowState();
-                }
-            }
-            if (ImGui::MenuItem("パーティクルスタジオ (GPU)", nullptr, showParticleStudio_)) {
-                showParticleStudio_ = !showParticleStudio_;
-                SyncCurrentWorkspaceWindowState();
-            }
-            if (ImGui::MenuItem("Map Studio (マップエディター)", nullptr, showMapStudio_)) {
-                showMapStudio_ = !showMapStudio_;
-                SyncCurrentWorkspaceWindowState();
-            }
-            if (auto* postProcessPtr = PostProcess::GetShowWindowPtr()) {
-                if (ImGui::MenuItem("ポストエフェクト", nullptr, *postProcessPtr)) {
-                    *postProcessPtr = !*postProcessPtr;
-                    SyncCurrentWorkspaceWindowState();
-                }
-            }
-            if (auto* effectListPtr = EffectManager::GetShowListWindowPtr()) {
-                if (ImGui::MenuItem("エフェクト一覧", nullptr, *effectListPtr)) {
-                    *effectListPtr = !*effectListPtr;
-                    SyncCurrentWorkspaceWindowState();
-                }
-            }
-            if (ImGui::MenuItem("パフォーマンス監視", nullptr, showPerfMonitor_)) {
-                showPerfMonitor_ = !showPerfMonitor_;
-                SyncCurrentWorkspaceWindowState();
-            }
-            if (ImGui::MenuItem("コンテンツブラウザ", nullptr, showContentBrowser_)) {
-                showContentBrowser_ = !showContentBrowser_;
-                SyncCurrentWorkspaceWindowState();
-            }
-
-            ImGui::EndMenu();
-        }
-
-        if (ImGui::BeginMenu("ウィンドウ###Window")) {
-            if (ImGui::MenuItem("フルスクリーン", "F11", isFullscreen_)) {
-                ToggleFullscreen(hwnd);
-            }
-            if (ImGui::MenuItem("ウィンドウ配置を初期化 (Reset Layout)")) {
-                ResetWorkspaceLayout(workspaceManager_.GetActiveWorkspaceIndex());
-                EditorNotification::ShowInfo("ウィンドウ配置を初期化しました");
-            }
-            if (ImGui::MenuItem("レイアウトを固定 (Lock Layout)", nullptr, isLayoutLocked_)) {
-                isLayoutLocked_ = !isLayoutLocked_;
-                EditorNotification::ShowInfo(isLayoutLocked_ ? "レイアウトを固定しました" : "レイアウト固定を解除しました");
-            }
-
-            ImGui::Separator();
-
-            // アスペクト比変更メニュー
-            if (!isFullscreen_ && ImGui::BeginMenu("アスペクト比###Aspect Ratio")) {
-                const DWORD kOriginalStyle = WS_OVERLAPPEDWINDOW ^ WS_THICKFRAME ^ WS_MAXIMIZEBOX;
-
-                auto ChangeWindowSize = [&](int32_t width, int32_t height) {
-                    RECT wr = { 0, 0, width, height };
-                    AdjustWindowRect(&wr, kOriginalStyle, FALSE);
-
-                    RECT rect{};
-                    GetWindowRect(hwnd, &rect);
-
-                    SetWindowPos(hwnd, NULL,
-                                 rect.left, rect.top,
-                                 wr.right - wr.left,
-                                 wr.bottom - wr.top,
-                                 SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED);
-                };
-
-                if (ImGui::MenuItem("16:9 (1280x720)", nullptr, currentAspect_ == AspectType::Aspect16_9_Low)) {
-                    currentAspect_ = AspectType::Aspect16_9_Low;
-                    ChangeWindowSize(1280, 720);
-                    EditorNotification::ShowInfo("画面サイズを 16:9 (1280x720) に変更しました");
-                }
-                if (ImGui::MenuItem("16:9 (1920x1080)", nullptr, currentAspect_ == AspectType::Aspect16_9_High)) {
-                    currentAspect_ = AspectType::Aspect16_9_High;
-                    ChangeWindowSize(1920, 1080);
-                    EditorNotification::ShowInfo("画面サイズを 16:9 (1920x1080) に変更しました");
-                }
-                if (ImGui::MenuItem("4:3 (960x720)", nullptr, currentAspect_ == AspectType::Aspect4_3)) {
-                    currentAspect_ = AspectType::Aspect4_3;
-                    ChangeWindowSize(960, 720);
-                    EditorNotification::ShowInfo("画面サイズを 4:3 (960x720) に変更しました");
-                }
-                if (ImGui::MenuItem("1:1 (720x720)", nullptr, currentAspect_ == AspectType::Aspect1_1)) {
-                    currentAspect_ = AspectType::Aspect1_1;
-                    ChangeWindowSize(720, 720);
-                    EditorNotification::ShowInfo("画面サイズを 1:1 (720x720) に変更しました");
-                }
-                ImGui::EndMenu();
-            }
-
-            ImGui::Separator();
-
-            if (ImGui::MenuItem("最大化")) {
-                ShowWindow(hwnd, SW_MAXIMIZE);
-            }
-            if (ImGui::MenuItem("最小化")) {
-                ShowWindow(hwnd, SW_MINIMIZE);
-            }
-            if (ImGui::MenuItem("元のサイズに戻す")) {
-                ShowWindow(hwnd, SW_RESTORE);
-            }
-
-            ImGui::EndMenu();
-        }
-
-        if (ImGui::BeginMenu("ヘルプ###Help")) {
-            if (ImGui::MenuItem("総合ヘルプ＆操作マニュアル (User Guide)", "F1")) {
-                showShortcutsWindow_ = true;
-                helpWindowTargetTab_ = HelpTabIndex::kShortcuts;
-            }
-            ImGui::Separator();
-            if (ImGui::MenuItem("  ○ ショートカットキー一覧")) {
-                showShortcutsWindow_ = true;
-                helpWindowTargetTab_ = HelpTabIndex::kShortcuts;
-            }
-            if (ImGui::MenuItem("  ○ シーン＆ヒエラルキーの使い方")) {
-                showShortcutsWindow_ = true;
-                helpWindowTargetTab_ = HelpTabIndex::kScene;
-            }
-            if (ImGui::MenuItem("  ○ プレハブ＆アセット管理")) {
-                showShortcutsWindow_ = true;
-                helpWindowTargetTab_ = HelpTabIndex::kPrefab;
-            }
-            if (ImGui::MenuItem("  ○ コンポーネント機能一覧")) {
-                showShortcutsWindow_ = true;
-                helpWindowTargetTab_ = HelpTabIndex::kComponents;
-            }
-            if (ImGui::MenuItem("  ○ スクリプト開発ガイド")) {
-                showShortcutsWindow_ = true;
-                helpWindowTargetTab_ = HelpTabIndex::kScripting;
-            }
-            if (ImGui::MenuItem("  ○ アニメーション＆3D形状ガイド")) {
-                showShortcutsWindow_ = true;
-                helpWindowTargetTab_ = HelpTabIndex::kAnimation;
-            }
-            if (ImGui::MenuItem("  ○ エフェクト＆パーティクルガイド")) {
-                showShortcutsWindow_ = true;
-                helpWindowTargetTab_ = HelpTabIndex::kParticles;
-            }
-            if (ImGui::MenuItem("  ○ エンジン設計＆アーキテクチャ")) {
-                showShortcutsWindow_ = true;
-                helpWindowTargetTab_ = HelpTabIndex::kArchitecture;
-            }
-            if (ImGui::MenuItem("  ○ 全ウィンドウ操作マニュアル")) {
-                showShortcutsWindow_ = true;
-                helpWindowTargetTab_ = HelpTabIndex::kWindows;
-            }
-            ImGui::EndMenu();
-        }
-
-        // -------------------------------------------------------------
-        // Blender風 ワークスペース切り替えタブ (Workspace Tabs)
-        // -------------------------------------------------------------
-        ImGui::Separator();
-
-        constexpr ImVec4 kWorkspaceActiveBtnColor    = { 0.22f, 0.44f, 0.72f, 1.0f };
-        constexpr ImVec4 kWorkspaceActiveTextColor   = { 1.0f, 1.0f, 1.0f, 1.0f };
-        constexpr ImVec4 kWorkspaceInactiveBtnColor  = { 0.16f, 0.17f, 0.19f, 0.85f };
-        constexpr ImVec4 kWorkspaceInactiveTextColor = { 0.75f, 0.75f, 0.78f, 1.0f };
-        constexpr float kWorkspaceTabRounding        = 3.0f;
-        constexpr float kAddBtnWidth                 = 26.0f;
-
-        ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding, kWorkspaceTabRounding);
-
-        // 登録されているワークスペース一覧をループ描画（絵文字なし・純粋テキスト）
-        size_t wsToDelete = (std::numeric_limits<size_t>::max)();
-        const auto& workspaces = workspaceManager_.GetWorkspaces();
-        const size_t activeWsIdx = workspaceManager_.GetActiveWorkspaceIndex();
-        for (size_t i = 0; i < workspaces.size(); ++i) {
-            const auto& ws = workspaces[i];
-            bool isActive = (activeWsIdx == i);
-
-            ImGui::PushID(static_cast<int>(i));
-            ImGui::PushStyleColor(ImGuiCol_Button, isActive ? kWorkspaceActiveBtnColor : kWorkspaceInactiveBtnColor);
-            ImGui::PushStyleColor(ImGuiCol_Text, isActive ? kWorkspaceActiveTextColor : kWorkspaceInactiveTextColor);
-
-            constexpr float kCloseIconAreaWidth  = 18.0f; // タブ枠内の×アイコン専有幅
-            constexpr float kCloseBtnSize        = 14.0f; // ×アイコン領域のサイズ
-            constexpr float kCloseBtnMarginRight = 4.0f;  // タブ右端からのマージン
-            constexpr float kCloseHoverRounding  = 2.0f;  // ×ホバー時の角丸
-
-            // 基本レイアウト(i == 0)は×ボタン不要のため自動フィット(0.0f)
-            // i > 0 (パーティクルスタジオやカスタムページ)は×アイコン領域を含めた1つの幅広ボタン枠を生成
-            float totalTabWidth = 0.0f;
-            if (i > 0) {
-                float textWidth = ImGui::CalcTextSize(ws.name.c_str()).x;
-                totalTabWidth = textWidth + ImGui::GetStyle().FramePadding.x * 2.0f + kCloseIconAreaWidth;
-            }
-
-            // 1つの統合されたタブボタン枠を描画
-            std::string tabBtnLabel = (i == 0) ? ws.name : ("##ws_tab_" + std::to_string(i));
-            bool isTabClicked = ImGui::Button(tabBtnLabel.c_str(), ImVec2(totalTabWidth, 0.0f));
-
-            // i > 0 の場合、タブ枠の内部にタイトルテキストと「×」を重ねて描画
-            bool isCloseHovered = false;
-            if (i > 0) {
-                ImVec2 rectMin = ImGui::GetItemRectMin();
-                ImVec2 rectMax = ImGui::GetItemRectMax();
-                float itemHeight = rectMax.y - rectMin.y;
-                ImDrawList* drawList = ImGui::GetWindowDrawList();
-
-                // 1. タブ枠内の左側にタイトルテキストを描画
-                float textOffsetY = (itemHeight - ImGui::GetTextLineHeight()) * 0.5f;
-                ImVec2 textPos = { rectMin.x + ImGui::GetStyle().FramePadding.x, rectMin.y + textOffsetY };
-                drawList->AddText(textPos, ImColor(isActive ? kWorkspaceActiveTextColor : kWorkspaceInactiveTextColor), ws.name.c_str());
-
-                // 2. タブ枠内の右端に「×」アイコン領域を配置
-                ImVec2 closeMin = { rectMax.x - kCloseBtnMarginRight - kCloseBtnSize, rectMin.y + (itemHeight - kCloseBtnSize) * 0.5f };
-                ImVec2 closeMax = { closeMin.x + kCloseBtnSize, closeMin.y + kCloseBtnSize };
-
-                isCloseHovered = ImGui::IsMouseHoveringRect(closeMin, closeMax);
-                if (isCloseHovered) {
-                    constexpr ImU32 kCloseHoverBg = IM_COL32(255, 255, 255, 50); // 上品な白色薄ハイライト
-                    drawList->AddRectFilled(closeMin, closeMax, kCloseHoverBg, kCloseHoverRounding);
-                    ImGui::SetTooltip("この作業ページを閉じる");
-
-                    if (ImGui::IsMouseClicked(ImGuiMouseButton_Left)) {
-                        wsToDelete = i;
-                    }
-                }
-
-                // 「x」文字の描画（ホバー時は白く点灯）
-                ImVec2 xTextSize = ImGui::CalcTextSize("x");
-                ImVec2 xPos = { closeMin.x + (kCloseBtnSize - xTextSize.x) * 0.5f,
-                                closeMin.y + (kCloseBtnSize - ImGui::GetTextLineHeight()) * 0.5f };
-                constexpr ImU32 kCloseNormalText = IM_COL32(200, 200, 200, 180);
-                constexpr ImU32 kCloseHoverText  = IM_COL32(255, 255, 255, 255);
-                drawList->AddText(xPos, isCloseHovered ? kCloseHoverText : kCloseNormalText, "x");
-            }
-
-            // ×ボタン以外のタブ本体領域クリックでページ切り替え
-            if (isTabClicked && !isCloseHovered) {
-                SwitchToWorkspace(i);
-            }
-
-            // カスタムワークスペースは右クリックでも削除可能
-            if (ws.isCustom && ImGui::BeginPopupContextItem("WorkspaceContextMenu")) {
-                if (ImGui::MenuItem("このページを削除")) {
-                    wsToDelete = i;
-                }
-                ImGui::EndPopup();
-            }
-
-            ImGui::PopStyleColor(2);
-            ImGui::PopID();
-            ImGui::SameLine();
-        }
-
-        if (wsToDelete != (std::numeric_limits<size_t>::max)()) {
-            RemoveCustomWorkspace(wsToDelete);
-        }
-
-        // [＋] 新規作業ページ追加ボタン
-        static bool sOpenNewWsModal = false;
-        static char sNewWsNameBuf[64] = "";
-
-        ImGui::PushStyleColor(ImGuiCol_Button, kWorkspaceInactiveBtnColor);
-        ImGui::PushStyleColor(ImGuiCol_Text, kWorkspaceInactiveTextColor);
-        if (ImGui::Button("+###AddNewWorkspaceBtn", ImVec2(kAddBtnWidth, 0.0f))) {
-            sOpenNewWsModal = true;
-            sNewWsNameBuf[0] = '\0';
-        }
-        if (ImGui::IsItemHovered()) {
-            ImGui::SetTooltip("新しい作業ページ（ワークスペース）を追加");
-        }
-        ImGui::PopStyleColor(2);
-
-        ImGui::PopStyleVar();
-
-        // 新規ワークスペース追加モーダルダイアログ
-        if (sOpenNewWsModal) {
-            ImGui::OpenPopup("新規作業ページの追加##NewWorkspaceModal");
-            sOpenNewWsModal = false;
-        }
-
-        if (ImGui::BeginPopupModal("新規作業ページの追加##NewWorkspaceModal", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
-            ImGui::Text("新しい作業ページの名前を入力してください：");
-            ImGui::SetNextItemWidth(200.0f);
-            bool enterPressed = ImGui::InputTextWithHint(
-                "##NewWsNameInput", "例: デバッグ用, UI編集...", sNewWsNameBuf,
-                sizeof(sNewWsNameBuf), ImGuiInputTextFlags_EnterReturnsTrue);
-
-            constexpr float kModalBtnWidth = 80.0f;
-            if ((ImGui::Button("作成", ImVec2(kModalBtnWidth, 0.0f)) || enterPressed) && strlen(sNewWsNameBuf) > 0) {
-                AddCustomWorkspace(sNewWsNameBuf);
-                ImGui::CloseCurrentPopup();
-            }
-            ImGui::SameLine();
-            if (ImGui::Button("キャンセル", ImVec2(kModalBtnWidth, 0.0f))) {
-                ImGui::CloseCurrentPopup();
-            }
-            ImGui::EndPopup();
-        }
-
-        // -------------------------------------------------------------
-        // メインメニューバーの右端にレイアウト固定アイコンと再生/一時停止ボタンを配置 (マジックナンバー排除)
-        // -------------------------------------------------------------
-        float menuBarWidth = ImGui::GetWindowWidth();
-        constexpr float kPlayPauseBtnWidth = 90.0f;
-        constexpr float kLockBtnWidth = 26.0f;
-        constexpr float kBtnSpacing = 6.0f;
-        constexpr float kPlayPauseRightMargin = 16.0f;
-        float rightAlignedPos = menuBarWidth - kPlayPauseBtnWidth - kLockBtnWidth - kBtnSpacing - kPlayPauseRightMargin;
-
-        if (rightAlignedPos > ImGui::GetCursorPosX()) {
-            ImGui::SameLine(rightAlignedPos);
-        } else {
-            ImGui::SameLine();
-        }
-
-        // 南京錠（レイアウト固定）トグルボタン
-        RenderLockToggleButton(isLayoutLocked_);
-        ImGui::SameLine();
-
-        if (isPaused_) {
-            if (ImGui::Button("再生 ▶", ImVec2(kPlayPauseBtnWidth, 0.0f))) {
-                isPaused_ = false;
-                if (gameViewWindow_) {
-                    gameViewWindow_->TriggerPopAnimation(PopAnimation::Type::Play);
-                }
-            }
-        } else {
-            if (ImGui::Button("一時停止 ||", ImVec2(kPlayPauseBtnWidth, 0.0f))) {
-                isPaused_ = true;
-                if (gameViewWindow_) {
-                    gameViewWindow_->TriggerPopAnimation(PopAnimation::Type::Pause);
-                }
-            }
-        }
+        DrawFileAndEditMenus(hwnd);
+        DrawSceneMenu();
+        DrawViewMenu();
+        DrawWindowMenu(hwnd);
+        DrawHelpMenu();
+        DrawWorkspaceTabs();
+        DrawMenuBarRightControls();
 
         ImGui::EndMainMenuBar();
     }
 
-    // シーン削除確認モーダルのオープン要求
+    DrawDeleteSceneConfirmModal();
+}
+
+void DebugEditor::DrawFileAndEditMenus(HWND hwnd) {
+    if (ImGui::BeginMenu("ファイル###File")) {
+        if (ImGui::MenuItem("保存", "Ctrl+S")) {
+            std::string currentSceneName = SceneManager::GetInstance()->GetCurrentSceneName();
+            DebugHierarchyPanel::SaveCurrentSceneAction(currentSceneName);
+            SaveWorkspacesConfig();
+        }
+        ImGui::Separator();
+        if (ImGui::MenuItem("終了", "Alt+F4")) {
+            SendMessage(hwnd, WM_CLOSE, 0, 0);
+        }
+        ImGui::EndMenu();
+    }
+
+    if (ImGui::BeginMenu("編集###Edit")) {
+        auto* cmdHistory = CommandHistory::GetInstance();
+        std::string undoLabel = "元に戻す (Undo)";
+        if (cmdHistory->CanUndo()) {
+            undoLabel += " - " + cmdHistory->GetUndoName();
+        }
+        if (ImGui::MenuItem(undoLabel.c_str(), "Ctrl+Z", false, cmdHistory->CanUndo())) {
+            cmdHistory->Undo();
+        }
+
+        std::string redoLabel = "やり直す (Redo)";
+        if (cmdHistory->CanRedo()) {
+            redoLabel += " - " + cmdHistory->GetRedoName();
+        }
+        if (ImGui::MenuItem(redoLabel.c_str(), "Ctrl+Y", false, cmdHistory->CanRedo())) {
+            cmdHistory->Redo();
+        }
+        ImGui::EndMenu();
+    }
+}
+
+void DebugEditor::DrawSceneMenu() {
+    if (!ImGui::BeginMenu("Scene###SceneMenu")) return;
+
+    const std::string currentSceneName = SceneManager::GetInstance()->GetCurrentSceneName();
+    if (!std::filesystem::exists(kScenesDirectory)) {
+        std::filesystem::create_directories(kScenesDirectory);
+    }
+
+    std::vector<std::string> jsonScenes;
+    for (const auto& entry : std::filesystem::directory_iterator(kScenesDirectory)) {
+        if (entry.is_regular_file() && entry.path().extension() == ".json") {
+            const std::string stemName = entry.path().stem().string();
+            if (stemName == kTransitionsConfigFileName) continue;
+            jsonScenes.push_back(stemName);
+        }
+    }
+
+    const std::string currentDebugStartup = SceneManager::GetInstance()->GetDebugStartupSceneName();
+    const std::string currentReleaseStartup = SceneManager::GetInstance()->GetReleaseStartupSceneName();
+
+    for (const auto& sName : jsonScenes) {
+        ImGui::PushID(("json_scene_" + sName).c_str());
+        const bool isSelected = (sName == currentSceneName);
+        const auto transCfg = SceneTransitionManager::GetInstance()->GetConfig(sName);
+        const bool hasOut = transCfg.HasOut();
+        const bool hasIn = transCfg.HasIn();
+        const bool isDebugStartup = (sName == currentDebugStartup);
+        const bool isReleaseStartup = (sName == currentReleaseStartup);
+
+        std::string startupBadge;
+        if (isDebugStartup && isReleaseStartup) {
+            startupBadge = " [D/R]";
+        } else if (isDebugStartup) {
+            startupBadge = " [Debug]";
+        } else if (isReleaseStartup) {
+            startupBadge = " [Release]";
+        }
+
+        std::string label = sName + startupBadge;
+        if (hasIn && hasOut) {
+            label += "    ";
+        } else if (hasIn || hasOut) {
+            label += "  ";
+        }
+
+        if (ImGui::MenuItem(label.c_str(), nullptr, isSelected) && !isSelected) {
+            if (isPaused_) {
+                DebugHierarchyPanel::CacheCurrentSceneAction(currentSceneName);
+            } else {
+                isPaused_ = true;
+            }
+            SceneManager::GetInstance()->ChangeScene(sName, false);
+            EditorNotification::ShowInfo("シーンを「" + sName + "」に切り替えました");
+        }
+
+        if (hasIn || hasOut) {
+            ImDrawList* drawList = ImGui::GetWindowDrawList();
+            const ImVec2 itemMin = ImGui::GetItemRectMin();
+            const ImVec2 itemMax = ImGui::GetItemRectMax();
+            const float textWidth = ImGui::CalcTextSize((sName + startupBadge).c_str()).x;
+            const float lineHeight = ImGui::GetTextLineHeight();
+            const float posY = itemMin.y + (itemMax.y - itemMin.y - lineHeight) * 0.5f;
+            float currentX = itemMin.x + textWidth + kTransitionStarSpacingX;
+
+            if (hasIn) {
+                drawList->AddText(ImVec2(currentX, posY), ImColor(kTransitionColorIn), kTransitionStarSymbol);
+                currentX += ImGui::CalcTextSize(kTransitionStarSymbol).x + kTransitionStarSpacingX;
+            }
+            if (hasOut) {
+                drawList->AddText(ImVec2(currentX, posY), ImColor(kTransitionColorOut), kTransitionStarSymbol);
+            }
+        }
+
+        RenderSceneTransitionContextMenu(sName);
+        ImGui::PopID();
+    }
+
+    ImGui::Separator();
+    ImGui::TextDisabled("※各シーン右クリック: 画面切り替え & 起動シーン設定");
+    ImGui::TextColored(kTransitionColorIn, " * : 入場演出");
+    ImGui::SameLine();
+    ImGui::TextColored(kTransitionColorOut, " * : 退場演出");
+    ImGui::Separator();
+
+    if (ImGui::BeginMenu("起動シーン設定 (Startup Scene)")) {
+        const std::string curDebug = SceneManager::GetInstance()->GetDebugStartupSceneName();
+        const std::string curRelease = SceneManager::GetInstance()->GetReleaseStartupSceneName();
+
+        ImGui::Text("【現在の起動設定】");
+        ImGui::BulletText("デバッグ起動: %s", curDebug.c_str());
+        ImGui::BulletText("本番(Release)起動: %s", curRelease.c_str());
+        ImGui::Separator();
+
+        if (!currentSceneName.empty() && currentSceneName != "None") {
+            const std::string setCurDebugLabel = "編集中シーン (" + currentSceneName + ") をデバッグ起動に設定";
+            if (ImGui::MenuItem(setCurDebugLabel.c_str())) {
+                SceneManager::GetInstance()->SetDebugStartupSceneName(currentSceneName);
+                EditorNotification::ShowSuccess("デバッグ起動シーンを「" + currentSceneName + "」に設定しました");
+            }
+            const std::string setCurRelLabel = "編集中シーン (" + currentSceneName + ") を本番起動に設定";
+            if (ImGui::MenuItem(setCurRelLabel.c_str())) {
+                SceneManager::GetInstance()->SetReleaseStartupSceneName(currentSceneName);
+                EditorNotification::ShowSuccess("本番起動シーンを「" + currentSceneName + "」に設定しました");
+            }
+            ImGui::Separator();
+        }
+
+        if (ImGui::BeginMenu("デバッグ起動シーンを変更")) {
+            for (const auto& s : jsonScenes) {
+                if (ImGui::MenuItem(s.c_str(), nullptr, s == curDebug)) {
+                    SceneManager::GetInstance()->SetDebugStartupSceneName(s);
+                    EditorNotification::ShowSuccess("デバッグ起動シーンを「" + s + "」に設定しました");
+                }
+            }
+            ImGui::EndMenu();
+        }
+
+        if (ImGui::BeginMenu("本番(Release)起動シーンを変更")) {
+            for (const auto& s : jsonScenes) {
+                if (ImGui::MenuItem(s.c_str(), nullptr, s == curRelease)) {
+                    SceneManager::GetInstance()->SetReleaseStartupSceneName(s);
+                    EditorNotification::ShowSuccess("本番起動シーンを「" + s + "」に設定しました");
+                }
+            }
+            ImGui::EndMenu();
+        }
+        ImGui::EndMenu();
+    }
+
+    ImGui::Separator();
+
+    // 新規シーン作成
+    static char sNewSceneNameBuf[64] = "";
+    constexpr float kInputWidth = 110.0f;
+    ImGui::SetNextItemWidth(kInputWidth);
+    const bool enterPressed = ImGui::InputTextWithHint(
+        "##NewSceneInput", "Scene name...", sNewSceneNameBuf,
+        sizeof(sNewSceneNameBuf), ImGuiInputTextFlags_EnterReturnsTrue);
+    ImGui::SameLine();
+    const bool newBtnClicked = ImGui::Button("New Scene");
+
+    if ((enterPressed || newBtnClicked) && strlen(sNewSceneNameBuf) > 0) {
+        if (isPaused_) {
+            DebugHierarchyPanel::CacheCurrentSceneAction(currentSceneName);
+        } else {
+            isPaused_ = true;
+        }
+
+        const std::string newName = sNewSceneNameBuf;
+        const std::string newPath = kScenesDirectory + "/" + newName + ".json";
+        std::vector<std::unique_ptr<GameObject>> emptyObjects;
+        SceneSerializer::SaveScene(newPath, newName, emptyObjects);
+
+        SceneManager::GetInstance()->ChangeScene(newName, false);
+        EditorNotification::ShowSuccess("新規シーン「" + newName + "」を作成しました");
+        sNewSceneNameBuf[0] = '\0';
+        ImGui::CloseCurrentPopup();
+    }
+
+    ImGui::Separator();
+    if (ImGui::MenuItem("Save Current Scene", "Ctrl+S")) {
+        DebugHierarchyPanel::SaveCurrentSceneAction(currentSceneName);
+    }
+
+    if (ImGui::BeginMenu("Delete Scene")) {
+        if (jsonScenes.size() <= kMinSceneCount) {
+            ImGui::TextDisabled("これ以上削除できません（最低1つのシーンが必要です）");
+        } else {
+            for (const auto& sName : jsonScenes) {
+                std::string label = sName;
+                if (sName == currentSceneName) {
+                    label += " (編集中)";
+                }
+                if (ImGui::MenuItem(label.c_str())) {
+                    sSceneNameToDelete = sName;
+                    sTriggerOpenDeleteSceneModal = true;
+                }
+            }
+        }
+        ImGui::EndMenu();
+    }
+
+    ImGui::EndMenu();
+}
+
+void DebugEditor::DrawViewMenu() {
+    if (!ImGui::BeginMenu("表示###View")) return;
+
+    auto toggleItem = [this](const char* label, bool& flag) {
+        if (ImGui::MenuItem(label, nullptr, flag)) {
+            flag = !flag;
+            SyncCurrentWorkspaceWindowState();
+        }
+    };
+
+    toggleItem("シーン (編集)", showSceneView_);
+    toggleItem("ゲーム画面", showGameView_);
+    toggleItem("ヒエラルキー", showHierarchy_);
+    toggleItem("インスペクター", showInspector_);
+    if (auto* consolePtr = Log::GetShowConsolePtr()) {
+        toggleItem("コンソール", *consolePtr);
+    }
+    toggleItem("パーティクルスタジオ (GPU)", showParticleStudio_);
+    toggleItem("Map Studio (マップエディター)", showMapStudio_);
+    if (auto* postProcessPtr = PostProcess::GetShowWindowPtr()) {
+        toggleItem("ポストエフェクト", *postProcessPtr);
+    }
+    if (auto* effectListPtr = EffectManager::GetShowListWindowPtr()) {
+        toggleItem("エフェクト一覧", *effectListPtr);
+    }
+    toggleItem("パフォーマンス監視", showPerfMonitor_);
+    toggleItem("コンテンツブラウザ", showContentBrowser_);
+
+    ImGui::EndMenu();
+}
+
+void DebugEditor::DrawWindowMenu(HWND hwnd) {
+    if (!ImGui::BeginMenu("ウィンドウ###Window")) return;
+
+    if (ImGui::MenuItem("フルスクリーン", "F11", isFullscreen_)) {
+        ToggleFullscreen(hwnd);
+    }
+    if (ImGui::MenuItem("ウィンドウ配置を初期化 (Reset Layout)")) {
+        ResetWorkspaceLayout(workspaceManager_.GetActiveWorkspaceIndex());
+        EditorNotification::ShowInfo("ウィンドウ配置を初期化しました");
+    }
+    if (ImGui::MenuItem("レイアウトを固定 (Lock Layout)", nullptr, isLayoutLocked_)) {
+        isLayoutLocked_ = !isLayoutLocked_;
+        EditorNotification::ShowInfo(isLayoutLocked_ ? "レイアウトを固定しました" : "レイアウト固定を解除しました");
+    }
+
+    ImGui::Separator();
+
+    if (!isFullscreen_ && ImGui::BeginMenu("アスペクト比###Aspect Ratio")) {
+        const DWORD kOriginalStyle = WS_OVERLAPPEDWINDOW ^ WS_THICKFRAME ^ WS_MAXIMIZEBOX;
+        auto applyAspect = [&](AspectType aspect, const char* label) {
+            if (ImGui::MenuItem(label, nullptr, currentAspect_ == aspect)) {
+                currentAspect_ = aspect;
+                int32_t width = kAspect16_9LowWidth;
+                int32_t height = kAspect16_9LowHeight;
+                GetAspectResolution(aspect, width, height);
+
+                RECT wr = { 0, 0, width, height };
+                AdjustWindowRect(&wr, kOriginalStyle, FALSE);
+                RECT rect{};
+                GetWindowRect(hwnd, &rect);
+                SetWindowPos(
+                    hwnd, NULL, rect.left, rect.top,
+                    wr.right - wr.left, wr.bottom - wr.top,
+                    SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED);
+                EditorNotification::ShowInfo(std::string("画面サイズを ") + label + " に変更しました");
+            }
+        };
+
+        applyAspect(AspectType::Aspect16_9_Low, "16:9 (1280x720)");
+        applyAspect(AspectType::Aspect16_9_High, "16:9 (1920x1080)");
+        applyAspect(AspectType::Aspect4_3, "4:3 (960x720)");
+        applyAspect(AspectType::Aspect1_1, "1:1 (720x720)");
+        ImGui::EndMenu();
+    }
+
+    ImGui::Separator();
+    if (ImGui::MenuItem("最大化")) {
+        ShowWindow(hwnd, SW_MAXIMIZE);
+    }
+    if (ImGui::MenuItem("最小化")) {
+        ShowWindow(hwnd, SW_MINIMIZE);
+    }
+    if (ImGui::MenuItem("元のサイズに戻す")) {
+        ShowWindow(hwnd, SW_RESTORE);
+    }
+
+    ImGui::EndMenu();
+}
+
+void DebugEditor::DrawHelpMenu() {
+    if (!ImGui::BeginMenu("ヘルプ###Help")) return;
+
+    if (ImGui::MenuItem("総合ヘルプ＆操作マニュアル (User Guide)", "F1")) {
+        showShortcutsWindow_ = true;
+        helpWindowTargetTab_ = HelpTabIndex::kShortcuts;
+    }
+    ImGui::Separator();
+
+    struct HelpMenuEntry {
+        const char* label;
+        int tabIndex;
+    };
+    constexpr HelpMenuEntry kEntries[] = {
+        { "  ○ ショートカットキー一覧", HelpTabIndex::kShortcuts },
+        { "  ○ シーン＆ヒエラルキーの使い方", HelpTabIndex::kScene },
+        { "  ○ プレハブ＆アセット管理", HelpTabIndex::kPrefab },
+        { "  ○ コンポーネント機能一覧", HelpTabIndex::kComponents },
+        { "  ○ スクリプト開発ガイド", HelpTabIndex::kScripting },
+        { "  ○ アニメーション＆3D形状ガイド", HelpTabIndex::kAnimation },
+        { "  ○ エフェクト＆パーティクルガイド", HelpTabIndex::kParticles },
+        { "  ○ エンジン設計＆アーキテクチャ", HelpTabIndex::kArchitecture },
+        { "  ○ 全ウィンドウ操作マニュアル", HelpTabIndex::kWindows }
+    };
+    for (const auto& entry : kEntries) {
+        if (ImGui::MenuItem(entry.label)) {
+            showShortcutsWindow_ = true;
+            helpWindowTargetTab_ = entry.tabIndex;
+        }
+    }
+
+    ImGui::EndMenu();
+}
+
+void DebugEditor::DrawWorkspaceTabs() {
+    ImGui::Separator();
+
+    constexpr ImVec4 kWorkspaceActiveBtnColor    = { 0.22f, 0.44f, 0.72f, 1.0f };
+    constexpr ImVec4 kWorkspaceActiveTextColor   = { 1.0f, 1.0f, 1.0f, 1.0f };
+    constexpr ImVec4 kWorkspaceInactiveBtnColor  = { 0.16f, 0.17f, 0.19f, 0.85f };
+    constexpr ImVec4 kWorkspaceInactiveTextColor = { 0.75f, 0.75f, 0.78f, 1.0f };
+    constexpr float kWorkspaceTabRounding        = 3.0f;
+    constexpr float kAddBtnWidth                 = 26.0f;
+    constexpr float kCloseIconAreaWidth          = 18.0f;
+    constexpr float kCloseBtnSize                = 14.0f;
+    constexpr float kCloseBtnMarginRight         = 4.0f;
+    constexpr float kCloseHoverRounding          = 2.0f;
+    constexpr ImU32 kCloseHoverBg                = IM_COL32(255, 255, 255, 50);
+    constexpr ImU32 kCloseNormalText             = IM_COL32(200, 200, 200, 180);
+    constexpr ImU32 kCloseHoverText              = IM_COL32(255, 255, 255, 255);
+    constexpr float kModalInputWidth             = 200.0f;
+    constexpr float kModalBtnWidth               = 80.0f;
+
+    ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding, kWorkspaceTabRounding);
+
+    size_t wsToDelete = (std::numeric_limits<size_t>::max)();
+    const auto& workspaces = workspaceManager_.GetWorkspaces();
+    const size_t activeWsIdx = workspaceManager_.GetActiveWorkspaceIndex();
+    for (size_t i = 0; i < workspaces.size(); ++i) {
+        const auto& ws = workspaces[i];
+        const bool isActive = (activeWsIdx == i);
+
+        ImGui::PushID(static_cast<int>(i));
+        ImGui::PushStyleColor(ImGuiCol_Button, isActive ? kWorkspaceActiveBtnColor : kWorkspaceInactiveBtnColor);
+        ImGui::PushStyleColor(ImGuiCol_Text, isActive ? kWorkspaceActiveTextColor : kWorkspaceInactiveTextColor);
+
+        float totalTabWidth = 0.0f;
+        if (i > 0) {
+            const float textWidth = ImGui::CalcTextSize(ws.name.c_str()).x;
+            totalTabWidth = textWidth + ImGui::GetStyle().FramePadding.x * 2.0f + kCloseIconAreaWidth;
+        }
+
+        const std::string tabBtnLabel = (i == 0) ? ws.name : ("##ws_tab_" + std::to_string(i));
+        const bool isTabClicked = ImGui::Button(tabBtnLabel.c_str(), ImVec2(totalTabWidth, 0.0f));
+
+        bool isCloseHovered = false;
+        if (i > 0) {
+            const ImVec2 rectMin = ImGui::GetItemRectMin();
+            const ImVec2 rectMax = ImGui::GetItemRectMax();
+            const float itemHeight = rectMax.y - rectMin.y;
+            ImDrawList* drawList = ImGui::GetWindowDrawList();
+
+            const float textOffsetY = (itemHeight - ImGui::GetTextLineHeight()) * 0.5f;
+            const ImVec2 textPos = { rectMin.x + ImGui::GetStyle().FramePadding.x, rectMin.y + textOffsetY };
+            drawList->AddText(
+                textPos,
+                ImColor(isActive ? kWorkspaceActiveTextColor : kWorkspaceInactiveTextColor),
+                ws.name.c_str());
+
+            const ImVec2 closeMin = {
+                rectMax.x - kCloseBtnMarginRight - kCloseBtnSize,
+                rectMin.y + (itemHeight - kCloseBtnSize) * 0.5f
+            };
+            const ImVec2 closeMax = { closeMin.x + kCloseBtnSize, closeMin.y + kCloseBtnSize };
+
+            isCloseHovered = ImGui::IsMouseHoveringRect(closeMin, closeMax);
+            if (isCloseHovered) {
+                drawList->AddRectFilled(closeMin, closeMax, kCloseHoverBg, kCloseHoverRounding);
+                ImGui::SetTooltip("この作業ページを閉じる");
+                if (ImGui::IsMouseClicked(ImGuiMouseButton_Left)) {
+                    wsToDelete = i;
+                }
+            }
+
+            const ImVec2 xTextSize = ImGui::CalcTextSize("x");
+            const ImVec2 xPos = {
+                closeMin.x + (kCloseBtnSize - xTextSize.x) * 0.5f,
+                closeMin.y + (kCloseBtnSize - ImGui::GetTextLineHeight()) * 0.5f
+            };
+            drawList->AddText(xPos, isCloseHovered ? kCloseHoverText : kCloseNormalText, "x");
+        }
+
+        if (isTabClicked && !isCloseHovered) {
+            SwitchToWorkspace(i);
+        }
+
+        if (ws.isCustom && ImGui::BeginPopupContextItem("WorkspaceContextMenu")) {
+            if (ImGui::MenuItem("このページを削除")) {
+                wsToDelete = i;
+            }
+            ImGui::EndPopup();
+        }
+
+        ImGui::PopStyleColor(2);
+        ImGui::PopID();
+        ImGui::SameLine();
+    }
+
+    if (wsToDelete != (std::numeric_limits<size_t>::max)()) {
+        RemoveCustomWorkspace(wsToDelete);
+    }
+
+    static bool sOpenNewWsModal = false;
+    static char sNewWsNameBuf[64] = "";
+
+    ImGui::PushStyleColor(ImGuiCol_Button, kWorkspaceInactiveBtnColor);
+    ImGui::PushStyleColor(ImGuiCol_Text, kWorkspaceInactiveTextColor);
+    if (ImGui::Button("+###AddNewWorkspaceBtn", ImVec2(kAddBtnWidth, 0.0f))) {
+        sOpenNewWsModal = true;
+        sNewWsNameBuf[0] = '\0';
+    }
+    if (ImGui::IsItemHovered()) {
+        ImGui::SetTooltip("新しい作業ページ（ワークスペース）を追加");
+    }
+    ImGui::PopStyleColor(2);
+    ImGui::PopStyleVar();
+
+    if (sOpenNewWsModal) {
+        ImGui::OpenPopup("新規作業ページの追加##NewWorkspaceModal");
+        sOpenNewWsModal = false;
+    }
+
+    if (ImGui::BeginPopupModal("新規作業ページの追加##NewWorkspaceModal", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
+        ImGui::Text("新しい作業ページの名前を入力してください：");
+        ImGui::SetNextItemWidth(kModalInputWidth);
+        const bool enterPressed = ImGui::InputTextWithHint(
+            "##NewWsNameInput", "例: デバッグ用, UI編集...", sNewWsNameBuf,
+            sizeof(sNewWsNameBuf), ImGuiInputTextFlags_EnterReturnsTrue);
+
+        if ((ImGui::Button("作成", ImVec2(kModalBtnWidth, 0.0f)) || enterPressed) && strlen(sNewWsNameBuf) > 0) {
+            AddCustomWorkspace(sNewWsNameBuf);
+            ImGui::CloseCurrentPopup();
+        }
+        ImGui::SameLine();
+        if (ImGui::Button("キャンセル", ImVec2(kModalBtnWidth, 0.0f))) {
+            ImGui::CloseCurrentPopup();
+        }
+        ImGui::EndPopup();
+    }
+}
+
+void DebugEditor::DrawMenuBarRightControls() {
+    constexpr float kPlayPauseBtnWidth = 90.0f;
+    constexpr float kLockBtnWidth = 26.0f;
+    constexpr float kBtnSpacing = 6.0f;
+    constexpr float kPlayPauseRightMargin = 16.0f;
+    const float menuBarWidth = ImGui::GetWindowWidth();
+    const float rightAlignedPos = menuBarWidth - kPlayPauseBtnWidth - kLockBtnWidth - kBtnSpacing - kPlayPauseRightMargin;
+
+    if (rightAlignedPos > ImGui::GetCursorPosX()) {
+        ImGui::SameLine(rightAlignedPos);
+    } else {
+        ImGui::SameLine();
+    }
+
+    RenderLockToggleButton(isLayoutLocked_);
+    ImGui::SameLine();
+
+    if (isPaused_) {
+        if (ImGui::Button("再生 ▶", ImVec2(kPlayPauseBtnWidth, 0.0f))) {
+            isPaused_ = false;
+            if (gameViewWindow_) {
+                gameViewWindow_->TriggerPopAnimation(PopAnimation::Type::Play);
+            }
+        }
+    } else {
+        if (ImGui::Button("一時停止 ||", ImVec2(kPlayPauseBtnWidth, 0.0f))) {
+            isPaused_ = true;
+            if (gameViewWindow_) {
+                gameViewWindow_->TriggerPopAnimation(PopAnimation::Type::Pause);
+            }
+        }
+    }
+}
+
+void DebugEditor::DrawDeleteSceneConfirmModal() {
     if (sTriggerOpenDeleteSceneModal) {
         ImGui::OpenPopup(kDeleteSceneModalId);
         sTriggerOpenDeleteSceneModal = false;
     }
 
-    // シーン削除確認モーダルダイアログ
-    if (ImGui::BeginPopupModal(kDeleteSceneModalId, nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
-        ImGui::Text("シーン「%s」を削除しますか？", sSceneNameToDelete.c_str());
-        constexpr ImVec4 kWarningTextColor = { 1.0f, 0.4f, 0.4f, 1.0f };
-        ImGui::TextColored(kWarningTextColor, "※シーンファイル (.json) が完全に削除されます。この操作は取り消せません。");
+    if (!ImGui::BeginPopupModal(kDeleteSceneModalId, nullptr, ImGuiWindowFlags_AlwaysAutoResize)) return;
 
-        std::string currentScene = SceneManager::GetInstance()->GetCurrentSceneName();
-        if (sSceneNameToDelete == currentScene) {
-            ImGui::TextDisabled("（編集中シーンのため、削除後は残っているシーンへ自動的に遷移します）");
+    ImGui::Text("シーン「%s」を削除しますか？", sSceneNameToDelete.c_str());
+    constexpr ImVec4 kWarningTextColor = { 1.0f, 0.4f, 0.4f, 1.0f };
+    ImGui::TextColored(kWarningTextColor, "※シーンファイル (.json) が完全に削除されます。この操作は取り消せません。");
+
+    const std::string currentScene = SceneManager::GetInstance()->GetCurrentSceneName();
+    if (sSceneNameToDelete == currentScene) {
+        ImGui::TextDisabled("（編集中シーンのため、削除後は残っているシーンへ自動的に遷移します）");
+    }
+
+    ImGui::Spacing();
+    ImGui::Separator();
+    ImGui::Spacing();
+
+    constexpr float kConfirmBtnWidth = 100.0f;
+    if (ImGui::Button("削除", ImVec2(kConfirmBtnWidth, 0.0f))) {
+        const std::string pathToRemove = kScenesDirectory + "/" + sSceneNameToDelete + ".json";
+        std::error_code ec;
+        const bool removed = std::filesystem::remove(pathToRemove, ec);
+        SceneMemoryCache::GetInstance()->ClearCache(sSceneNameToDelete);
+
+        if (removed) {
+            Log::Write(std::format(L"[Scene] シーンファイル「{}」を正常に削除しました。", ConvertString(pathToRemove)));
+        } else {
+            Log::Write(std::format(L"[Scene] シーンファイル「{}」の削除に失敗しました（理由: {}）。",
+                ConvertString(pathToRemove), ConvertString(ec.message())));
         }
 
-        ImGui::Spacing();
-        ImGui::Separator();
-        ImGui::Spacing();
-
-        constexpr float kConfirmBtnWidth = 100.0f;
-        if (ImGui::Button("削除", ImVec2(kConfirmBtnWidth, 0.0f))) {
-            std::string pathToRemove = kScenesDirectory + "/" + sSceneNameToDelete + ".json";
-            std::error_code ec;
-            bool removed = std::filesystem::remove(pathToRemove, ec);
-
-            // 削除したシーンの一時キャッシュも破棄
-            SceneMemoryCache::GetInstance()->ClearCache(sSceneNameToDelete);
-
-            if (removed) {
-                Log::Write(std::format(L"[Scene] シーンファイル「{}」を正常に削除しました。", ConvertString(pathToRemove)));
-            } else {
-                Log::Write(std::format(L"[Scene] シーンファイル「{}」の削除に失敗しました（理由: {}）。",
-                    ConvertString(pathToRemove), ConvertString(ec.message())));
-            }
-
-            // 編集中シーンを削除した場合は、自動保存を行わずに安全に残りのシーンへフォールバック遷移
-            if (sSceneNameToDelete == currentScene) {
-                std::string fallbackTarget = "";
-
-                // 残っているシーンの中からTitleがあればTitle優先、なければ先頭シーン
-                for (const auto& entry : std::filesystem::directory_iterator(kScenesDirectory)) {
-                    if (entry.is_regular_file() && entry.path().extension() == ".json") {
-                        std::string stem = entry.path().stem().string();
-                        if (stem == kFallbackPrioritySceneName) {
-                            fallbackTarget = kFallbackPrioritySceneName;
-                            break;
-                        } else if (fallbackTarget.empty()) {
-                            fallbackTarget = stem;
-                        }
+        if (sSceneNameToDelete == currentScene) {
+            std::string fallbackTarget;
+            for (const auto& entry : std::filesystem::directory_iterator(kScenesDirectory)) {
+                if (entry.is_regular_file() && entry.path().extension() == ".json") {
+                    const std::string stem = entry.path().stem().string();
+                    if (stem == kFallbackPrioritySceneName) {
+                        fallbackTarget = kFallbackPrioritySceneName;
+                        break;
+                    } else if (fallbackTarget.empty()) {
+                        fallbackTarget = stem;
                     }
                 }
-
-                if (fallbackTarget.empty()) {
-                    fallbackTarget = "Game";
-                }
-
-                SceneManager::GetInstance()->ChangeScene(fallbackTarget, false);
             }
-
-            sSceneNameToDelete.clear();
-            ImGui::CloseCurrentPopup();
+            if (fallbackTarget.empty()) {
+                fallbackTarget = kDedicatedSceneGame;
+            }
+            SceneManager::GetInstance()->ChangeScene(fallbackTarget, false);
         }
 
-        ImGui::SameLine();
-        if (ImGui::Button("キャンセル", ImVec2(kConfirmBtnWidth, 0.0f))) {
-            sSceneNameToDelete.clear();
-            ImGui::CloseCurrentPopup();
-        }
-
-        ImGui::EndPopup();
+        sSceneNameToDelete.clear();
+        ImGui::CloseCurrentPopup();
     }
+
+    ImGui::SameLine();
+    if (ImGui::Button("キャンセル", ImVec2(kConfirmBtnWidth, 0.0f))) {
+        sSceneNameToDelete.clear();
+        ImGui::CloseCurrentPopup();
+    }
+
+    ImGui::EndPopup();
 }
 
 void DebugEditor::DrawShortcutsWindow() {
-    constexpr ImVec4 kAccentKeyColor        = { 0.4f, 0.85f, 1.0f, 1.0f };
-    constexpr ImVec4 kAccentTipColor        = { 0.4f, 0.95f, 0.6f, 1.0f };
-    constexpr ImVec4 kAccentTitleMatchCol   = { 0.3f, 0.85f, 1.0f, 1.0f };
-    constexpr ImVec4 kAccentHeadingMatchCol = { 0.4f, 0.95f, 0.6f, 1.0f };
-    constexpr ImVec4 kAccentBodyMatchCol    = { 1.0f, 0.8f, 0.3f, 1.0f };
-    constexpr float kSearchInputWidth       = 380.0f;
-    constexpr float kClearBtnWidth          = 24.0f;
-    constexpr float kCloseBtnWidth          = 140.0f;
-    constexpr float kCloseBtnMinSpacing     = 10.0f;
-    constexpr float kIndentWidth            = 20.0f;
-    constexpr int kNoTargetTab              = -1;
+    constexpr float kSearchInputWidth   = 380.0f;
+    constexpr float kClearBtnWidth      = 24.0f;
+    constexpr float kCloseBtnWidth      = 140.0f;
+    constexpr float kCloseBtnMinSpacing = 10.0f;
 
     const ImGuiViewport* mainViewport = ImGui::GetMainViewport();
     ImGui::SetNextWindowPos(mainViewport->WorkPos, ImGuiCond_Always);
@@ -1439,7 +1364,6 @@ void DebugEditor::DrawShortcutsWindow() {
         ImGui::Separator();
         ImGui::Spacing();
 
-        // 検索ツールバー（完全一致チェックボックス ＆ 右寄せ閉じるボタン）
         ImGui::SetNextItemWidth(kSearchInputWidth);
         ImGui::InputTextWithHint(
             "##HelpSearchInput",
@@ -1467,107 +1391,130 @@ void DebugEditor::DrawShortcutsWindow() {
         ImGui::Separator();
         ImGui::Spacing();
 
-        const bool isSearching = (helpSearchBuffer_[0] != '\0');
-        if (isSearching) {
-            const auto searchResults = EngineHelpDatabase::Search(helpSearchBuffer_, helpSearchExactMatch_);
-            ImGui::TextColored(
-                kAccentTipColor,
-                "【検索結果】 %zu 件の候補が見つかりました（優先順位: タイトル ＞ 見出し ＞ 本文）",
-                searchResults.size());
-            ImGui::Spacing();
-
-            if (searchResults.empty()) {
-                ImGui::TextDisabled("一致するヘルプ項目が見つかりませんでした。別のキーワードでお試しください。");
-                if (helpSearchExactMatch_) {
-                    ImGui::TextDisabled("※ 「完全一致」のチェックを外すと、部分一致でヒットする場合があります。");
-                }
-            } else if (ImGui::BeginChild("HelpSearchResultsScroll", ImVec2(0.0f, 0.0f), false)) {
-                for (size_t i = 0; i < searchResults.size(); ++i) {
-                    const auto& res = searchResults[i];
-                    ImGui::PushID(static_cast<int>(i));
-
-                    if (res.matchType == HelpMatchType::Title) {
-                        ImGui::TextColored(kAccentTitleMatchCol, "[タイトル一致]");
-                    } else if (res.matchType == HelpMatchType::Heading) {
-                        ImGui::TextColored(kAccentHeadingMatchCol, "[見出し一致]");
-                    } else {
-                        ImGui::TextColored(kAccentBodyMatchCol, "[本文一致]");
-                    }
-                    ImGui::SameLine();
-                    ImGui::TextDisabled("[%s]", res.article->category.c_str());
-                    ImGui::SameLine();
-                    ImGui::TextColored(kAccentKeyColor, "%s", res.article->title.c_str());
-                    ImGui::SameLine();
-
-                    if (ImGui::SmallButton("このタブを開く ▶")) {
-                        helpWindowTargetTab_ = res.article->targetTabIndex;
-                        helpSearchBuffer_[0] = '\0';
-                    }
-
-                    ImGui::Indent(kIndentWidth);
-                    if (res.section) {
-                        ImGui::TextColored(kAccentHeadingMatchCol, "◆ %s", res.section->heading.c_str());
-                    }
-                    ImGui::TextWrapped("%s", res.matchedSnippet.c_str());
-                    ImGui::Unindent(kIndentWidth);
-
-                    ImGui::Spacing();
-                    ImGui::Separator();
-                    ImGui::Spacing();
-                    ImGui::PopID();
-                }
-                ImGui::EndChild();
-            }
-        } else if (ImGui::BeginTabBar("HelpTabBar", ImGuiTabBarFlags_None)) {
-            struct HelpTabDef {
-                int tabIndex;
-                const char* label;
-            };
-            constexpr HelpTabDef kHelpTabs[] = {
-                { HelpTabIndex::kShortcuts,    "○ ショートカット一覧" },
-                { HelpTabIndex::kScene,        "○ シーン＆ヒエラルキー" },
-                { HelpTabIndex::kPrefab,       "○ プレハブ＆アセット管理" },
-                { HelpTabIndex::kComponents,   "○ コンポーネント機能一覧" },
-                { HelpTabIndex::kScripting,    "○ スクリプト開発ガイド" },
-                { HelpTabIndex::kAnimation,    "○ アニメーション＆3D形状" },
-                { HelpTabIndex::kParticles,    "○ エフェクト＆パーティクル" },
-                { HelpTabIndex::kArchitecture, "○ エンジン設計＆構造" },
-                { HelpTabIndex::kWindows,      "○ 全ウィンドウ操作マニュアル" }
-            };
-
-            const auto& allArticles = EngineHelpDatabase::GetAllArticles();
-            for (const auto& tab : kHelpTabs) {
-                const ImGuiTabItemFlags tabFlags = (helpWindowTargetTab_ == tab.tabIndex) ? ImGuiTabItemFlags_SetSelected : 0;
-                if (ImGui::BeginTabItem(tab.label, nullptr, tabFlags)) {
-                    ImGui::Spacing();
-                    if (ImGui::BeginChild("HelpTabContentScroll", ImVec2(0.0f, 0.0f), false)) {
-                        for (const auto& article : allArticles) {
-                            if (article.targetTabIndex != tab.tabIndex) continue;
-
-                            ImGui::PushID(article.id.c_str());
-                            if (ImGui::CollapsingHeader(article.title.c_str(), ImGuiTreeNodeFlags_DefaultOpen)) {
-                                ImGui::Indent(kIndentWidth);
-                                for (const auto& sec : article.sections) {
-                                    ImGui::TextColored(kAccentKeyColor, "■ %s", sec.heading.c_str());
-                                    ImGui::TextWrapped("%s", sec.body.c_str());
-                                    ImGui::Spacing();
-                                }
-                                ImGui::Unindent(kIndentWidth);
-                            }
-                            ImGui::Spacing();
-                            ImGui::PopID();
-                        }
-                        ImGui::EndChild();
-                    }
-                    ImGui::EndTabItem();
-                }
-            }
-
-            ImGui::EndTabBar();
-            helpWindowTargetTab_ = kNoTargetTab;
+        if (helpSearchBuffer_[0] != '\0') {
+            DrawHelpSearchResults();
+        } else {
+            DrawHelpTabBar();
         }
     }
     ImGui::End();
+}
+
+void DebugEditor::DrawHelpSearchResults() {
+    constexpr ImVec4 kAccentKeyColor        = { 0.4f, 0.85f, 1.0f, 1.0f };
+    constexpr ImVec4 kAccentTipColor        = { 0.4f, 0.95f, 0.6f, 1.0f };
+    constexpr ImVec4 kAccentTitleMatchCol   = { 0.3f, 0.85f, 1.0f, 1.0f };
+    constexpr ImVec4 kAccentHeadingMatchCol = { 0.4f, 0.95f, 0.6f, 1.0f };
+    constexpr ImVec4 kAccentBodyMatchCol    = { 1.0f, 0.8f, 0.3f, 1.0f };
+    constexpr float kIndentWidth            = 20.0f;
+
+    const auto searchResults = EngineHelpDatabase::Search(helpSearchBuffer_, helpSearchExactMatch_);
+    ImGui::TextColored(
+        kAccentTipColor,
+        "【検索結果】 %zu 件の候補が見つかりました（優先順位: タイトル ＞ 見出し ＞ 本文）",
+        searchResults.size());
+    ImGui::Spacing();
+
+    if (searchResults.empty()) {
+        ImGui::TextDisabled("一致するヘルプ項目が見つかりませんでした。別のキーワードでお試しください。");
+        if (helpSearchExactMatch_) {
+            ImGui::TextDisabled("※ 「完全一致」のチェックを外すと、部分一致でヒットする場合があります。");
+        }
+        return;
+    }
+
+    if (!ImGui::BeginChild("HelpSearchResultsScroll", ImVec2(0.0f, 0.0f), false)) return;
+
+    for (size_t i = 0; i < searchResults.size(); ++i) {
+        const auto& res = searchResults[i];
+        ImGui::PushID(static_cast<int>(i));
+
+        if (res.matchType == HelpMatchType::Title) {
+            ImGui::TextColored(kAccentTitleMatchCol, "[タイトル一致]");
+        } else if (res.matchType == HelpMatchType::Heading) {
+            ImGui::TextColored(kAccentHeadingMatchCol, "[見出し一致]");
+        } else {
+            ImGui::TextColored(kAccentBodyMatchCol, "[本文一致]");
+        }
+        ImGui::SameLine();
+        ImGui::TextDisabled("[%s]", res.article->category.c_str());
+        ImGui::SameLine();
+        ImGui::TextColored(kAccentKeyColor, "%s", res.article->title.c_str());
+        ImGui::SameLine();
+
+        if (ImGui::SmallButton("このタブを開く ▶")) {
+            helpWindowTargetTab_ = res.article->targetTabIndex;
+            helpSearchBuffer_[0] = '\0';
+        }
+
+        ImGui::Indent(kIndentWidth);
+        if (res.section) {
+            ImGui::TextColored(kAccentHeadingMatchCol, "◆ %s", res.section->heading.c_str());
+        }
+        ImGui::TextWrapped("%s", res.matchedSnippet.c_str());
+        ImGui::Unindent(kIndentWidth);
+
+        ImGui::Spacing();
+        ImGui::Separator();
+        ImGui::Spacing();
+        ImGui::PopID();
+    }
+    ImGui::EndChild();
+}
+
+void DebugEditor::DrawHelpTabBar() {
+    constexpr ImVec4 kAccentKeyColor = { 0.4f, 0.85f, 1.0f, 1.0f };
+    constexpr float kIndentWidth = 20.0f;
+    constexpr int kNoTargetTab = -1;
+
+    if (!ImGui::BeginTabBar("HelpTabBar", ImGuiTabBarFlags_None)) return;
+
+    struct HelpTabDef {
+        int tabIndex;
+        const char* label;
+    };
+    constexpr HelpTabDef kHelpTabs[] = {
+        { HelpTabIndex::kShortcuts,    "○ ショートカット一覧" },
+        { HelpTabIndex::kScene,        "○ シーン＆ヒエラルキー" },
+        { HelpTabIndex::kPrefab,       "○ プレハブ＆アセット管理" },
+        { HelpTabIndex::kComponents,   "○ コンポーネント機能一覧" },
+        { HelpTabIndex::kScripting,    "○ スクリプト開発ガイド" },
+        { HelpTabIndex::kAnimation,    "○ アニメーション＆3D形状" },
+        { HelpTabIndex::kParticles,    "○ エフェクト＆パーティクル" },
+        { HelpTabIndex::kArchitecture, "○ エンジン設計＆構造" },
+        { HelpTabIndex::kWindows,      "○ 全ウィンドウ操作マニュアル" }
+    };
+
+    const auto& allArticles = EngineHelpDatabase::GetAllArticles();
+    for (const auto& tab : kHelpTabs) {
+        const ImGuiTabItemFlags tabFlags = (helpWindowTargetTab_ == tab.tabIndex) ? ImGuiTabItemFlags_SetSelected : 0;
+        if (!ImGui::BeginTabItem(tab.label, nullptr, tabFlags)) continue;
+
+        ImGui::Spacing();
+        if (ImGui::BeginChild("HelpTabContentScroll", ImVec2(0.0f, 0.0f), false)) {
+            for (const auto& article : allArticles) {
+                if (article.targetTabIndex != tab.tabIndex) continue;
+
+                ImGui::PushID(article.id.c_str());
+                if (ImGui::CollapsingHeader(article.title.c_str(), ImGuiTreeNodeFlags_DefaultOpen)) {
+                    ImGui::Indent(kIndentWidth);
+                    for (const auto& sec : article.sections) {
+                        ImGui::TextColored(kAccentKeyColor, "■ %s", sec.heading.c_str());
+                        ImGui::TextWrapped("%s", sec.body.c_str());
+                        ImGui::Spacing();
+                    }
+                    ImGui::Unindent(kIndentWidth);
+                }
+                ImGui::Spacing();
+                ImGui::PopID();
+            }
+            ImGui::EndChild();
+        }
+        ImGui::EndTabItem();
+    }
+
+    ImGui::EndTabBar();
+    helpWindowTargetTab_ = kNoTargetTab;
 }
 
 void DebugEditor::OpenMapStudio(const std::string& mapAssetPath) {

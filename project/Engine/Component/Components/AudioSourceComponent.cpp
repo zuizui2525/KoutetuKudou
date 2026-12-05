@@ -8,7 +8,7 @@
 #endif
 
 namespace {
-    // インスペクター編集用定数 (マジックナンバー排除)
+    // インスペクター編集用定数
     constexpr size_t kPathBufferSize = 256;
     constexpr float kMinVolume = 0.0f;
     constexpr float kMaxVolume = 1.0f;
@@ -50,7 +50,7 @@ void AudioSourceComponent::Load(const std::string& filePath) {
     Audio* audio = Audio::GetInstance();
     if (audio) {
         soundData_ = audio->LoadSound(filePath_);
-        isLoaded_ = (soundData_.wfex != nullptr);
+        isLoaded_ = soundData_.hasValidFormat;
     }
 }
 

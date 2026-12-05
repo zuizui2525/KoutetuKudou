@@ -49,7 +49,7 @@ struct GPUParticleSetting {
 /// </summary>
 class GPUParticlePresets {
 public:
-    // 定数定義 (マジックナンバー排除)
+    // 定数定義
     static inline const std::string kParticleDirectory = "resources/Particles";
     static inline const std::string kFileExtension = ".json";
 

@@ -12,7 +12,7 @@
 #endif
 
 namespace {
-    // マジックナンバー排除用の定数
+    // ヴィネット既定定数
     const float kDefaultVignetteScale = 16.0f;
     const float kDefaultVignetteExponent = 0.8f;
     constexpr UINT kRootParamIndexSRV = 0;

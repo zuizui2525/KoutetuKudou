@@ -11,9 +11,10 @@ public:
         meshType = "cube";
         isBillboard = false;
 
+        constexpr float kTrailIntervalSec = 1.0f / 60.0f;
         // --- 連鎖（子パーティクル）機能 ---
-        trailEffectName = "FireworksFlame"; // 移動中に火の粉を落とす
-        trailFrequency = 1.0f / 60.0f;      // 毎フレーム（60FPS想定）落とす
+        trailEffectName = "FireworksFlame"; // 移動中に火の粉を生成
+        trailFrequency = kTrailIntervalSec; // 60 FPS 基準で毎フレーム生成
 
         // --- 親玉の動き設定 ---
         emitCountMin = 1;

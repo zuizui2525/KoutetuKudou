@@ -9,6 +9,7 @@
 /// </summary>
 struct SoundData {
     std::vector<BYTE> audioData;                // 音声データ本体
-    WAVEFORMATEX* wfex = nullptr;               // フォーマット情報
+    WAVEFORMATEX wfex{};                        // フォーマット情報
+    bool hasValidFormat = false;                // フォーマット情報初期化済みフラグ
     IXAudio2SourceVoice* sourceVoice = nullptr; // ソースボイス
 };

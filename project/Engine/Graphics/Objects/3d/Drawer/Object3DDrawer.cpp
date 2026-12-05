@@ -7,7 +7,7 @@
 #include "Engine/Graphics/Texture/TextureManager.h"
 
 namespace {
-    // ルートシグネチャの各パラメータインデックス (マジックナンバー排除)
+    // ルートシグネチャの各パラメータインデックス
     constexpr UINT kRootParamIndexWVP = 0;
     constexpr UINT kRootParamIndexMaterial = 1;
     constexpr UINT kRootParamIndexCamera = 2;
@@ -17,7 +17,7 @@ namespace {
     constexpr UINT kRootParamIndexTexture = 6;
     constexpr UINT kRootParamIndexEnvMap = 7;
 
-    // 描画関連の定数 (マジックナンバー排除)
+    // 描画関連の定数
     constexpr UINT kDefaultInstanceCount = 1;
     constexpr UINT kStartInstanceLocation = 0;
     constexpr UINT kStartVertexLocation = 0;
@@ -35,7 +35,7 @@ namespace {
     const std::string kPsoKeyLine = "Object3D_Line";
     const std::string kPsoKeySkinning = "Object3D_Skinning";
 
-    // スキニング関連の定数 (マジックナンバー排除)
+    // スキニング関連の定数
     constexpr UINT kRootParamIndexMatrixPalette = 8;
     constexpr UINT kNumSkinningVbViews = 2;
 }

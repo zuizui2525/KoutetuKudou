@@ -260,7 +260,7 @@ void EnemyHudVisualScript::Draw() {
 void EnemyHudVisualScript::DrawTransparent() {
     ResolveReferences();
     if (!owner_ || !owner_->IsVisible() || !enemyAI_) return;
-    if (healthScript_ && healthScript_->IsDead()) return;
+    if (healthScript_ && (healthScript_->IsDead() || healthScript_->IsDying())) return;
     if (enemyAI_->IsGhost()) return;
 
     DrawSpawnWaveRing();
@@ -273,7 +273,7 @@ void EnemyHudVisualScript::DrawTransparent() {
 void EnemyHudVisualScript::Draw2D() {
     ResolveReferences();
     if (!owner_ || !owner_->IsVisible() || !enemyAI_) return;
-    if (healthScript_ && healthScript_->IsDead()) return;
+    if (healthScript_ && (healthScript_->IsDead() || healthScript_->IsDying())) return;
 
     // レベルアップ3択選択中はターゲットサイト・脅威レーダーを非表示
     if (auto* phaseCtrl = GamePhaseControllerScript::GetInstance()) {
@@ -372,7 +372,7 @@ void EnemyHudVisualScript::DrawChargeRings() {
 
     Vector3 enemyPos = owner_->GetPosition();
 
-    // 3D足元地面チャージリング（敵胴体周りは2D時計回りゲージ＋クロス閃光へスッキリ統一）
+    // 3D 足元地面チャージリング（敵胴体周囲は 2D 時計回りゲージおよびクロス閃光へ統一）
     if (groundChargeRing_ && fillScale >= k3DChargeRingMinDrawScale) {
         Vector4 groundColor = { fillColor.x, fillColor.y, fillColor.z, fillColor.w * k3DGroundRingAlphaRatio };
         groundChargeRing_->SetPosition({ enemyPos.x, k3DChargeRingGroundY, enemyPos.z });

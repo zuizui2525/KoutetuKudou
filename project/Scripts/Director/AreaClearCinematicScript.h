@@ -69,7 +69,7 @@ private:
     void Ensure2DObjects();
 
 private:
-    // 4幕シネマティック演出タイムライン＆挙動定数 (マジックナンバー排除)
+    // 4幕シネマティック演出タイムライン＆挙動定数
     static constexpr int kAreaClearDuration = 245;             // 演出総フレーム数 (約4.1秒)
     static constexpr int kCameraPullBackDuration = 55;         // 第1幕: カメラ背後引き・回り込みフレーム数 (約0.9秒)
     static constexpr int kPlayerRocketStartFrame = 55;         // 第2幕: 自機打ち上げ開始フレーム

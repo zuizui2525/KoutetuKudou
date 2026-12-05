@@ -498,6 +498,241 @@ void DebugHierarchyPanel::RenderCreateGameObjectMenuItems() {
     }
 }
 
+void DebugHierarchyPanel::HandlePrefabDropTarget() {
+    if (!ImGui::BeginDragDropTarget()) return;
+
+    if (const ImGuiPayload* payload = ImGui::AcceptDragDropPayload(kPayloadPrefab)) {
+        const char* prefabPath = static_cast<const char*>(payload->Data);
+        if (auto* newObj = SceneManager::GetInstance()->Instantiate(prefabPath)) {
+            SceneHierarchy::GetInstance()->SetSelected(newObj);
+        }
+    }
+    ImGui::EndDragDropTarget();
+}
+
+void DebugHierarchyPanel::DrawSceneRootNode(bool& isSceneSelected, bool& showInternalObjects) {
+    auto* currentSceneObj = dynamic_cast<Scene*>(SceneManager::GetInstance()->GetCurrentScene());
+    if (!currentSceneObj) return;
+
+    constexpr ImVec4 kSceneActiveBgColor = { 0.18f, 0.32f, 0.52f, 1.0f };
+    constexpr ImVec4 kSceneNormalBgColor = { 0.10f, 0.15f, 0.24f, 0.85f };
+    constexpr ImVec4 kSceneActiveTextColor = { 0.45f, 0.85f, 1.0f, 1.0f };
+    constexpr int kPushedSceneColorCount = 3;
+
+    const std::string sceneTitle = "[Scene] " + currentSceneObj->GetSceneName() + " [Active]";
+    ImGui::PushStyleColor(ImGuiCol_Header, isSceneSelected ? kSceneActiveBgColor : kSceneNormalBgColor);
+    ImGui::PushStyleColor(ImGuiCol_HeaderHovered, kSceneActiveBgColor);
+    ImGui::PushStyleColor(ImGuiCol_Text, kSceneActiveTextColor);
+    const bool isNodeClicked = ImGui::Selectable(sceneTitle.c_str(), isSceneSelected, 0, ImVec2(0.0f, kSceneNodeHeight));
+    ImGui::PopStyleColor(kPushedSceneColorCount);
+
+    if (isNodeClicked) {
+        isSceneSelected = true;
+        SceneHierarchy::GetInstance()->SetSelected(nullptr);
+    }
+
+    if (ImGui::BeginPopupContextItem("SceneContextMenu")) {
+        ImGui::TextColored(kSceneActiveTextColor, "[Scene] %s", currentSceneObj->GetSceneName().c_str());
+        ImGui::Separator();
+
+        if (ImGui::MenuItem("Inspect SceneDirector (ディレクターを開く)")) {
+            isSceneSelected = true;
+            SceneHierarchy::GetInstance()->SetSelected(nullptr);
+        }
+
+        if (auto* director = currentSceneObj->GetDirector()) {
+            const auto registeredScripts = ScriptRegistry::GetInstance().GetRegisteredScriptNames();
+            if (ImGui::BeginMenu("+ Attach Script (スクリプトを追加)")) {
+                if (registeredScripts.empty()) {
+                    ImGui::TextDisabled("登録済みスクリプトがありません");
+                } else {
+                    for (const auto& sName : registeredScripts) {
+                        if (ImGui::MenuItem(sName.c_str())) {
+                            if (auto newScript = ScriptRegistry::GetInstance().CreateScript(sName)) {
+                                director->AddScript(std::move(newScript));
+                            }
+                        }
+                    }
+                }
+                ImGui::EndMenu();
+            }
+        }
+
+        ImGui::Separator();
+        if (ImGui::MenuItem("Save Scene (シーン保存)")) {
+            SaveCurrentSceneAction(currentSceneObj->GetSceneName());
+        }
+        if (ImGui::MenuItem("Reload Scene (シーン再読み込み)")) {
+            SceneMemoryCache::GetInstance()->ClearCache(currentSceneObj->GetSceneName());
+            SceneManager::GetInstance()->ChangeSceneImmediate(currentSceneObj->GetSceneName());
+        }
+        ImGui::EndPopup();
+    }
+
+    ImGui::Spacing();
+    ImGui::TextDisabled("── GameObjects ──");
+    ImGui::SameLine();
+    ImGui::Checkbox("内部表示##ShowInternal", &showInternalObjects);
+}
+
+void DebugHierarchyPanel::DrawHierarchyGameObjectRow(
+    size_t index,
+    GameObject* go,
+    IGameObject* selected,
+    SceneViewWindow* sceneViewWindow,
+    bool& isSceneSelected,
+    GameObject*& objToDelete) {
+    constexpr float kEyeBtnWidth = 18.0f;
+    constexpr float kDeleteBtnWidth = 14.0f;
+    constexpr float kItemSpacing = 4.0f;
+    constexpr float kRightPadding = 4.0f;
+    constexpr ImVec4 kNormalTextColor = { 0.5f, 0.5f, 0.5f, 0.7f };
+    constexpr ImVec4 kHoveredTextColor = { 1.0f, 1.0f, 1.0f, 1.0f };
+    constexpr ImVec4 kActiveCamColor = { 0.35f, 0.85f, 1.0f, 1.0f };
+
+    const bool isSelected = (go == selected);
+    const float rowStartX = ImGui::GetCursorPosX();
+    const float rowStartY = ImGui::GetCursorPosY();
+    const float availWidth = ImGui::GetContentRegionAvail().x;
+    const float frameHeight = ImGui::GetFrameHeight();
+
+    const ImVec2 rowScreenMin = ImGui::GetCursorScreenPos();
+    const ImVec2 rowScreenMax = ImVec2(rowScreenMin.x + availWidth, rowScreenMin.y + frameHeight);
+    const ImVec2 mousePos = ImGui::GetIO().MousePos;
+    const bool isMouseInRow = (mousePos.x >= rowScreenMin.x && mousePos.x <= rowScreenMax.x &&
+                               mousePos.y >= rowScreenMin.y && mousePos.y <= rowScreenMax.y) &&
+                              ImGui::IsWindowHovered(ImGuiHoveredFlags_RootAndChildWindows);
+
+    bool isActiveCam = false;
+    if (auto* cameraMgr = CameraResource::GetCameraManager()) {
+        if (go->GetComponent<CameraComponent>() && go->GetName() == cameraMgr->GetActiveCameraName()) {
+            isActiveCam = true;
+        }
+    }
+
+    std::string label = go->GetName();
+    if (isActiveCam) {
+        label += " [Active]";
+        ImGui::PushStyleColor(ImGuiCol_Text, kActiveCamColor);
+    }
+
+    ImGuiSelectableFlags selectableFlags = ImGuiSelectableFlags_AllowOverlap;
+    if (isMouseInRow && !isSelected) {
+        selectableFlags |= ImGuiSelectableFlags_Highlight;
+    }
+
+    ImGui::Selectable(label.c_str(), isSelected, selectableFlags, ImVec2(0.0f, 0.0f));
+    const float nextRowY = ImGui::GetCursorPosY();
+    if (isActiveCam) {
+        ImGui::PopStyleColor();
+    }
+
+    const bool isRowHovered = ImGui::IsItemHovered();
+    const bool isRowDoubleClicked = isRowHovered && ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left);
+    const bool isRowClickedL = ImGui::IsItemClicked(ImGuiMouseButton_Left);
+    const bool isRowClickedM = ImGui::IsItemClicked(ImGuiMouseButton_Middle);
+    const bool isRowClickedR = ImGui::IsItemClicked(ImGuiMouseButton_Right);
+
+    if (ImGui::BeginDragDropSource(ImGuiDragDropFlags_SourceAllowNullID)) {
+        const std::string& uuid = go->GetUUID();
+        ImGui::SetDragDropPayload("DND_GAMEOBJECT_UUID", uuid.c_str(), (uuid.length() + 1) * sizeof(char));
+        ImGui::Text("GameObject: %s", go->GetName().c_str());
+        ImGui::EndDragDropSource();
+    }
+
+    if (ImGui::BeginPopupContextItem()) {
+        if (ImGui::MenuItem("Save as Prefab (プレハブとして保存)")) {
+            const std::string prefabFilePath = "resources/Prefabs/" + go->GetName() + ".prefab";
+            PrefabManager::GetInstance().SavePrefab(prefabFilePath, go);
+            EditorNotification::ShowSuccess("プレハブ「" + go->GetName() + "」を保存しました");
+        }
+        ImGui::Separator();
+        if (ImGui::MenuItem("削除 (Delete)")) {
+            objToDelete = go;
+        }
+        ImGui::EndPopup();
+    }
+
+    const float iconsTotalWidth = kEyeBtnWidth + kItemSpacing + kDeleteBtnWidth + kRightPadding;
+    const float iconsStartX = (std::max)(rowStartX, rowStartX + availWidth - iconsTotalWidth);
+    ImGui::SetCursorPos(ImVec2(iconsStartX, rowStartY));
+
+    const bool isVisible = go->IsVisible();
+    const std::string eyeBtnId = "##eye_vis_" + go->GetName() + "_" + std::to_string(index);
+    const bool eyeClicked = RenderEyeVisibilityButton(eyeBtnId.c_str(), isVisible);
+    const bool isEyeHovered = ImGui::IsItemHovered();
+    if (eyeClicked) {
+        go->SetVisible(!isVisible);
+    }
+
+    ImGui::SameLine();
+    ImGui::SetNextItemAllowOverlap();
+    const ImVec2 btnPos = ImGui::GetCursorPos();
+    bool delClicked = false;
+    if (ImGui::InvisibleButton("##del_btn", ImVec2(kDeleteBtnWidth, ImGui::GetTextLineHeight()))) {
+        delClicked = true;
+        objToDelete = go;
+    }
+    const bool isDelHovered = ImGui::IsItemHovered();
+
+    ImGui::SetCursorPos(btnPos);
+    ImGui::TextColored(isDelHovered ? kHoveredTextColor : kNormalTextColor, "x");
+
+    const bool isIconActive = isEyeHovered || isDelHovered || eyeClicked || delClicked;
+    if (!isIconActive) {
+        if (isRowDoubleClicked) {
+            isSceneSelected = false;
+            SceneHierarchy::GetInstance()->SetSelected(go);
+            FocusOnSelectedObject();
+        } else if (isRowClickedL) {
+            isSceneSelected = false;
+            SceneHierarchy::GetInstance()->SetSelected(go);
+            if (sceneViewWindow) {
+                sceneViewWindow->SetGizmoOperation(SceneViewWindow::GizmoOperation::Translate);
+            }
+        } else if (isRowClickedM) {
+            isSceneSelected = false;
+            SceneHierarchy::GetInstance()->SetSelected(go);
+            if (sceneViewWindow) {
+                sceneViewWindow->SetGizmoOperation(SceneViewWindow::GizmoOperation::Rotate);
+            }
+        } else if (isRowClickedR) {
+            isSceneSelected = false;
+            SceneHierarchy::GetInstance()->SetSelected(go);
+            if (sceneViewWindow) {
+                sceneViewWindow->SetGizmoOperation(SceneViewWindow::GizmoOperation::Scale);
+            }
+        }
+    }
+
+    ImGui::SetCursorPos(ImVec2(rowStartX, nextRowY));
+}
+
+void DebugHierarchyPanel::DrawHierarchyGenericRow(
+    IGameObject* obj,
+    bool isSelected,
+    SceneViewWindow* sceneViewWindow) {
+    ImGui::Selectable(obj->GetName().c_str(), isSelected);
+    if (ImGui::IsItemClicked(ImGuiMouseButton_Left)) {
+        SceneHierarchy::GetInstance()->SetSelected(obj);
+        if (sceneViewWindow) {
+            sceneViewWindow->SetGizmoOperation(SceneViewWindow::GizmoOperation::Translate);
+        }
+    } else if (ImGui::IsItemClicked(ImGuiMouseButton_Middle)) {
+        SceneHierarchy::GetInstance()->SetSelected(obj);
+        if (sceneViewWindow) {
+            sceneViewWindow->SetGizmoOperation(SceneViewWindow::GizmoOperation::Rotate);
+        }
+    } else if (ImGui::IsItemClicked(ImGuiMouseButton_Right)) {
+        SceneHierarchy::GetInstance()->SetSelected(obj);
+        if (sceneViewWindow) {
+            sceneViewWindow->SetGizmoOperation(SceneViewWindow::GizmoOperation::Scale);
+        }
+    }
+
+    HandlePrefabDropTarget();
+}
+
 void DebugHierarchyPanel::DrawHierarchyWindow(
     bool* show,
     const char* wsSuffix,
@@ -516,67 +751,7 @@ void DebugHierarchyPanel::DrawHierarchyWindow(
         }
         ImGui::Separator();
 
-        if (auto* currentSceneObj = dynamic_cast<Scene*>(SceneManager::GetInstance()->GetCurrentScene())) {
-            constexpr ImVec4 kSceneActiveBgColor = { 0.18f, 0.32f, 0.52f, 1.0f };
-            constexpr ImVec4 kSceneNormalBgColor = { 0.10f, 0.15f, 0.24f, 0.85f };
-            constexpr ImVec4 kSceneActiveTextColor = { 0.45f, 0.85f, 1.0f, 1.0f };
-            constexpr int kPushedSceneColorCount = 3;
-
-            const std::string sceneTitle = "[Scene] " + currentSceneObj->GetSceneName() + " [Active]";
-            ImGui::PushStyleColor(ImGuiCol_Header, isSceneSelected ? kSceneActiveBgColor : kSceneNormalBgColor);
-            ImGui::PushStyleColor(ImGuiCol_HeaderHovered, kSceneActiveBgColor);
-            ImGui::PushStyleColor(ImGuiCol_Text, kSceneActiveTextColor);
-            const bool isNodeClicked = ImGui::Selectable(sceneTitle.c_str(), isSceneSelected, 0, ImVec2(0.0f, kSceneNodeHeight));
-            ImGui::PopStyleColor(kPushedSceneColorCount);
-
-            if (isNodeClicked) {
-                isSceneSelected = true;
-                SceneHierarchy::GetInstance()->SetSelected(nullptr);
-            }
-
-            if (ImGui::BeginPopupContextItem("SceneContextMenu")) {
-                ImGui::TextColored(kSceneActiveTextColor, "[Scene] %s", currentSceneObj->GetSceneName().c_str());
-                ImGui::Separator();
-
-                if (ImGui::MenuItem("Inspect SceneDirector (ディレクターを開く)")) {
-                    isSceneSelected = true;
-                    SceneHierarchy::GetInstance()->SetSelected(nullptr);
-                }
-
-                if (auto* director = currentSceneObj->GetDirector()) {
-                    const auto registeredScripts = ScriptRegistry::GetInstance().GetRegisteredScriptNames();
-                    if (ImGui::BeginMenu("+ Attach Script (スクリプトを追加)")) {
-                        if (registeredScripts.empty()) {
-                            ImGui::TextDisabled("登録済みスクリプトがありません");
-                        } else {
-                            for (const auto& sName : registeredScripts) {
-                                if (ImGui::MenuItem(sName.c_str())) {
-                                    if (auto newScript = ScriptRegistry::GetInstance().CreateScript(sName)) {
-                                        director->AddScript(std::move(newScript));
-                                    }
-                                }
-                            }
-                        }
-                        ImGui::EndMenu();
-                    }
-                }
-
-                ImGui::Separator();
-                if (ImGui::MenuItem("Save Scene (シーン保存)")) {
-                    SaveCurrentSceneAction(currentSceneObj->GetSceneName());
-                }
-                if (ImGui::MenuItem("Reload Scene (シーン再読み込み)")) {
-                    SceneMemoryCache::GetInstance()->ClearCache(currentSceneObj->GetSceneName());
-                    SceneManager::GetInstance()->ChangeSceneImmediate(currentSceneObj->GetSceneName());
-                }
-                ImGui::EndPopup();
-            }
-
-            ImGui::Spacing();
-            ImGui::TextDisabled("── GameObjects ──");
-            ImGui::SameLine();
-            ImGui::Checkbox("内部表示##ShowInternal", &showInternalObjects);
-        }
+        DrawSceneRootNode(isSceneSelected, showInternalObjects);
 
         const auto& objects = SceneHierarchy::GetInstance()->GetObjects();
         IGameObject* selected = SceneHierarchy::GetInstance()->GetSelected();
@@ -585,169 +760,14 @@ void DebugHierarchyPanel::DrawHierarchyWindow(
         for (size_t i = 0; i < objects.size(); ++i) {
             auto* obj = objects[i];
             if (!obj) continue;
-            if (!showInternalObjects && obj->IsHiddenInHierarchy()) {
-                continue;
-            }
+            if (!showInternalObjects && obj->IsHiddenInHierarchy()) continue;
 
             ImGui::PushID(static_cast<int>(i));
-            auto* go = dynamic_cast<GameObject*>(obj);
-            const bool isSelected = (obj == selected);
-
-            if (go) {
-                constexpr float kEyeBtnWidth = 18.0f;
-                constexpr float kDeleteBtnWidth = 14.0f;
-                constexpr float kItemSpacing = 4.0f;
-                constexpr float kRightPadding = 4.0f;
-                constexpr ImVec4 kNormalTextColor = { 0.5f, 0.5f, 0.5f, 0.7f };
-                constexpr ImVec4 kHoveredTextColor = { 1.0f, 1.0f, 1.0f, 1.0f };
-                constexpr ImVec4 kActiveCamColor = { 0.35f, 0.85f, 1.0f, 1.0f };
-
-                const float rowStartX = ImGui::GetCursorPosX();
-                const float rowStartY = ImGui::GetCursorPosY();
-                const float availWidth = ImGui::GetContentRegionAvail().x;
-                const float frameHeight = ImGui::GetFrameHeight();
-
-                const ImVec2 rowScreenMin = ImGui::GetCursorScreenPos();
-                const ImVec2 rowScreenMax = ImVec2(rowScreenMin.x + availWidth, rowScreenMin.y + frameHeight);
-                const ImVec2 mousePos = ImGui::GetIO().MousePos;
-                const bool isMouseInRow = (mousePos.x >= rowScreenMin.x && mousePos.x <= rowScreenMax.x &&
-                                           mousePos.y >= rowScreenMin.y && mousePos.y <= rowScreenMax.y) &&
-                                          ImGui::IsWindowHovered(ImGuiHoveredFlags_RootAndChildWindows);
-
-                bool isActiveCam = false;
-                if (auto* cameraMgr = CameraResource::GetCameraManager()) {
-                    if (go->GetComponent<CameraComponent>() && obj->GetName() == cameraMgr->GetActiveCameraName()) {
-                        isActiveCam = true;
-                    }
-                }
-
-                std::string label = obj->GetName();
-                if (isActiveCam) {
-                    label += " [Active]";
-                    ImGui::PushStyleColor(ImGuiCol_Text, kActiveCamColor);
-                }
-
-                ImGuiSelectableFlags selectableFlags = ImGuiSelectableFlags_AllowOverlap;
-                if (isMouseInRow && !isSelected) {
-                    selectableFlags |= ImGuiSelectableFlags_Highlight;
-                }
-
-                ImGui::Selectable(label.c_str(), isSelected, selectableFlags, ImVec2(0.0f, 0.0f));
-                const float nextRowY = ImGui::GetCursorPosY();
-
-                if (isActiveCam) {
-                    ImGui::PopStyleColor();
-                }
-
-                const bool isRowHovered = ImGui::IsItemHovered();
-                const bool isRowDoubleClicked = isRowHovered && ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left);
-                const bool isRowClickedL = ImGui::IsItemClicked(ImGuiMouseButton_Left);
-                const bool isRowClickedM = ImGui::IsItemClicked(ImGuiMouseButton_Middle);
-                const bool isRowClickedR = ImGui::IsItemClicked(ImGuiMouseButton_Right);
-
-                if (ImGui::BeginDragDropSource(ImGuiDragDropFlags_SourceAllowNullID)) {
-                    const std::string& uuid = go->GetUUID();
-                    ImGui::SetDragDropPayload("DND_GAMEOBJECT_UUID", uuid.c_str(), (uuid.length() + 1) * sizeof(char));
-                    ImGui::Text("GameObject: %s", go->GetName().c_str());
-                    ImGui::EndDragDropSource();
-                }
-
-                if (ImGui::BeginPopupContextItem()) {
-                    if (ImGui::MenuItem("Save as Prefab (プレハブとして保存)")) {
-                        const std::string prefabFilePath = "resources/Prefabs/" + go->GetName() + ".prefab";
-                        PrefabManager::GetInstance().SavePrefab(prefabFilePath, go);
-                        EditorNotification::ShowSuccess("プレハブ「" + go->GetName() + "」を保存しました");
-                    }
-                    ImGui::Separator();
-                    if (ImGui::MenuItem("削除 (Delete)")) {
-                        objToDelete = go;
-                    }
-                    ImGui::EndPopup();
-                }
-
-                const float iconsTotalWidth = kEyeBtnWidth + kItemSpacing + kDeleteBtnWidth + kRightPadding;
-                const float iconsStartX = (std::max)(rowStartX, rowStartX + availWidth - iconsTotalWidth);
-                ImGui::SetCursorPos(ImVec2(iconsStartX, rowStartY));
-
-                const bool isVisible = obj->IsVisible();
-                const std::string eyeBtnId = "##eye_vis_" + obj->GetName() + "_" + std::to_string(i);
-                const bool eyeClicked = RenderEyeVisibilityButton(eyeBtnId.c_str(), isVisible);
-                const bool isEyeHovered = ImGui::IsItemHovered();
-                if (eyeClicked) {
-                    obj->SetVisible(!isVisible);
-                }
-
-                ImGui::SameLine();
-                ImGui::SetNextItemAllowOverlap();
-                const ImVec2 btnPos = ImGui::GetCursorPos();
-                bool delClicked = false;
-                if (ImGui::InvisibleButton("##del_btn", ImVec2(kDeleteBtnWidth, ImGui::GetTextLineHeight()))) {
-                    delClicked = true;
-                    objToDelete = go;
-                }
-                const bool isDelHovered = ImGui::IsItemHovered();
-
-                ImGui::SetCursorPos(btnPos);
-                ImGui::TextColored(isDelHovered ? kHoveredTextColor : kNormalTextColor, "x");
-
-                const bool isIconActive = isEyeHovered || isDelHovered || eyeClicked || delClicked;
-                if (!isIconActive) {
-                    if (isRowDoubleClicked) {
-                        isSceneSelected = false;
-                        SceneHierarchy::GetInstance()->SetSelected(obj);
-                        FocusOnSelectedObject();
-                    } else if (isRowClickedL) {
-                        isSceneSelected = false;
-                        SceneHierarchy::GetInstance()->SetSelected(obj);
-                        if (sceneViewWindow) {
-                            sceneViewWindow->SetGizmoOperation(SceneViewWindow::GizmoOperation::Translate);
-                        }
-                    } else if (isRowClickedM) {
-                        isSceneSelected = false;
-                        SceneHierarchy::GetInstance()->SetSelected(obj);
-                        if (sceneViewWindow) {
-                            sceneViewWindow->SetGizmoOperation(SceneViewWindow::GizmoOperation::Rotate);
-                        }
-                    } else if (isRowClickedR) {
-                        isSceneSelected = false;
-                        SceneHierarchy::GetInstance()->SetSelected(obj);
-                        if (sceneViewWindow) {
-                            sceneViewWindow->SetGizmoOperation(SceneViewWindow::GizmoOperation::Scale);
-                        }
-                    }
-                }
-
-                ImGui::SetCursorPos(ImVec2(rowStartX, nextRowY));
+            if (auto* go = dynamic_cast<GameObject*>(obj)) {
+                DrawHierarchyGameObjectRow(i, go, selected, sceneViewWindow, isSceneSelected, objToDelete);
             } else {
-                ImGui::Selectable(obj->GetName().c_str(), isSelected);
-                if (ImGui::IsItemClicked(ImGuiMouseButton_Left)) {
-                    SceneHierarchy::GetInstance()->SetSelected(obj);
-                    if (sceneViewWindow) {
-                        sceneViewWindow->SetGizmoOperation(SceneViewWindow::GizmoOperation::Translate);
-                    }
-                } else if (ImGui::IsItemClicked(ImGuiMouseButton_Middle)) {
-                    SceneHierarchy::GetInstance()->SetSelected(obj);
-                    if (sceneViewWindow) {
-                        sceneViewWindow->SetGizmoOperation(SceneViewWindow::GizmoOperation::Rotate);
-                    }
-                } else if (ImGui::IsItemClicked(ImGuiMouseButton_Right)) {
-                    SceneHierarchy::GetInstance()->SetSelected(obj);
-                    if (sceneViewWindow) {
-                        sceneViewWindow->SetGizmoOperation(SceneViewWindow::GizmoOperation::Scale);
-                    }
-                }
-
-                if (ImGui::BeginDragDropTarget()) {
-                    if (const ImGuiPayload* payload = ImGui::AcceptDragDropPayload(kPayloadPrefab)) {
-                        const char* prefabPath = static_cast<const char*>(payload->Data);
-                        if (auto* newObj = SceneManager::GetInstance()->Instantiate(prefabPath)) {
-                            SceneHierarchy::GetInstance()->SetSelected(newObj);
-                        }
-                    }
-                    ImGui::EndDragDropTarget();
-                }
+                DrawHierarchyGenericRow(obj, obj == selected, sceneViewWindow);
             }
-
             ImGui::PopID();
         }
 
@@ -758,17 +778,11 @@ void DebugHierarchyPanel::DrawHierarchyWindow(
         const ImVec2 remainingSpace = ImGui::GetContentRegionAvail();
         const float dropHeight = (remainingSpace.y > kMinDropAreaHeight) ? remainingSpace.y : kMinDropAreaHeight;
         ImGui::Dummy(ImVec2(remainingSpace.x, dropHeight));
-        if (ImGui::BeginDragDropTarget()) {
-            if (const ImGuiPayload* payload = ImGui::AcceptDragDropPayload(kPayloadPrefab)) {
-                const char* prefabPath = static_cast<const char*>(payload->Data);
-                if (auto* newObj = SceneManager::GetInstance()->Instantiate(prefabPath)) {
-                    SceneHierarchy::GetInstance()->SetSelected(newObj);
-                }
-            }
-            ImGui::EndDragDropTarget();
-        }
+        HandlePrefabDropTarget();
 
-        if (ImGui::BeginPopupContextWindow("HierarchyContextMenu", ImGuiPopupFlags_MouseButtonRight | ImGuiPopupFlags_NoOpenOverItems)) {
+        if (ImGui::BeginPopupContextWindow(
+            "HierarchyContextMenu",
+            ImGuiPopupFlags_MouseButtonRight | ImGuiPopupFlags_NoOpenOverItems)) {
             RenderCreateGameObjectMenuItems();
             ImGui::EndPopup();
         }

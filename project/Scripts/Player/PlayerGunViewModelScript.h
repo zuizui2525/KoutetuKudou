@@ -67,16 +67,18 @@ public:
 private:
     void EnsureGunModel();
     void UpdateGunTransform();
+    void UpdateMagazineTransform(const Vector3& gunWorldPos, const Vector3& gunWorldRot, int reloadTimer, int reloadDuration);
+    void UpdateMuzzleFlashTransform(const Vector3& gunWorldRot);
     Vector3 ComputeMuzzleWorldPosition(bool includeRecoil) const;
     void ResetVisualSettings();
 
 private:
-    // 手持ちGunモデル関連定数 (マジックナンバー排除)
+    // 手持ち銃モデル関連定数
     static inline const std::string kGunModelKey = "gun";
-    static constexpr Vector4 kGunDefaultColor = { 0.12f, 0.12f, 0.14f, 1.0f };  // シックなマットブラック塗装
-    static constexpr Vector3 kGunDefaultOffset = { 0.22f, -0.22f, 0.42f };      // カメラローカル手前右下（Apex風の構え）
-    static constexpr Vector3 kGunDefaultRotation = { 0.0f, 0.0f, -0.04f };      // 手首のロール傾きのみ（Pitch/Yawはレティクル自動追従）
-    static constexpr Vector3 kGunDefaultScale = { 0.48f, 0.48f, 0.48f };        // Apex風にしっかり見せる大型スケール
+    static constexpr Vector4 kGunDefaultColor = { 0.12f, 0.12f, 0.14f, 1.0f };  // マットブラック塗装
+    static constexpr Vector3 kGunDefaultOffset = { 0.22f, -0.22f, 0.42f };      // カメラローカル手前右下の構え位置
+    static constexpr Vector3 kGunDefaultRotation = { 0.0f, 0.0f, -0.04f };      // 手首のロール傾き（Pitch/Yawはレティクル追従）
+    static constexpr Vector3 kGunDefaultScale = { 0.48f, 0.48f, 0.48f };        // 一人称ビューモデル用の標準スケール
     static constexpr Vector3 kDefaultGunMuzzleOffset = { 0.0f, 0.35f, 1.20f };  // gun.objモデル空間における銃口先端位置
     static constexpr float kDefaultPlayerMuzzleHeight = 1.0f;                   // カメラ未初期化時のフォールバック高さ
     static constexpr float kFullRecoilIntensity = 1.0f;
@@ -88,7 +90,7 @@ private:
     static constexpr float kDryFireRecovery = 0.25f;
     static constexpr float kProgressZeroThreshold = 0.001f;
 
-    // リロード姿勢＆3Dマガジン交換アニメーション定数 (マジックナンバー排除)
+    // リロード姿勢＆3Dマガジン交換アニメーション定数
     static constexpr float kReloadDownOffsetY = -0.14f;
     static constexpr float kReloadTiltPitch = -0.22f;
     static constexpr float kReloadTiltRoll = 0.35f;
@@ -109,7 +111,7 @@ private:
     static constexpr float kVacuumGunVibrationFreq = 4.0f;
     static constexpr float kVacuumVerticalVibRatio = 0.5f;
 
-    // マズルフラッシュ＆GPU硝煙ガス定数 (マジックナンバー排除)
+    // マズルフラッシュ＆GPU硝煙ガス定数
     static constexpr int kMuzzleFlashDuration = 1;                                    // 火炎点灯フレーム数 (瞬間スナップ点灯)
     static constexpr float kDefaultMuzzleFlameLength = 0.07f;                         // 前方ジェット火炎の全長 (m)
     static constexpr float kDefaultMuzzleFlameRadius = 0.016f;                        // 火炎コーンの底面半径 (m)

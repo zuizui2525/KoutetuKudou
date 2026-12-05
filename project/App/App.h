@@ -35,6 +35,21 @@ public:
     /// ウィンドウ終了メッセージ等によりメインループを終了すべきかを取得します。
     /// </summary>
     bool IsEnd() const;
+
+private:
+    enum class EditorTab {
+        GameView,
+        SceneView
+    };
+
+    void HandleWindowResize();
+    float UpdatePerformanceMetrics();
+    void UpdateAudioPauseState(bool shouldAudioPause);
+    EditorTab UpdateEditorCameraTab(bool isGameViewVisibleNow, bool isSceneViewVisibleNow);
+    void HandlePendingSceneChange(EditorTab determinedTab);
+    void UpdateWorld(bool hasMainViewport, bool isPaused);
+    void RenderFrame(bool shouldDraw, bool isGameViewVisible);
+
 private:
     // エンジン・システム
     Zuizui* engine_ = nullptr;
@@ -49,4 +64,16 @@ private:
 
     // ポストプロセス管理
     std::unique_ptr<PostProcess> postProcess_;
+
+    // メインループ状態
+    int32_t lastClientWidth_ = 0;
+    int32_t lastClientHeight_ = 0;
+    bool hasRecordedClientSize_ = false;
+    float cachedMemoryMb_ = 0.0f;
+    float memoryPollTimer_ = 0.0f;
+    float spikeWarningCooldown_ = 0.0f;
+    bool lastAudioPausedState_ = false;
+    bool isFirstAudioCheck_ = true;
+    std::string currentGameCamera_;
+    EditorTab currentActiveTab_ = EditorTab::GameView;
 };

@@ -18,10 +18,10 @@ InputLayoutBuilder::InputLayoutBuilder()
 void InputLayoutBuilder::Add(const char* semanticName, DXGI_FORMAT format, uint32_t slot) {
     D3D12_INPUT_ELEMENT_DESC desc{};
 
-    // 文字列自体は保存しておく
+    // 文字列本体をメンバに保持
     semanticNameStorage_.push_back(semanticName);
 
-    // ★重要: ここでは SemanticName には一旦 nullptr や一時的な値を入れておく
+    // SemanticName は Build() 時に確定するため、ここでは仮値を設定
     // (ポインタの解決は Build で行うため)
     desc.SemanticName = nullptr;
 
@@ -65,7 +65,7 @@ void InputLayoutBuilder::Add(const char* semanticName, DXGI_FORMAT format, uint3
 }
 
 const D3D12_INPUT_LAYOUT_DESC& InputLayoutBuilder::Build() {
-    // ★重要: ここでポインタを紐付け直す
+    // 確定済み文字列バッファへのポインタを再設定
     // elements_ と semanticNameStorage_ の要素数は必ず一致しているはず
     for (size_t i = 0; i < elements_.size(); ++i) {
         elements_[i].SemanticName = semanticNameStorage_[i].c_str();

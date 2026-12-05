@@ -45,26 +45,33 @@ namespace {
     constexpr int kTextAlignLeft = 0;
     constexpr int kTextAlignCenter = 1;
 
-    // 共通パネル＆テキストカラー
-    constexpr Vector4 kDxPanelBgColor = { 14.0f / 255.0f, 18.0f / 255.0f, 28.0f / 255.0f, 230.0f / 255.0f };
-    constexpr Vector4 kDxPanelBorderColor = { 35.0f / 255.0f, 170.0f / 255.0f, 245.0f / 255.0f, 220.0f / 255.0f };
-    constexpr Vector4 kDxTextColor = { 220.0f / 255.0f, 240.0f / 255.0f, 255.0f / 255.0f, 1.0f };
+    // 共通パネル＆テキストカラー（暗闇ホラー背景でクッキリ読める高コントラスト配色）
+    constexpr Vector4 kDxPanelBgColor = { 10.0f / 255.0f, 15.0f / 255.0f, 24.0f / 255.0f, 224.0f / 255.0f };
+    constexpr Vector4 kDxPanelBorderColor = { 55.0f / 255.0f, 185.0f / 255.0f, 245.0f / 255.0f, 210.0f / 255.0f };
+    constexpr Vector4 kDxTextColor = { 235.0f / 255.0f, 246.0f / 255.0f, 255.0f / 255.0f, 1.0f };
 
     // 走行戦闘HUD用カラー・閾値
-    constexpr Vector4 kDxHudHpBarBg = { 10.0f / 255.0f, 15.0f / 255.0f, 20.0f / 255.0f, 220.0f / 255.0f };
-    constexpr Vector4 kDxHpGreen = { 40.0f / 255.0f, 230.0f / 255.0f, 110.0f / 255.0f, 240.0f / 255.0f };
-    constexpr Vector4 kDxHpYellow = { 240.0f / 255.0f, 200.0f / 255.0f, 40.0f / 255.0f, 240.0f / 255.0f };
-    constexpr Vector4 kDxHpRed = { 240.0f / 255.0f, 50.0f / 255.0f, 50.0f / 255.0f, 240.0f / 255.0f };
-    constexpr Vector4 kDxAmmoAlert = { 255.0f / 255.0f, 140.0f / 255.0f, 30.0f / 255.0f, 240.0f / 255.0f };
-    constexpr Vector4 kDxReloadingColor = { 255.0f / 255.0f, 80.0f / 255.0f, 80.0f / 255.0f, 240.0f / 255.0f };
-    constexpr Vector4 kDxEmptyAmmoColor = { 1.0f, 0.25f, 0.25f, 1.0f };
+    constexpr Vector4 kDxHudHpBarBg = { 8.0f / 255.0f, 12.0f / 255.0f, 18.0f / 255.0f, 235.0f / 255.0f };
+    constexpr Vector4 kDxHpGreen = { 52.0f / 255.0f, 232.0f / 255.0f, 126.0f / 255.0f, 245.0f / 255.0f };
+    constexpr Vector4 kDxHpYellow = { 248.0f / 255.0f, 204.0f / 255.0f, 48.0f / 255.0f, 245.0f / 255.0f };
+    constexpr Vector4 kDxHpRed = { 248.0f / 255.0f, 64.0f / 255.0f, 64.0f / 255.0f, 245.0f / 255.0f };
+    constexpr Vector4 kDxAmmoBarNormal = { 72.0f / 255.0f, 212.0f / 255.0f, 255.0f / 255.0f, 240.0f / 255.0f };
+    constexpr Vector4 kDxAmmoAlert = { 255.0f / 255.0f, 148.0f / 255.0f, 38.0f / 255.0f, 245.0f / 255.0f };
+    constexpr Vector4 kDxReloadingColor = { 255.0f / 255.0f, 96.0f / 255.0f, 96.0f / 255.0f, 245.0f / 255.0f };
+    constexpr Vector4 kDxEmptyAmmoColor = { 1.0f, 0.30f, 0.30f, 1.0f };
+    constexpr Vector4 kDxAreaBarFill = { 65.0f / 255.0f, 225.0f / 255.0f, 255.0f / 255.0f, 235.0f / 255.0f };
     constexpr float kHudBorderThickness = 1.5f;
     constexpr float kHpHighRatioThreshold = 0.5f;
     constexpr float kHpMidRatioThreshold = 0.25f;
-    constexpr float kHpLabelFontSize = 12.0f;
-    constexpr float kHpLabelOffsetY = 5.0f;
-    constexpr float kAmmoFontSize = 13.0f;
+    constexpr float kHpLabelFontSize = 12.5f;
+    constexpr float kHpValueFontSize = 13.0f;
+    constexpr float kHpTextAreaTopPad = 4.0f;
+    constexpr float kHpTextToBarGap = 2.0f;
+    constexpr float kAmmoFontSize = 14.5f;
+    constexpr float kAmmoTextTopPad = 6.0f;
     constexpr float kAreaFontSize = 13.0f;
+    constexpr float kAreaTextTopPad = 3.0f;
+    constexpr float kBarMinVisibleWidth = 1.0f;
     constexpr int kAmmoLowAlertThreshold = 5;
     constexpr float kBlinkBase = 0.65f;
     constexpr float kBlinkAmp = 0.35f;
@@ -134,9 +141,11 @@ CombatHudScript::~CombatHudScript() {
     if (sInstance_ == this) {
         sInstance_ = nullptr;
     }
-    if (auto engine = EngineResource::GetEngine()) {
-        if (auto dxCommon = engine->GetDxCommon()) {
-            dxCommon->FlushGPU();
+    if (!GameObject::IsBatchGpuFlushed()) {
+        if (auto engine = EngineResource::GetEngine()) {
+            if (auto dxCommon = engine->GetDxCommon()) {
+                dxCommon->FlushGPU();
+            }
         }
     }
 }
@@ -288,25 +297,29 @@ void CombatHudScript::Init2DObjects() {
 
     // 1. 自機HPパネル用パーツ
     hudHpBgSprite_ = Hud2DUtils::CreateSprite();
-    hudHpBgSprite_->SetSize(kHudHpPanelWidth, kHudHpPanelHeight);
+    hudHpBgSprite_->SetSize(kHudStatusPanelWidth, kHudHpPanelHeight);
     hudHpBgSprite_->GetMaterialData()->color = kDxPanelBgColor;
 
     hudHpBarBgSprite_ = Hud2DUtils::CreateSprite();
-    hudHpBarBgSprite_->SetSize(kHudHpPanelWidth - kHudHpBarPadding * kDouble, kHudHpBarHeight);
+    hudHpBarBgSprite_->SetSize(kHudStatusPanelWidth - kHudHpBarPadding * kDouble, kHudHpBarHeight);
     hudHpBarBgSprite_->GetMaterialData()->color = kDxHudHpBarBg;
 
     hudHpBarFillSprite_ = Hud2DUtils::CreateSprite();
-    hudHpBarFillSprite_->SetSize(kHudHpPanelWidth - kHudHpBarPadding * kDouble, kHudHpBarHeight);
+    hudHpBarFillSprite_->SetSize(kHudStatusPanelWidth - kHudHpBarPadding * kDouble, kHudHpBarHeight);
     hudHpBarFillSprite_->GetMaterialData()->color = kDxHpGreen;
 
     Hud2DUtils::InitBorders(hudHpBorders_, kHudBorderThickness);
     hudHpTextObj_ = Hud2DUtils::CreateText();
     hudHpTextGen_ = std::make_unique<TextTextureGenerator>();
+    hudHpValueTextObj_ = Hud2DUtils::CreateText();
+    hudHpValueTextGen_ = std::make_unique<TextTextureGenerator>();
 
     // 2. 残弾数パネル用パーツ
     hudAmmoBgSprite_ = Hud2DUtils::CreateSprite();
     hudAmmoBgSprite_->SetSize(kHudAmmoPanelWidth, kHudAmmoPanelHeight);
     hudAmmoBgSprite_->GetMaterialData()->color = kDxPanelBgColor;
+    hudAmmoBarBgSprite_ = Hud2DUtils::CreateSprite();
+    hudAmmoBarFillSprite_ = Hud2DUtils::CreateSprite();
     Hud2DUtils::InitBorders(hudAmmoBorders_, kHudBorderThickness);
     hudAmmoTextObj_ = Hud2DUtils::CreateText();
     hudAmmoTextGen_ = std::make_unique<TextTextureGenerator>();
@@ -315,6 +328,8 @@ void CombatHudScript::Init2DObjects() {
     hudAreaBgSprite_ = Hud2DUtils::CreateSprite();
     hudAreaBgSprite_->SetSize(kHudAreaPanelWidth, kHudAreaPanelHeight);
     hudAreaBgSprite_->GetMaterialData()->color = kDxPanelBgColor;
+    hudAreaBarBgSprite_ = Hud2DUtils::CreateSprite();
+    hudAreaBarFillSprite_ = Hud2DUtils::CreateSprite();
     Hud2DUtils::InitBorders(hudAreaBorders_, kHudBorderThickness);
     hudAreaTextObj_ = Hud2DUtils::CreateText();
     hudAreaTextGen_ = std::make_unique<TextTextureGenerator>();
@@ -427,91 +442,138 @@ void CombatHudScript::RenderPlayHUDDirectX() {
 }
 
 void CombatHudScript::RenderHpPanelDirectX(float renderHeight) {
-    float hpPanelX = kHudHpMarginLeft;
-    float hpPanelY = renderHeight - kHudHpMarginBottom - kHudHpPanelHeight;
+    // 下段の経験値バー（UpgradeHudScript 描画）のすぐ上に幅を揃えて配置
+    const float hpPanelX = kHudStatusMarginLeft;
+    const float hpPanelY = renderHeight - kHudStatusMarginBottom - kHudExpPanelHeight - kHudStatusPanelGap - kHudHpPanelHeight;
 
-    Hud2DUtils::DrawSprite(hudHpBgSprite_.get(), hpPanelX, hpPanelY, kHudHpPanelWidth, kHudHpPanelHeight, kDxPanelBgColor);
-    Hud2DUtils::DrawBorders(hudHpBorders_, hpPanelX, hpPanelY, kHudHpPanelWidth, kHudHpPanelHeight, kDxPanelBorderColor);
+    Hud2DUtils::DrawSprite(hudHpBgSprite_.get(), hpPanelX, hpPanelY, kHudStatusPanelWidth, kHudHpPanelHeight, kDxPanelBgColor);
+    Hud2DUtils::DrawBorders(hudHpBorders_, hpPanelX, hpPanelY, kHudStatusPanelWidth, kHudHpPanelHeight, kDxPanelBorderColor);
 
-    float barX = hpPanelX + kHudHpBarPadding;
-    float barY = hpPanelY + kHudHpPanelHeight - kHudHpBarPadding - kHudHpBarHeight;
-    float barFullWidth = kHudHpPanelWidth - kHudHpBarPadding * kDouble;
+    const float barX = hpPanelX + kHudHpBarPadding;
+    const float barY = hpPanelY + kHudHpPanelHeight - kHudHpBarPadding - kHudHpBarHeight;
+    const float barFullWidth = kHudStatusPanelWidth - kHudHpBarPadding * kDouble;
     Hud2DUtils::DrawSprite(hudHpBarBgSprite_.get(), barX, barY, barFullWidth, kHudHpBarHeight, kDxHudHpBarBg);
 
-    int hp = playerHealthScript_ ? playerHealthScript_->GetHp() : 0;
-    int maxHp = playerHealthScript_ ? playerHealthScript_->GetMaxHp() : 0;
-    float hpRatio = (maxHp > 0) ? std::clamp(static_cast<float>(hp) / static_cast<float>(maxHp), kZero, kOne) : kZero;
-    float barCurrentWidth = barFullWidth * hpRatio;
-    if (barCurrentWidth > kZero) {
-        Vector4 hpColor = (hpRatio > kHpHighRatioThreshold)
-            ? kDxHpGreen
-            : ((hpRatio > kHpMidRatioThreshold) ? kDxHpYellow : kDxHpRed);
+    const int hp = playerHealthScript_ ? playerHealthScript_->GetHp() : 0;
+    const int maxHp = playerHealthScript_ ? playerHealthScript_->GetMaxHp() : 0;
+    const float hpRatio = (maxHp > 0) ? std::clamp(static_cast<float>(hp) / static_cast<float>(maxHp), kZero, kOne) : kZero;
+    const Vector4 hpColor = (hpRatio > kHpHighRatioThreshold)
+        ? kDxHpGreen
+        : ((hpRatio > kHpMidRatioThreshold) ? kDxHpYellow : kDxHpRed);
+
+    const float barCurrentWidth = barFullWidth * hpRatio;
+    if (barCurrentWidth > kBarMinVisibleWidth) {
         Hud2DUtils::DrawSprite(hudHpBarFillSprite_.get(), barX, barY, barCurrentWidth, kHudHpBarHeight, hpColor);
     }
 
-    if (hudHpTextGen_->Generate("HP", kUiFontName, kHpLabelFontSize, kTextAlignLeft, true, false, false)) {
-        hudHpTextObj_->SetSize(static_cast<float>(hudHpTextGen_->GetWidth()), static_cast<float>(hudHpTextGen_->GetHeight()));
-    }
-    hudHpTextObj_->SetPosition({ barX, hpPanelY + kHpLabelOffsetY, kZero });
+    const float textAreaY = hpPanelY + kHpTextAreaTopPad;
+    const float textAreaH = barY - textAreaY - kHpTextToBarGap;
+
+    hudHpTextGen_->Generate("体力 (HP)", kUiFontName, kHpLabelFontSize, kTextAlignLeft, true, false, false);
+    const float labelW = static_cast<float>(hudHpTextGen_->GetWidth());
+    const float labelH = static_cast<float>(hudHpTextGen_->GetHeight());
+    hudHpTextObj_->SetSize(labelW, labelH);
+    hudHpTextObj_->SetPosition({ barX, textAreaY + (textAreaH - labelH) * kHalf, kZero });
     hudHpTextObj_->SetColor(kDxTextColor);
     hudHpTextObj_->Update();
     hudHpTextObj_->Draw(hudHpTextGen_->GetGpuHandle(), true);
+
+    char hpValBuf[kTextBufferSize];
+    snprintf(hpValBuf, sizeof(hpValBuf), "%d / %d", hp, maxHp);
+    hudHpValueTextGen_->Generate(hpValBuf, kUiFontName, kHpValueFontSize, kTextAlignLeft, true, false, false);
+    const float valW = static_cast<float>(hudHpValueTextGen_->GetWidth());
+    const float valH = static_cast<float>(hudHpValueTextGen_->GetHeight());
+    hudHpValueTextObj_->SetSize(valW, valH);
+    hudHpValueTextObj_->SetPosition({ barX + barFullWidth - valW, textAreaY + (textAreaH - valH) * kHalf, kZero });
+    hudHpValueTextObj_->SetColor(hpColor);
+    hudHpValueTextObj_->Update();
+    hudHpValueTextObj_->Draw(hudHpValueTextGen_->GetGpuHandle(), true);
 }
 
 void CombatHudScript::RenderAmmoPanelDirectX(float renderWidth, float renderHeight) {
-    float ammoPanelX = renderWidth - kHudAmmoMarginRight - kHudAmmoPanelWidth;
-    float ammoPanelY = renderHeight - kHudAmmoMarginBottom - kHudAmmoPanelHeight;
+    const float ammoPanelX = renderWidth - kHudAmmoMarginRight - kHudAmmoPanelWidth;
+    const float ammoPanelY = renderHeight - kHudAmmoMarginBottom - kHudAmmoPanelHeight;
 
     Hud2DUtils::DrawSprite(hudAmmoBgSprite_.get(), ammoPanelX, ammoPanelY, kHudAmmoPanelWidth, kHudAmmoPanelHeight, kDxPanelBgColor);
     Hud2DUtils::DrawBorders(hudAmmoBorders_, ammoPanelX, ammoPanelY, kHudAmmoPanelWidth, kHudAmmoPanelHeight, kDxPanelBorderColor);
 
-    bool isReloading = playerWeaponScript_ ? playerWeaponScript_->IsReloading() : false;
-    int ammo = playerWeaponScript_ ? playerWeaponScript_->GetAmmo() : 0;
-    int maxAmmo = playerWeaponScript_ ? playerWeaponScript_->GetMaxAmmo() : 0;
+    const bool isReloading = playerWeaponScript_ ? playerWeaponScript_->IsReloading() : false;
+    const int ammo = playerWeaponScript_ ? playerWeaponScript_->GetAmmo() : 0;
+    const int maxAmmo = playerWeaponScript_ ? playerWeaponScript_->GetMaxAmmo() : 0;
     char ammoBuf[kTextBufferSize];
     Vector4 ammoColor = kDxTextColor;
+    Vector4 barFillColor = kDxAmmoBarNormal;
+    float barRatio = (maxAmmo > 0) ? std::clamp(static_cast<float>(ammo) / static_cast<float>(maxAmmo), kZero, kOne) : kZero;
 
     if (isReloading) {
-        int rTimer = playerWeaponScript_ ? playerWeaponScript_->GetReloadTimer() : 0;
-        int rDuration = playerWeaponScript_ ? playerWeaponScript_->GetReloadDuration() : 0;
-        float reloadProgress = (rDuration > 0)
+        const int rTimer = playerWeaponScript_ ? playerWeaponScript_->GetReloadTimer() : 0;
+        const int rDuration = playerWeaponScript_ ? playerWeaponScript_->GetReloadDuration() : 0;
+        barRatio = (rDuration > 0)
             ? std::clamp(kOne - static_cast<float>(rTimer) / static_cast<float>(rDuration), kZero, kOne)
             : kZero;
-        int reloadPercent = static_cast<int>(reloadProgress * kPercentScale);
-        snprintf(ammoBuf, sizeof(ammoBuf), "RELOADING... %d%%", reloadPercent);
-        float blink = kBlinkBase + kBlinkAmp * std::sin(hudBlinkTimer_ * kReloadBlinkFreq);
+        const int reloadPercent = static_cast<int>(barRatio * kPercentScale);
+        snprintf(ammoBuf, sizeof(ammoBuf), "リロード中... %d%%", reloadPercent);
+        const float blink = kBlinkBase + kBlinkAmp * std::sin(hudBlinkTimer_ * kReloadBlinkFreq);
         ammoColor = { kDxReloadingColor.x, kDxReloadingColor.y, kDxReloadingColor.z, blink };
+        barFillColor = kDxReloadingColor;
     } else if (ammo <= 0) {
-        snprintf(ammoBuf, sizeof(ammoBuf), "EMPTY! [R] RELOAD");
-        float blink = kBlinkBase + kBlinkAmp * std::sin(hudBlinkTimer_ * kNoAmmoBlinkFreq);
+        snprintf(ammoBuf, sizeof(ammoBuf), "弾切れ！ [R] リロード");
+        const float blink = kBlinkBase + kBlinkAmp * std::sin(hudBlinkTimer_ * kNoAmmoBlinkFreq);
         ammoColor = { kDxEmptyAmmoColor.x, kDxEmptyAmmoColor.y, kDxEmptyAmmoColor.z, blink };
+        barFillColor = kDxEmptyAmmoColor;
+        barRatio = kZero;
     } else {
-        snprintf(ammoBuf, sizeof(ammoBuf), "AMMO: %d / %d", ammo, maxAmmo);
-        ammoColor = (ammo <= kAmmoLowAlertThreshold) ? kDxAmmoAlert : kDxTextColor;
+        snprintf(ammoBuf, sizeof(ammoBuf), "弾薬  %d / %d", ammo, maxAmmo);
+        const bool isLow = (ammo <= kAmmoLowAlertThreshold);
+        ammoColor = isLow ? kDxAmmoAlert : kDxTextColor;
+        barFillColor = isLow ? kDxAmmoAlert : kDxAmmoBarNormal;
     }
 
+    const float textAreaH = kHudAmmoPanelHeight - kHudAmmoBarHeight - kHudAmmoBarPadding - kAmmoTextTopPad;
     Hud2DUtils::DrawTextCentered(
         hudAmmoTextObj_.get(), hudAmmoTextGen_.get(), ammoBuf, kUiFontName, kAmmoFontSize,
-        ammoPanelX, ammoPanelY, kHudAmmoPanelWidth, kHudAmmoPanelHeight, ammoColor);
+        ammoPanelX, ammoPanelY + kAmmoTextTopPad * kHalf, kHudAmmoPanelWidth, textAreaH, ammoColor);
+
+    const float barX = ammoPanelX + kHudAmmoBarPadding;
+    const float barY = ammoPanelY + kHudAmmoPanelHeight - kHudAmmoBarPadding - kHudAmmoBarHeight;
+    const float barFullW = kHudAmmoPanelWidth - kHudAmmoBarPadding * kDouble;
+    Hud2DUtils::DrawSprite(hudAmmoBarBgSprite_.get(), barX, barY, barFullW, kHudAmmoBarHeight, kDxHudHpBarBg);
+    const float barFillW = barFullW * barRatio;
+    if (barFillW > kBarMinVisibleWidth) {
+        Hud2DUtils::DrawSprite(hudAmmoBarFillSprite_.get(), barX, barY, barFillW, kHudAmmoBarHeight, barFillColor);
+    }
 }
 
 void CombatHudScript::RenderAreaPanelDirectX(float renderWidth) {
-    float areaPanelX = (renderWidth - kHudAreaPanelWidth) * kHalf;
-    float areaPanelY = isCompassEnabled_ ? (kCompassBarY + kCompassBarHeight + kHudAreaBelowCompassGap) : kHudAreaMarginTop;
+    const float areaPanelX = (renderWidth - kHudAreaPanelWidth) * kHalf;
+    const float areaPanelY = isCompassEnabled_ ? (kCompassBarY + kCompassBarHeight + kHudAreaBelowCompassGap) : kHudAreaMarginTop;
 
     Hud2DUtils::DrawSprite(hudAreaBgSprite_.get(), areaPanelX, areaPanelY, kHudAreaPanelWidth, kHudAreaPanelHeight, kDxPanelBgColor);
     Hud2DUtils::DrawBorders(hudAreaBorders_, areaPanelX, areaPanelY, kHudAreaPanelWidth, kHudAreaPanelHeight, kDxPanelBorderColor);
 
-    float totalLen = routeMgr_ ? routeMgr_->GetTotalDistance() : kZero;
-    float progress = (totalLen > kMinRouteDistanceEpsilon)
-        ? std::clamp((phaseCtrl_->GetCurrentDistance() / totalLen) * kPercentScale, kZero, kPercentScale)
+    const float totalLen = routeMgr_ ? routeMgr_->GetTotalDistance() : kZero;
+    const float progressRatio = (totalLen > kMinRouteDistanceEpsilon)
+        ? std::clamp(phaseCtrl_->GetCurrentDistance() / totalLen, kZero, kOne)
         : kZero;
+    const float progressPercent = progressRatio * kPercentScale;
     char areaBuf[kTextBufferSize];
-    snprintf(areaBuf, sizeof(areaBuf), "AREA %d/%d  [ %3.0f%% ]", phaseCtrl_->GetCurrentArea() + 1, phaseCtrl_->GetMaxAreas(), progress);
+    snprintf(
+        areaBuf, sizeof(areaBuf), "AREA %d/%d   %3.0f%%",
+        phaseCtrl_->GetCurrentArea() + 1, phaseCtrl_->GetMaxAreas(), progressPercent);
 
+    const float textAreaH = kHudAreaPanelHeight - kHudAreaBarHeight - kHudAreaBarBottomPad - kAreaTextTopPad;
     Hud2DUtils::DrawTextCentered(
         hudAreaTextObj_.get(), hudAreaTextGen_.get(), areaBuf, kUiFontName, kAreaFontSize,
-        areaPanelX, areaPanelY, kHudAreaPanelWidth, kHudAreaPanelHeight, kDxTextColor);
+        areaPanelX, areaPanelY + kAreaTextTopPad * kHalf, kHudAreaPanelWidth, textAreaH, kDxTextColor);
+
+    const float barX = areaPanelX + kHudAreaBarPadding;
+    const float barY = areaPanelY + kHudAreaPanelHeight - kHudAreaBarBottomPad - kHudAreaBarHeight;
+    const float barFullW = kHudAreaPanelWidth - kHudAreaBarPadding * kDouble;
+    Hud2DUtils::DrawSprite(hudAreaBarBgSprite_.get(), barX, barY, barFullW, kHudAreaBarHeight, kDxHudHpBarBg);
+    const float barFillW = barFullW * progressRatio;
+    if (barFillW > kBarMinVisibleWidth) {
+        Hud2DUtils::DrawSprite(hudAreaBarFillSprite_.get(), barX, barY, barFillW, kHudAreaBarHeight, kDxAreaBarFill);
+    }
 }
 
 void CombatHudScript::RenderCompassDirectX() {

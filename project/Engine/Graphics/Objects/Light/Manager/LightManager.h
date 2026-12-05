@@ -27,6 +27,13 @@ public:
     /// <summary>LightComponent を管理リストから解除します。</summary>
     void UnregisterLightComponent(LightComponent* comp);
 
+    /// <summary>フレーム単位で登録される動的ライト（点光源・スポットライト）をクリアします。</summary>
+    void ClearDynamicLights();
+    /// <summary>フレーム単位の動的スポットライトを追加します（通常ライトより優先してGPUスロットへ割り当て）。</summary>
+    void AddDynamicSpotLight(const SpotLight& light);
+    /// <summary>フレーム単位の動的点光源を追加します（通常ライトより優先してGPUスロットへ割り当て）。</summary>
+    void AddDynamicPointLight(const PointLight& light);
+
     /// <summary>従来の平行光源オブジェクトを登録します（後方互換用）。</summary>
     void AddDirectionalLight(DirectionalLightObject* light) {
         directionalLights_.push_back(light);
@@ -85,4 +92,8 @@ private:
 
     // 新コンポーネントシステム用
     std::vector<LightComponent*> lightComponents_;
+
+    // スクリプト等からフレーム単位で供給される動的ライト
+    std::vector<PointLight> dynamicPointLights_;
+    std::vector<SpotLight> dynamicSpotLights_;
 };

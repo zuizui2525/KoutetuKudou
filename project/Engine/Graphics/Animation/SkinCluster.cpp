@@ -1,4 +1,5 @@
 #include "Engine/Graphics/Animation/SkinCluster.h"
+#include "Engine/Base/DeferredRelease/DeferredReleaseManager.h"
 #include "Engine/Base/Utils/DxUtils.h"
 #include "Engine/Base/BaseResource.h"
 #include "Engine/Zuizui.h"
@@ -60,6 +61,7 @@ SkinCluster CreateSkinCluster(
     auto engine = EngineResource::GetEngine();
     if (texMgr && engine && engine->GetDxCommon()) {
         skinCluster.paletteDescriptorIndex = texMgr->AllocateDescriptorIndex();
+        skinCluster.hasAllocatedDescriptor = true;
         ID3D12DescriptorHeap* srvHeap = engine->GetDxCommon()->GetSrvHeap();
         UINT descriptorSize = device->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV);
 
@@ -143,4 +145,38 @@ void UpdateSkinCluster(SkinCluster& skinCluster, const Skeleton& skeleton) {
         skinCluster.mappedPalette[jointIndex].skeletonSpaceInverseTransposeMatrix =
             Math::Transpose(Math::Inverse(skeletonSpaceMatrix));
     }
+}
+
+void ReleaseSkinCluster(SkinCluster& skinCluster) {
+    if (skinCluster.hasAllocatedDescriptor) {
+        if (auto* texMgr = TextureResource::GetTextureManager()) {
+            texMgr->FreeDescriptorIndex(skinCluster.paletteDescriptorIndex);
+        }
+        skinCluster.paletteDescriptorIndex = 0;
+        skinCluster.hasAllocatedDescriptor = false;
+    }
+
+    auto* deferredMgr = DeferredReleaseManager::GetInstance();
+    if (skinCluster.influenceResource) {
+        if (deferredMgr) {
+            deferredMgr->Enqueue(std::move(skinCluster.influenceResource));
+        } else {
+            skinCluster.influenceResource.Reset();
+        }
+    }
+    if (skinCluster.paletteResource) {
+        if (deferredMgr) {
+            deferredMgr->Enqueue(std::move(skinCluster.paletteResource));
+        } else {
+            skinCluster.paletteResource.Reset();
+        }
+    }
+
+    skinCluster.mappedInfluence = {};
+    skinCluster.mappedPalette = {};
+    skinCluster.inverseBindPoseMatrices.clear();
+    skinCluster.influenceBufferView = {};
+    skinCluster.paletteSrvHandleCPU = {};
+    skinCluster.paletteSrvHandleGPU = {};
+    skinCluster.isValid = false;
 }

@@ -6,6 +6,8 @@
 #include "Engine/Component/GameObject.h"
 #include "Engine/Component/ScriptRegistry.h"
 #include "Engine/Component/PrefabManager.h"
+#include "Engine/Graphics/Objects/Effect/Manager/EffectManager.h"
+#include "Engine/Graphics/Objects/Effect/Settings/TacticalParticleEffectSettings.h"
 #include "App/Scene/Core/SceneManager.h"
 #include "App/Scene/Generic/GenericScene.h"
 #include <algorithm>
@@ -64,6 +66,21 @@ namespace {
     constexpr Vector4 kBossRingPlayColor = { 0.88f, 0.10f, 0.95f, 0.90f };
     constexpr Vector4 kBossDiscPlayColor = { 0.88f, 0.10f, 0.95f, 0.40f };
     constexpr Vector4 kBossTextColor = { 1.0f, 0.35f, 0.95f, 1.0f };
+
+    // 敵出現瞬間のバーストパーティクル演出定数
+    constexpr float kSpawnBurstElevation = 0.16f;
+    constexpr float kSpawnBurstRingElevation = 0.08f;
+    constexpr float kSpawnBurstRingAlpha = 0.92f;
+    constexpr float kSpawnBossOuterRingMul = 1.25f;
+    constexpr int kSpawnPerimeterBurstPoints = 14;
+    constexpr int kSpawnBossPerimeterBurstPoints = 22;
+    constexpr float kSpawnWispBurstScale = 1.65f;
+    constexpr float kSpawnBossWispBurstScale = 2.40f;
+    constexpr float kSpawnWispBurstRiseVel = 2.80f;
+    constexpr float kSpawnBossWispBurstRiseVel = 4.20f;
+    constexpr uint32_t kSpawnPerEnemySparkCount = 6;
+    constexpr float kSpawnPerEnemySparkScale = 1.15f;
+    constexpr float kUnitDepthScale = 1.0f;
 }
 
 EnemySpawnPointScript::EnemySpawnPointScript()
@@ -218,6 +235,53 @@ std::vector<GameObject*> EnemySpawnPointScript::SpawnEnemies() {
 
     Vector3 centerPos = owner_->GetPosition();
     Vector3 baseRot = owner_->GetRotate();
+    const HazardZoneColorTheme theme = GetVisualColorTheme();
+
+    // トリガー発火瞬間のゾーン出現衝撃波リング＆円周上昇バースト
+    if (auto* effectMgr = EffectManager::GetInstance()) {
+        if (auto* ringPool = effectMgr->GetEffect(ZoneBurstRingEffectSetting::kEffectName)) {
+            EffectPlayParam ringParam;
+            ringParam.position = { centerPos.x, kSpawnBurstRingElevation, centerPos.z };
+            ringParam.scale = { spawnRadius_, spawnRadius_, kUnitDepthScale };
+            ringParam.colorOverride = {
+                theme.ringEditor.x, theme.ringEditor.y, theme.ringEditor.z, kSpawnBurstRingAlpha
+            };
+            ringPool->EmitAt(1, ringParam);
+
+            if (isBoss_) {
+                const float outerRadius = spawnRadius_ * kSpawnBossOuterRingMul;
+                ringParam.scale = { outerRadius, outerRadius, kUnitDepthScale };
+                ringParam.colorOverride = {
+                    theme.textColor.x, theme.textColor.y, theme.textColor.z, kSpawnBurstRingAlpha
+                };
+                ringPool->EmitAt(1, ringParam);
+            }
+        }
+
+        if (auto* wispPool = effectMgr->GetEffect(ZoneWispEffectSetting::kEffectName)) {
+            const int burstPoints = isBoss_ ? kSpawnBossPerimeterBurstPoints : kSpawnPerimeterBurstPoints;
+            const float angleStep = (kDouble * std::numbers::pi_v<float>) / static_cast<float>(burstPoints);
+            const float wispScale = isBoss_ ? kSpawnBossWispBurstScale : kSpawnWispBurstScale;
+            const float riseVel = isBoss_ ? kSpawnBossWispBurstRiseVel : kSpawnWispBurstRiseVel;
+
+            EffectPlayParam wispParam;
+            wispParam.scale = { wispScale, wispScale, wispScale };
+            wispParam.velocityOverride = { kZero, riseVel, kZero };
+            wispParam.colorOverride = {
+                theme.textColor.x, theme.textColor.y, theme.textColor.z, kSpawnBurstRingAlpha
+            };
+
+            for (int p = 0; p < burstPoints; ++p) {
+                const float angle = angleStep * static_cast<float>(p);
+                wispParam.position = {
+                    centerPos.x + spawnRadius_ * std::cos(angle),
+                    kSpawnBurstElevation,
+                    centerPos.z + spawnRadius_ * std::sin(angle)
+                };
+                wispPool->EmitAt(1, wispParam);
+            }
+        }
+    }
 
     for (int i = 0; i < count_; ++i) {
         Vector3 spawnPos = centerPos;
@@ -227,6 +291,18 @@ std::vector<GameObject*> EnemySpawnPointScript::SpawnEnemies() {
             float angle = (static_cast<float>(i) / static_cast<float>(count_)) * kDouble * std::numbers::pi_v<float>;
             spawnPos.x += std::cos(angle) * placeRadius;
             spawnPos.z += std::sin(angle) * placeRadius;
+        }
+
+        if (auto* effectMgr = EffectManager::GetInstance()) {
+            if (auto* sparkPool = effectMgr->GetEffect(RouteSparkEffectSetting::kEffectName)) {
+                EffectPlayParam sparkParam;
+                sparkParam.position = { spawnPos.x, kSpawnBurstElevation, spawnPos.z };
+                sparkParam.scale = { kSpawnPerEnemySparkScale, kSpawnPerEnemySparkScale, kSpawnPerEnemySparkScale };
+                sparkParam.colorOverride = {
+                    theme.textColor.x, theme.textColor.y, theme.textColor.z, kSpawnBurstRingAlpha
+                };
+                sparkPool->EmitAt(kSpawnPerEnemySparkCount, sparkParam);
+            }
         }
 
         auto enemyGo = PrefabManager::GetInstance().Instantiate(prefabName_, spawnPos, baseRot);

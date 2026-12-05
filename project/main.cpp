@@ -8,7 +8,7 @@ int WINAPI WinMain(HINSTANCE, HINSTANCE, LPSTR, int) {
     // Windowsの高精度タイマーを有効化 (1ms精度)
     timeBeginPeriod(1);
 
-    // dxgidebug.dll が先にアンロードされてクラッシュするのを防ぐため、明示的にロードしておく
+    // dxgidebug.dll の先行アンロードによる終了時クラッシュを防ぐため明示的にロードする
     HMODULE dxgiDebugModule = LoadLibraryEx(L"dxgidebug.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
 
     {

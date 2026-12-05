@@ -15,6 +15,8 @@ class LineObject;
 /// </summary>
 class ModelObject : public Object3D, public BaseModel {
 public:
+    ~ModelObject() override;
+
     /// <summary>定数バッファおよびライティングモードを初期化します。</summary>
     void Initialize(int lightingMode = 2);
     /// <summary>トランスフォーム・アニメーション再生時刻・スケルトン・スキンクラスタを更新します。</summary>
@@ -70,7 +72,7 @@ private:
     // スケルトン（Step 2）
     Skeleton skeleton_{};
     bool hasSkeleton_ = false;
-    bool showSkeleton_ = true;
+    bool showSkeleton_ = false;
     std::vector<std::unique_ptr<LineObject>> boneLines_;
 
     // スキンクラスタ（Step 4）

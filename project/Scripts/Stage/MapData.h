@@ -9,7 +9,7 @@
 
 /// <summary>
 /// マップエディターおよびマップレンダラーで共有する定数・データ構造体の定義。
-/// ビル配置グリッドおよびステージギミック配置配列を統合管理し、マジックナンバーを排除した設計です。
+/// ビル配置グリッドおよびステージギミック配置配列を統合管理するマップデータ定義です。
 /// </summary>
 
 // ============================================================
@@ -48,8 +48,8 @@ inline constexpr int kTileBuilding = 1;
 // ビル表示用定数
 // ============================================================
 
-/// <summary>ビルのデフォルトカラー（モダンなコンクリート・メタリックブルー）</summary>
-inline constexpr Vector4 kDefaultBuildingColor = { 0.70f, 0.78f, 0.88f, 1.0f };
+/// <summary>ビルのデフォルトカラー（ホラー外壁テクスチャ本来の色味を活かすニュートラル明度）</summary>
+inline constexpr Vector4 kDefaultBuildingColor = { 0.92f, 0.92f, 0.95f, 1.0f };
 
 /// <summary>ハイライト枠のオフセット（チラつき防止）</summary>
 inline constexpr float kHighlightOffsetFactor = 0.5f;

@@ -8,7 +8,7 @@
 #endif
 
 namespace {
-    // インスペクター編集用定数 (マジックナンバー排除)
+    // インスペクター編集用定数
     constexpr size_t kNameBufferSize = 128;
     constexpr float kDragSpeed = 0.05f;
 }

@@ -35,6 +35,7 @@ public:
     void Start() override;
     void OnUpdate() override;
     void Draw() override;
+    void DrawTransparent() override;
     void OnInspectorGUI() override;
 
     /// <summary>
@@ -151,6 +152,9 @@ private:
     RestraintRushSpawnerScript* ResolveRushSpawner() const;
     void SyncDurationFromRushCount();
     void EnsureVisuals();
+    void EmitTrapParticles(bool isPlayPhase, bool didPulseWrap);
+    void EmitActivationBurst();
+    void UpdateAndDrawGroundDisc(bool isPlayPhase);
     void UpdateAndDrawVisuals(bool isPlayPhase);
 
 private:
@@ -193,14 +197,18 @@ private:
     static constexpr float kDisarmFadeOutSpeed = 0.020f;
     static constexpr float kMinVisibleAlpha = 0.005f;
 
-    static constexpr Vector4 kArmedDiscColor = { 0.72f, 0.12f, 0.95f, 0.24f };
-    static constexpr Vector4 kArmedRingColor = { 0.88f, 0.22f, 1.0f, 0.78f };
+    static constexpr Vector4 kArmedDiscColor = { 0.88f, 0.24f, 1.0f, 0.45f };
+    static constexpr Vector4 kArmedDiscPlayColor = { 0.88f, 0.24f, 1.0f, 0.35f };
+    static constexpr Vector4 kArmedRingColor = { 0.88f, 0.24f, 1.0f, 0.85f };
+    static constexpr Vector4 kArmedCoreHighlightColor = { 0.98f, 0.72f, 1.0f, 1.0f };
     static constexpr Vector4 kArmedPulseColor = { 0.95f, 0.45f, 1.0f, 0.65f };
     static constexpr Vector4 kArmedCageColor = { 0.78f, 0.18f, 1.0f, 0.16f };
     static constexpr Vector4 kArmedLockRingColor = { 0.95f, 0.38f, 1.0f, 0.82f };
 
-    static constexpr Vector4 kActiveDiscColor = { 1.0f, 0.12f, 0.35f, 0.36f };
+    static constexpr Vector4 kActiveDiscColor = { 1.0f, 0.16f, 0.36f, 0.48f };
+    static constexpr Vector4 kActiveDiscPlayColor = { 1.0f, 0.16f, 0.36f, 0.40f };
     static constexpr Vector4 kActiveRingColor = { 1.0f, 0.18f, 0.42f, 0.90f };
+    static constexpr Vector4 kActiveCoreHighlightColor = { 1.0f, 0.68f, 0.78f, 1.0f };
     static constexpr Vector4 kActivePulseColor = { 1.0f, 0.75f, 0.82f, 0.78f };
     static constexpr Vector4 kActiveCageColor = { 1.0f, 0.15f, 0.40f, 0.28f };
     static constexpr Vector4 kActiveLockRingColor = { 1.0f, 0.30f, 0.55f, 0.92f };
@@ -216,6 +224,11 @@ private:
     float cageRotationAngle_ = 0.0f;
     float floatingBobTimer_ = 0.0f;
     float disarmFadeAlpha_ = kFullVisibleAlpha;
+    float playPerimeterFadeAlpha_ = kFullVisibleAlpha;
+    int emitFrameCounter_ = 0;
+    bool enableParticleVisuals_ = true;
+    bool showGroundFillDisc_ = true;
+    bool showGuideMeshInDrawRoute_ = false;
 
     GameObject* cachedPlayer_ = nullptr;
     mutable RestraintRushSpawnerScript* rushSpawner_ = nullptr;

@@ -6,7 +6,7 @@
 #include "App/Scene/Core/SceneTransitionConfig.h"
 
 class PostProcess;
-struct ImDrawList;
+class SpriteObject;
 
 /// <summary>
 /// シーン遷移の状態（ステートマシン）
@@ -36,20 +36,20 @@ public:
     void Initialize();
 
     /// <summary>
+    /// 終了処理（最前面オーバーレイ用 2D リソースを安全に解放します）
+    /// </summary>
+    void Finalize();
+
+    /// <summary>
     /// 毎フレームの更新処理（タイマー進行、進行度計算、PostProcess補間）
     /// </summary>
     /// <param name="deltaTime">経過時間（秒）</param>
     void Update(float deltaTime);
 
-#ifdef _USEIMGUI
     /// <summary>
-    /// エディタ Game View 領域への最前面オーバーレイ描画（ImGui DrawList 連携）
+    /// 2D / UI 描画パスの最前面にトランジション用フェード・ワイプ・暗転を描画します。
     /// </summary>
-    /// <param name="drawList">ImGuiの描画リスト</param>
-    /// <param name="posMin">描画矩形の左上座標</param>
-    /// <param name="posMax">描画矩形の右下座標</param>
-    void DrawEditorOverlay(ImDrawList* drawList, const Vector2& posMin, const Vector2& posMax);
-#endif
+    void DrawOverlay2D();
 
     /// <summary>
     /// 指定シーンへの画面切り替えを開始（退場元OUT演出 -> 入場先IN演出）
@@ -127,9 +127,15 @@ public:
 
 private:
     SceneTransitionManager() = default;
-    ~SceneTransitionManager() = default;
+    ~SceneTransitionManager();
     SceneTransitionManager(const SceneTransitionManager&) = delete;
     SceneTransitionManager& operator=(const SceneTransitionManager&) = delete;
+
+    // 最前面オーバーレイ用スプライトの遅延初期化
+    void EnsureOverlaySprite();
+
+    // 最前面オーバーレイ矩形を描画
+    void DrawOverlayRect(float x, float y, float width, float height, const Vector4& color);
 
     // イージング関数 (Smoothstep / EaseInOut)
     float CalculateEaseInOut(float t) const;
@@ -149,17 +155,22 @@ private:
 
     float timer_ = 0.0f;
     float currentProgress_ = 0.0f; // 0.0f ～ 1.0f
+    bool hasTriggeredSceneSwitch_ = false;
+    int loadingBlackoutFrames_ = 0;
 
     PostProcess* postProcess_ = nullptr;
+    std::unique_ptr<SpriteObject> overlaySprite_;
     std::function<void(const std::string&)> onSceneSwitchCallback_ = nullptr;
 
     // シーン名ごとの設定キャッシュ
     std::unordered_map<std::string, SceneTransitionConfig> sceneConfigs_;
 
-    // マジックナンバー排除用の定数
+    // 画面遷移制御定数
     static constexpr float kMinProgress = 0.0f;
     static constexpr float kMaxProgress = 1.0f;
     static constexpr float kHalfValue = 0.5f;
     static constexpr float kZeroTime = 0.0f;
-    static constexpr float kDefaultLoadingDuration = 0.5f; // 完全暗転（ロード待機）の最低維持秒数
+    static constexpr float kDefaultLoadingDuration = 0.05f; // ロード完了後の描画安定化用最低暗転秒数
+    static constexpr int kRequiredBlackoutFramesBeforeSwitch = 2; // 同期切替前に完全暗転フレームを画面反映させる回数
+    static constexpr float kBlackoutFallbackWaitSec = 0.10f; // 最小化等で未描画時のフォールバック待機上限秒数
 };

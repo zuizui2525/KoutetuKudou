@@ -284,6 +284,7 @@ if not exist "%SDK_BIN%\dxil.dll" if exist "%SDK_BIN_ALT%\dxil.dll" copy "%SDK_B
     <ClCompile Include="Scripts\Director\UpgradeHudScript.cpp" />
     <ClCompile Include="Scripts\Director\AreaClearCinematicScript.cpp" />
     <ClCompile Include="Scripts\Director\GamePhaseControllerScript.cpp" />
+    <ClCompile Include="Scripts\Director\HorrorLightingControllerScript.cpp" />
     <ClCompile Include="Scripts\Player\PlayerControllerScript.cpp" />
     <ClCompile Include="Scripts\Player\PlayerGhostVacuumScript.cpp" />
     <ClCompile Include="Scripts\Player\PlayerHealthScript.cpp" />
@@ -346,6 +347,7 @@ if not exist "%SDK_BIN%\dxil.dll" if exist "%SDK_BIN_ALT%\dxil.dll" copy "%SDK_B
     <ClCompile Include="Engine\Graphics\PostProcess\CopyImagePass.cpp" />
     <ClCompile Include="Engine\Graphics\PostProcess\GrayscalePass.cpp" />
     <ClCompile Include="Engine\Graphics\PostProcess\SepiaPass.cpp" />
+    <ClCompile Include="Engine\Graphics\PostProcess\DepthFogBlurPass.cpp" />
     <ClCompile Include="Engine\Graphics\PostProcess\VignettePass.cpp" />
     <ClCompile Include="Engine\Graphics\PostProcess\BoxFilterPass.cpp" />
     <ClCompile Include="Engine\Graphics\PostProcess\GaussianBlurXPass.cpp" />
@@ -364,6 +366,7 @@ if not exist "%SDK_BIN%\dxil.dll" if exist "%SDK_BIN_ALT%\dxil.dll" copy "%SDK_B
     <ClCompile Include="Editor\Viewport\SceneViewWindow.cpp" />
     <ClCompile Include="Editor\Windows\PerformanceMonitorWindow.cpp" />
     <ClCompile Include="Editor\Core\EditorNotification.cpp" />
+    <ClCompile Include="Editor\Core\EngineHelpData.cpp" />
     <ClCompile Include="Engine\Debug\IGameObject.cpp" />
     <ClCompile Include="Engine\Debug\SceneHierarchy.cpp" />
     <ClCompile Include="Editor\Command\CommandHistory.cpp" />
@@ -425,6 +428,11 @@ if not exist "%SDK_BIN%\dxil.dll" if exist "%SDK_BIN_ALT%\dxil.dll" copy "%SDK_B
       <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
     </FxCompile>
     <FxCompile Include="resources\Shader\Fullscreen\Sepia.PS.hlsl">
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Development|x64'">true</ExcludedFromBuild>
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
+    </FxCompile>
+    <FxCompile Include="resources\Shader\Fullscreen\DepthFogBlur.PS.hlsl">
       <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Development|x64'">true</ExcludedFromBuild>
       <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
       <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
@@ -499,6 +507,7 @@ if not exist "%SDK_BIN%\dxil.dll" if exist "%SDK_BIN_ALT%\dxil.dll" copy "%SDK_B
     <ClInclude Include="Engine\Graphics\Objects\Effect\Settings\RippleEffectSetting.h" />
     <ClInclude Include="Engine\Graphics\Objects\Effect\Settings\SlashEffectSetting.h" />
     <ClInclude Include="Engine\Graphics\Objects\Effect\Settings\BulletTrailEffectSetting.h" />
+    <ClInclude Include="Engine\Graphics\Objects\Effect\Settings\TacticalParticleEffectSettings.h" />
     <ClInclude Include="Engine\Graphics\Objects\Effect\Core\SpriteParticleObject.h" />
     <ClInclude Include="Engine\Graphics\Objects\Camera\Manager\CameraManager.h" />
     <ClInclude Include="Engine\Graphics\Objects\Camera\Base\BaseCamera.h" />
@@ -592,6 +601,7 @@ if not exist "%SDK_BIN%\dxil.dll" if exist "%SDK_BIN_ALT%\dxil.dll" copy "%SDK_B
     <ClInclude Include="Engine\Graphics\PostProcess\CopyImagePass.h" />
     <ClInclude Include="Engine\Graphics\PostProcess\GrayscalePass.h" />
     <ClInclude Include="Engine\Graphics\PostProcess\SepiaPass.h" />
+    <ClInclude Include="Engine\Graphics\PostProcess\DepthFogBlurPass.h" />
     <ClInclude Include="Engine\Graphics\PostProcess\VignettePass.h" />
     <ClInclude Include="Engine\Graphics\PostProcess\BoxFilterPass.h" />
     <ClInclude Include="Engine\Graphics\PostProcess\GaussianBlurXPass.h" />
@@ -638,6 +648,7 @@ if not exist "%SDK_BIN%\dxil.dll" if exist "%SDK_BIN_ALT%\dxil.dll" copy "%SDK_B
     <ClInclude Include="Scripts\Director\UpgradeHudScript.h" />
     <ClInclude Include="Scripts\Director\AreaClearCinematicScript.h" />
     <ClInclude Include="Scripts\Director\GamePhaseControllerScript.h" />
+    <ClInclude Include="Scripts\Director\HorrorLightingControllerScript.h" />
     <ClInclude Include="Scripts\Player\PlayerControllerScript.h" />
     <ClInclude Include="Scripts\Player\PlayerGhostVacuumScript.h" />
     <ClInclude Include="Scripts\Player\PlayerHealthScript.h" />

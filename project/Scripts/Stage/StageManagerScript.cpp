@@ -28,7 +28,7 @@ void StageManagerScript::Awake() {
 }
 
 void StageManagerScript::Start() {
-    // ユーザー要望により左右の境界柱（Pillar）は全削除（生成停止）
+    // 左右の境界柱（Pillar）は現行ステージ構成では生成しない
 }
 
 void StageManagerScript::OnUpdate() {

@@ -52,6 +52,12 @@ public:
     /// <summary>指定エフェクトのエミッター発生を停止します。</summary>
     void StopEffect(const std::string& name);
 
+    /// <summary>指定エフェクトの生存中パーティクルをすべて即座に消去します。</summary>
+    void ClearEffect(const std::string& name);
+
+    /// <summary>全CPUパーティクルへ適用するカメラ距離フェード（開始距離・完全減衰距離・適用強度）を設定します。</summary>
+    void SetDistanceFade(float startDist, float endDist, float strength);
+
     /// <summary>指定座標・粒子数でGPUパーティクルエフェクトを再生します。</summary>
     void PlayGPUEffect(const Vector3& position, uint32_t count = 1000);
     /// <summary>共有GPUパーティクルオブジェクトを取得します。</summary>

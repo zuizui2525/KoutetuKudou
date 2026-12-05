@@ -15,7 +15,7 @@
 #endif
 
 namespace {
-    // マジックナンバー排除のための定数定義
+    // 深度アウトラインパラメータ定数
     constexpr UINT kReservedSrvIndexDepth = TextureManager::kReservedDepthOutlineIndex; // 深度用SRVのヒープ予約インデックス
 
     // デフォルトパラメータ

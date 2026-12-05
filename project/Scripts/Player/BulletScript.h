@@ -12,12 +12,19 @@ class GameObject;
 class BulletScript : public ScriptComponent {
 public:
     BulletScript();
-    ~BulletScript() override = default;
+    ~BulletScript() override;
 
     void Awake() override;
     void Start() override;
     void OnUpdate() override;
     void OnInspectorGUI() override;
+
+    /// <summary>
+    /// 弾丸オブジェクトプールから弾丸を取得（空きがなければプレハブ新規生成）し、発射可能な初期状態へリセットします。
+    /// </summary>
+    /// <param name="spawnPos">発射開始ワールド座標</param>
+    /// <param name="isPlayerBullet">自機弾なら true、敵弾なら false</param>
+    static GameObject* AcquirePooledBullet(const Vector3& spawnPos, bool isPlayerBullet);
 
     /// <summary>
     /// 弾丸の進行方向（正規化ベクトル）を設定し、先端が進行方向を向くよう姿勢を同期します。
@@ -86,10 +93,10 @@ public:
     int GetDamage() const { return damage_; }
 
     /// <summary>
-    /// 弾丸の見た目のスケール（拡大率）を設定します。
+    /// 弾丸の見た目のスケール（拡大率）を設定し、所有オブジェクトへ即時反映します。
     /// </summary>
     /// <param name="scale">見た目のスケール</param>
-    void SetVisualScale(const Vector3& scale) { visualScale_ = scale; }
+    void SetVisualScale(const Vector3& scale);
 
     /// <summary>
     /// 弾丸の見た目のスケールを取得します。
@@ -146,13 +153,28 @@ public:
 
 private:
     /// <summary>
+    /// プール再利用時に全状態・見た目・トレイルを初期状態へリセットします。
+    /// </summary>
+    void PrepareForReuse(const Vector3& spawnPos, bool isPlayerBullet);
+
+    /// <summary>
+    /// 弾丸の自機／敵種別に応じたトレイル用 GPU パーティクル設定を反映します。
+    /// </summary>
+    void ApplyTrailSetup();
+
+    /// <summary>
+    /// 命中または寿命切れとなった弾丸を破棄（FlushGPU）せずプールへ返却します。
+    /// </summary>
+    void ReleaseBullet();
+
+    /// <summary>
     /// 前フレーム位置から現在位置までの移動線分に対する連続衝突判定（Swept Sphere vs AABB CCD）および
     /// 建物遮蔽スイープを実行し、最近接ヒット順にダメージ適用・貫通・自身の破棄を処理します。
     /// </summary>
     void CheckCollisions(const Vector3& segmentStart, const Vector3& segmentEnd);
 
 private:
-    // マジックナンバー排除のためのデフォルト定数
+    // 弾丸挙動デフォルト定数
     static constexpr float kDefaultSpeed = 0.80f;
     static constexpr int kDefaultMaxLifeTime = 120;
     static constexpr float kDefaultCollisionRadius = 0.30f; // 見た目より広めの快適な当たり判定半径 (m)
@@ -163,9 +185,18 @@ private:
     static constexpr int kMinLifeTime = 1;
     static constexpr int kMaxLifeTimeLimit = 600;
 
-    // 小型着弾スパーク＆トレイルカラー演出定数 (マジックナンバー排除)
-    static constexpr uint32_t kHitGpuSparkCount = 12;          // 通常敵命中時の視界を塞がない極小シャープ火花数
-    static constexpr uint32_t kCriticalHitGpuSparkCount = 22;  // クリティカル命中時の控えめな増量火花数
+    // 小型着弾スパーク＆トレイルカラー演出定数（視界を保ちつつ手応えのあるシャープ火花）
+    static constexpr uint32_t kHitSparkCount = 2;              // 通常敵命中時のシャープ火花数
+    static constexpr uint32_t kCriticalHitSparkCount = 4;      // クリティカル命中時の増量火花数
+    static constexpr uint32_t kHitGpuSparkCount = 3;           // 通常敵命中時の極小GPU金属火花数
+    static constexpr uint32_t kCriticalHitGpuSparkCount = 5;   // クリティカル命中時の極小GPU金属火花数
+    static constexpr uint32_t kWallHitSparkCount = 2;          // 壁・床着弾時の火花数
+    static constexpr float kHitSparkScale = 0.46f;
+    static constexpr float kCriticalHitSparkScale = 0.62f;
+    static constexpr float kWallHitSparkScale = 0.38f;
+    static constexpr Vector4 kHitSparkColor = { 1.0f, 0.80f, 0.34f, 0.86f };
+    static constexpr Vector4 kCriticalHitSparkColor = { 1.0f, 0.42f, 0.25f, 0.95f };
+    static constexpr Vector4 kWallHitSparkColor = { 1.0f, 0.68f, 0.26f, 0.78f };
     static constexpr Vector4 kDefaultBulletSparkStart = { 1.0f, 0.60f, 0.10f, 1.0f }; // 鮮烈発熱オレンジ（白熱核）
     static constexpr Vector4 kDefaultBulletSparkEnd   = { 0.85f, 0.18f, 0.02f, 0.00f }; // ディープバーントオレンジ（冷却消滅）
 
@@ -190,4 +221,8 @@ private:
     std::vector<const GameObject*> hitTargets_;
     bool isPlayerBullet_ = true;
     bool isDead_ = false;
+    bool isPooled_ = false;
+
+    static std::vector<BulletScript*> sPlayerBulletPool_;
+    static std::vector<BulletScript*> sEnemyBulletPool_;
 };

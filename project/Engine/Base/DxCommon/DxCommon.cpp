@@ -53,7 +53,7 @@ void DxCommon::BeginFrame() {
     // スワップチェーンは最終画面コピーおよびImGui（2D描画）用のため、DSVはバインドせずRTVのみ設定（解像度差によるGPUハングを防止）
     commandList_->OMSetRenderTargets(1, &rtvHandles_[backBufferIndex_], false, nullptr);
 
-    // バックバッファのクリアカラー（マジックナンバー排除のためのローカル定数）
+    // バックバッファのクリアカラー定数
     static constexpr FLOAT kClearColor[4] = { 0.1f, 0.1f, 0.1f, 1.0f }; // 暗いグレーでクリア
     commandList_->ClearRenderTargetView(rtvHandles_[backBufferIndex_], kClearColor, 0, nullptr);
 }
@@ -96,7 +96,7 @@ void DxCommon::EndFrame() {
     // 次のバックバッファインデックスを取得
     UINT nextBackBufferIndex = swapChain_->GetCurrentBackBufferIndex();
 
-    // 次のバックバッファの過去のGPU描画処理が完了しているかのみチェック＆非同期待機（完全並列化！）
+    // 次のバックバッファの前回 GPU 描画完了のみを確認・非同期待機（並列実行）
     if (fence_->GetCompletedValue() < fenceValues_[nextBackBufferIndex]) {
         fence_->SetEventOnCompletion(fenceValues_[nextBackBufferIndex], fenceEvent_);
         WaitForSingleObject(fenceEvent_, INFINITE);
@@ -198,7 +198,7 @@ void DxCommon::InitializeScissorRect(int32_t width, int32_t height) {
 }
 
 void DxCommon::EnableDebugLayer() {
-    // エラー放置ダメ絶対
+    // デバッグレイヤーのエラー・破損・警告を即座にブレークして検知
 #ifdef _DEBUG
     Microsoft::WRL::ComPtr<ID3D12Debug1> debugController; // デバッグ用のコントローラ
     // デバッグレイヤーのインターフェースを取得する

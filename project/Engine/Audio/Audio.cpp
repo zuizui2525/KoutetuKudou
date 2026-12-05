@@ -1,7 +1,6 @@
 #include "Engine/Audio/Audio.h"
 #include "Engine/Base/Utils/StringUtility.h"
 #include "Engine/Base/Log/Log.h"
-#include <iostream>
 #include <chrono>
 #include <format>
 #pragma comment(lib, "Mfplat.lib")
@@ -97,16 +96,15 @@ SoundData Audio::LoadSound(const std::string& filePath) {
     outputType->GetUINT32(MF_MT_AUDIO_NUM_CHANNELS, &channels);
 
     // WAVEFORMATEX構築
-    WAVEFORMATEX* wfex = new WAVEFORMATEX();
-    wfex->wFormatTag = WAVE_FORMAT_PCM;
-    wfex->nChannels = static_cast<WORD>(channels);
-    wfex->nSamplesPerSec = samplesPerSec;
-    wfex->wBitsPerSample = static_cast<WORD>(bitsPerSample);
-    wfex->nBlockAlign = static_cast<WORD>(blockAlign);
-    wfex->nAvgBytesPerSec = wfex->nSamplesPerSec * wfex->nBlockAlign;
-    wfex->cbSize = 0;
-
-    soundData.wfex = wfex;
+    WAVEFORMATEX& wfex = soundData.wfex;
+    wfex.wFormatTag = WAVE_FORMAT_PCM;
+    wfex.nChannels = static_cast<WORD>(channels);
+    wfex.nSamplesPerSec = samplesPerSec;
+    wfex.wBitsPerSample = static_cast<WORD>(bitsPerSample);
+    wfex.nBlockAlign = static_cast<WORD>(blockAlign);
+    wfex.nAvgBytesPerSec = wfex.nSamplesPerSec * wfex.nBlockAlign;
+    wfex.cbSize = 0;
+    soundData.hasValidFormat = true;
 
     // 音声データを読み取り
     Microsoft::WRL::ComPtr<IMFSample> sample;
@@ -146,7 +144,7 @@ SoundData Audio::LoadSound(const std::string& filePath) {
 }
 
 void Audio::PlaySoundW(SoundData& soundData, float volume, bool loop) {
-    if (!xAudio2_ || !soundData.wfex || soundData.audioData.empty()) return;
+    if (!xAudio2_ || !soundData.hasValidFormat || soundData.audioData.empty()) return;
 
     // 既にボイスが存在する場合は、古いボイスを安全に停止・破棄してから新規作成する（孤立リーク完全防止）
     if (soundData.sourceVoice) {
@@ -156,7 +154,7 @@ void Audio::PlaySoundW(SoundData& soundData, float volume, bool loop) {
         soundData.sourceVoice = nullptr;
     }
 
-    HRESULT hr = xAudio2_->CreateSourceVoice(&soundData.sourceVoice, soundData.wfex);
+    HRESULT hr = xAudio2_->CreateSourceVoice(&soundData.sourceVoice, &soundData.wfex);
     assert(SUCCEEDED(hr));
     if (FAILED(hr) || !soundData.sourceVoice) return;
 
@@ -187,9 +185,9 @@ void Audio::StopSound(SoundData& soundData) {
 }
 
 void Audio::Unload(SoundData& soundData) {
-    if (soundData.wfex) {
+    if (soundData.hasValidFormat) {
         Log::Write(std::format(L" ├─ 【音声リソース解放開始】 チャンネル数: {} | サンプリングレート: {}Hz の音声データを解放します。",
-            soundData.wfex->nChannels, soundData.wfex->nSamplesPerSec));
+            soundData.wfex.nChannels, soundData.wfex.nSamplesPerSec));
     }
 
     // 波形バッファを破棄する前に、必ずボイスを安全に停止・破棄する（アクセス違反クラッシュ防止）
@@ -200,10 +198,8 @@ void Audio::Unload(SoundData& soundData) {
         soundData.sourceVoice = nullptr;
     }
 
-    if (soundData.wfex) {
-        delete soundData.wfex;
-        soundData.wfex = nullptr;
-    }
+    soundData.wfex = {};
+    soundData.hasValidFormat = false;
     soundData.audioData.clear();
     Log::Write(L" └─ 【音声リソース解放完了】 音声バッファメモリおよび再生用ボイスの破棄が完了しました。");
 }

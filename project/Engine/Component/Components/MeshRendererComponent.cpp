@@ -25,16 +25,20 @@
 #endif
 
 namespace {
-    // インスペクター編集用バッファサイズおよび調整刻み値 (マジックナンバー排除)
+    // インスペクター編集用バッファサイズおよび調整刻み値
     constexpr size_t kTextBufferSize = 128;
     constexpr const char* kPayloadTexture = "CONTENT_BROWSER_ITEM_TEXTURE";
     constexpr const char* kPayloadModel   = "CONTENT_BROWSER_ITEM_MODEL";
     constexpr float kShininessSpeed = 1.0f;
-    constexpr float kMinShininess = 1.0f;
+    constexpr float kMinShininess = 0.0f;
     constexpr float kMaxShininess = 200.0f;
     constexpr float kDragSpeed = 0.05f;
     constexpr float kMinScale = 0.001f;
     constexpr float kMaxScale = 1000.0f;
+    constexpr float kMinUvScale = 0.01f;
+    constexpr float kMaxUvScale = 500.0f;
+    constexpr float kUvScaleDragSpeed = 0.1f;
+    constexpr float kUnitZ = 1.0f;
     constexpr const char* kMeshTypeNames[] = {
         "Cube",
         "Sphere",
@@ -77,6 +81,7 @@ void MeshRendererComponent::Initialize() {
         meshObject_->SetShininess(shininess_);
         meshObject_->SetLightingMode(lightingMode_);
         meshObject_->SetEnvironmentCoefficient(environmentCoefficient_);
+        meshObject_->GetUVTransform().scale = { uvScale_.x, uvScale_.y, kUnitZ };
     }
 }
 
@@ -130,11 +135,13 @@ void MeshRendererComponent::RecreateMeshObject() {
     }
 
     if (meshObject_) {
+        hasBeenDrawn_ = false;
         meshObject_->SetAutoRegisterHierarchy(false);
         meshObject_->Initialize(lightingMode_);
         meshObject_->SetColor(color_);
         meshObject_->SetShininess(shininess_);
         meshObject_->SetEnvironmentCoefficient(environmentCoefficient_);
+        meshObject_->GetUVTransform().scale = { uvScale_.x, uvScale_.y, kUnitZ };
 
         // コンポーネント内部の描画メッシュなのでヒエラルキーからは即座に登録解除（余計なCubeが階層に出るのを防止）
         SceneHierarchy::GetInstance()->Unregister(meshObject_.get());
@@ -150,10 +157,12 @@ void MeshRendererComponent::RecreateMeshObject() {
 
 void MeshRendererComponent::SetMeshType(MeshType type) {
     if (meshType_ != type || !meshObject_) {
-        // メッシュ切り替え前にGPU処理の完了を待機（リソース破棄クラッシュ OBJECT_DELETED を完全防止）
-        if (auto engine = EngineResource::GetEngine()) {
-            if (auto dxCommon = engine->GetDxCommon()) {
-                dxCommon->FlushGPU();
+        // 既に一度でもGPU描画済みのメッシュを差し替える場合のみ、リソース破棄安全のためGPU同期する
+        if (hasBeenDrawn_ && !GameObject::IsBatchGpuFlushed()) {
+            if (auto engine = EngineResource::GetEngine()) {
+                if (auto dxCommon = engine->GetDxCommon()) {
+                    dxCommon->FlushGPU();
+                }
             }
         }
         meshType_ = type;
@@ -189,11 +198,19 @@ void MeshRendererComponent::SetEnvironmentCoefficient(float coef) {
     }
 }
 
+void MeshRendererComponent::SetUvScale(const Vector2& uvScale) {
+    uvScale_ = uvScale;
+    if (meshObject_) {
+        meshObject_->GetUVTransform().scale = { uvScale_.x, uvScale_.y, kUnitZ };
+    }
+}
+
 void MeshRendererComponent::Update() {
     if (!meshObject_ || !owner_) return;
 
     // ローカルオフセットと親のワールド行列をメッシュに反映
     meshObject_->SetTransform(offset_);
+    meshObject_->GetUVTransform().scale = { uvScale_.x, uvScale_.y, kUnitZ };
     meshObject_->SetParentMatrix(&owner_->GetWorldMatrix());
     meshObject_->SetVisible(owner_->IsVisible() && isActive_);
 
@@ -203,9 +220,11 @@ void MeshRendererComponent::Update() {
 
 void MeshRendererComponent::Draw() {
     if (!meshObject_ || !isActive_ || !owner_ || !owner_->IsVisible()) return;
+    hasBeenDrawn_ = true;
 
     // 描画直前にTransformと行列、環境反射係数を最新化して確実に描画
     meshObject_->SetTransform(offset_);
+    meshObject_->GetUVTransform().scale = { uvScale_.x, uvScale_.y, kUnitZ };
     meshObject_->SetParentMatrix(&owner_->GetWorldMatrix());
     meshObject_->SetEnvironmentCoefficient(environmentCoefficient_);
     meshObject_->SetVisible(true);
@@ -351,6 +370,12 @@ void MeshRendererComponent::DrawInspector() {
     float envCoef = environmentCoefficient_;
     if (ImGui::SliderFloat("Env Reflection##MeshRenderer", &envCoef, 0.0f, 2.0f, "%.2f")) {
         SetEnvironmentCoefficient(envCoef);
+    }
+
+    // 8.5. UV タイリング倍率 (UV Scale)
+    Vector2 uvScale = uvScale_;
+    if (ImGui::DragFloat2("UV Scale##MeshRenderer", &uvScale.x, kUvScaleDragSpeed, kMinUvScale, kMaxUvScale, "%.2f")) {
+        SetUvScale(uvScale);
     }
 
     // 9. アニメーション設定 (Step 1: 資料 01.Animation)

@@ -1,7 +1,7 @@
 ================================================================================
 『鋼鉄駆動 - STEEL DRIVE -』開発進捗・実装計画管理シート (GamePlan.txt)
 ================================================================================
-最終更新日: 2026-12-02
+最終更新日: 2026-12-05
 プロジェクト: ZuizuiEngine / 鋼鉄駆動 - STEEL DRIVE -
 開発ブランチ: develop
 
@@ -11,7 +11,7 @@
 ・作業完了時は「更新履歴」にコミット内容と合わせて記録する。
 
 ================================================================================
-■ 1. 現在の実装済み機能一覧（COMPLETED：Step 1 〜 Step 2.6）
+■ 1. 現在の実装済み機能一覧（COMPLETED：Step 1 〜 Step 2.10）
 ================================================================================
 
 [x] 【コア進行・アーキテクチャ基盤（Step 1 / 1.5）】
@@ -48,7 +48,7 @@
     [x] 敵弾寿命180F整合・2D12分割時計回りチャージゲージ＆発射直前0.6秒クロス閃光・頭部クリティカル（2倍）・チャージ中断時の緩降下＆2秒地上ダウン（ForceDown対応）
     [x] HP1＝1本の動的細密円形HPバー（最大200本・幅自動調整）・全敵共通3Dドロップ着地衝撃波＆トランスフォーマー風ロックオン収束/HPバー展開演出
     [x] 敵撃破時の幽霊化（EnemyGhostScript: カメラ前方8の字浮遊・2D視界ジャミング）
-    [x] 拘束停止円トラップ（RestraintTrapScript）＆360度包囲エネミーラッシュ（RestraintRushSpawnerScript）・敵数連動拘束時間・3Dホログラム檻演出
+    [x] 拘束停止円トラップ（RestraintTrapScript）＆360度包囲エネミーラッシュ（RestraintRushSpawnerScript）・敵数連動拘束時間・足元強調円＆地面衝撃波リング演出（視界クリア化）
 
 [x] 【DrawRoute 戦術UI・戦闘HUD・サウンド（Step 1 / 2.5 / 2.6）】
     [x] 高コントラスト濃紺ダークグラス DrawRoute UI（DrawRouteHudScript）・実測文字幅フィットによる文字はみ出しゼロ化・RESETボタン下部中央一本化・自動見回し／自由操作カメラ切替（DrawRouteCameraScript）
@@ -70,98 +70,121 @@
         ・PostProcess / PerformanceReporter / ParticleStudioWindow / MapStudioWindow / GPUParticleObject / GenericScene の重複整理・関数分割・マジックナンバー排除
     [x] 全ソースの単行 if（ガード節除く）ブロック改行化・140文字超過コード折り返し完了（Debug x64 / Release x64 MSBuild フルビルド0エラー・プロジェクト警告0件・ユニットテスト4種全通過）
 
+[x] 【エディター独立化＆プロジェクト品質基盤（Step 2.7 / Step 2.8 フェーズ A）】
+    [x] project/Editor/（Core / Command / Viewport / Windows / MapStudio / ParticleStudio）の独立化と App / Engine / Editor / Scripts 4本柱構成への再編
+    [x] Zuizui.vcxproj / Zuizui.vcxproj.filters の全アイテム・実フォルダ階層 1:1 完全同期（差分0件）
+    [x] Audio / Zuizui の生 new/delete 完全撤去（RAII化・コピー禁止）および ModelObject / SkinCluster / TextTextureGenerator の SRV スロット解放補強
+    [x] 高複雑度・長大関数（App::Run / EnemyAIScript / EnemyMovementScript / DebugEditor / GameObject / TextTextureGenerator / GameObjectSerializer / PlayerGunViewModelScript / FPSCameraControllerScript 等）の責務分割・EngineHelpData.cpp 分離・コメント＆ログ統一
+
+[x] 【暗闇ホラーライティング＆段階的遠景靄（Step 2.8 フェーズ B / Step 2.9）】
+    [x] App::UpdateWorld() の LightManager::Update() 後置および SceneDirector::LateUpdate() 導入による動的ライトの完全0フレーム遅延同期・SpotLight 上限拡張（kMaxSpotLights = 24）＆NaN防止ガード
+    [x] HorrorLightingControllerScript による DrawRoute（明所戦術照明）⇔ Countdown/Play（極暗月光・暗夜天球・黒クリアカラー・VignettePass 周辺減光）の自動切替
+    [x] プレイヤー視線フラッシュライト（最優先スロット0・被弾/幽霊接近明滅・手持ち銃用極小点光源付き）および敵6種別カラー・射程差別化の優先割当視線スポットライト（チャージ脈動・ダウン減光・幽霊/撃破時即消灯）
+    [x] 深度ベース段階的2層大気フォグ＆遠景ぼかし（DepthFogBlurPass / DepthFogBlur.PS.hlsl：近〜中距離の薄い灰青靄 → 中〜遠距離の脱色＆緩やかぼかし → 最遠方の暗闇）および全CPUパーティクル共通カメラ距離フェード（16m〜74m）完全連動
+
+[x] 【ホラー世界観アセット＆3Dモデル統一（Step 2.8 フェーズ C / Step 2.9）】
+    [x] 廃墟ビル4種モデル（ruin_building_a〜d.obj / horror_building_atlas.png）制作と MapBatchMesh / MapStudioPreviewRenderer の座標ハッシュ・90度回転・高さ変動1ドローコール静的ベイク
+    [x] 荒廃アスファルト道路（horror_road_asphalt.png・MeshRendererComponent UVタイリング対応・Half-Lambert）およびホラー夜空（horror_night_sky.png）への質感統一
+    [x] 敵6種シルエット差別化ホラーモデル（enemy_normal / fast / shooter / heavy / bomber / boss.obj / horror_enemy_armor.png）制作と全6プレハブ MeshType::Model(10) 移行
+    [x] ホラー廃墟仕様スタート／ゴール3Dゲート（start_gate.obj / goal_gate.obj / horror_gate_atlas.png）制作・事前ロード・全4エリア自動配置・常時4灯ポイントライト＆無照明発光サインバー・ビーコン灯
+
+[x] 【戦術パーティクル刷新＆パフォーマンス最適化（Step 2.9）】
+    [x] Particle.PS.hlsl アルファカットオフ緩和（0.001f）・EffectManager テクスチャ統一＆ClearEffect()・TacticalParticleEffectSettings.h（5種共有プール：RoutePath / RouteSpark / ZonePerimeter / ZoneWisp / ZoneBurstRing）整備
+    [x] RouteRendererScript の手書き軌跡・先端スパーク・確定ルート進行方向フローストリーム・ゴール到達バースト・スタート／ゴール円（Play開始時外周滑らかフェードアウト）および Draw/Play 常時ゲートパーティクル（門柱・敷居・ポータルカーテン・頂上ビーコン・波紋）
+    [x] EnemySpawnZoneVisualScript の6敵種カラー別パーティクル＋地面塗りつぶし円盤（DrawTransparent・Play中距離フェード）＆ EnemySpawnPointScript 出現時衝撃波・上昇バースト
+    [x] MeshRendererComponent 未描画メッシュ FlushGPU ガード・BulletScript 自機弾/敵弾オブジェクトプール（上限64/48）・EnemyGhostScript デストラクタガードによる複数敵命中時の処理落ち完全解消
+    [x] 弾丸敵命中時の極少シャープ火花（RouteSpark 通常3粒・クリティカル5粒・壁/床3粒）＆クリティカルヒット視覚演出（ReticleControllerScript ヒットマーカー・赤フラッシュ・強シェイク）
+
+[x] 【ホラー世界観統一 3シーン制作（Step 2.10）】
+    [x] タイトルシーン刷新（Title.json / TitleDirectorScript）：廃墟ビル群・荒廃アスファルト道路・ホラー夜空・スタートゲート・奥の敵シルエット2体（enemy_normal / enemy_heavy）、探索サーチライト＋スタートゲート緑ポイントライト2灯＋敵赤眼スポットライト2灯、段階的遠景靄＆ビネット、ゲートパーティクル、空間直置きドロップシャドウ『鋼鉄駆動』タイトル UI を実装
+    [x] ゲームクリアシーン刷新（Clear.json / ClearDirectorScript）：ゴールゲート＆廃墟大通りの生還・解放空間、希望の蒼白スポットライト＋エメラルド＆ゴールドポイントライト、緩やかな夜明け靄、ゲート上昇光粒＆控えめ祝砲スパーク、シネマティック弧移動カメラ、『作戦完了』HUD（SPACE/クリックでタイトル復帰・Rキー再出撃）を実装
+    [x] ゲームオーバーシーン刷新（GameOver.json / GameOverDirectorScript）：暗闇廃墟路上の傾いた大破視点カメラ＋包囲敵モデル4体（enemy_boss / enemy_heavy / enemy_normal / enemy_shooter）、不規則明滅故障フラッシュライト＋緊急赤色警告灯＋包囲敵4体視線スポットライト、深紅暗闇靄＆脈動TVノイズ、破損ショートスパーク＆赤残光、『作戦失敗』HUD（Rキー即リトライ・SPACE/クリックでタイトル復帰）を実装
+    [x] 全3シーンの遷移クリーンアップ（動的ライト・パーティクル距離フェード・ポストプロセス解除・カーソル復元・入力ガード）を整備
+
 
 ================================================================================
 ■ 2. 今後の実装計画・進捗管理シート（ROADMAP）
 ================================================================================
-※Step 1 〜 Step 2.6 はすべて完了し上記「実装済み機能一覧」へ統合済み。今後は Step 2.7（Editor フォルダ独立化）、Step 3（本格レベルデザイン＆ボス戦）、Step 4（総合研磨・最終調整）を推進します。
 
 --------------------------------------------------------------------------------
-▼ Step 2.7: project/Editor/ 独立化・ディレクトリ再構成（App / Engine / Editor / Scripts 4本柱化）
+▼ Step 1: 敵モデル反射適正化 ＆ 敵登場／撃破／後方消滅演出の構築
 --------------------------------------------------------------------------------
-目的: Engine/Debug 配下に混在するエディター専用UI・スタジオツールを project/Editor/ へ独立させ、
-      ランタイム基盤（Engine/Debug: IGameObject / SceneHierarchy / PerformanceReporter）と責務を分離する。
+目的: レベルデザイン・バランス調整へ進む前に、ステージに配置する「駒（敵）」の見た目・
+      光反射の適正化、暗闇ホラー空間で映える登場・撃破・プレイヤー後方消滅演出、および
+      エリア構成・ボス戦の仕様ルールを確定し、後工程での手戻りを防止する。
 
-[x] 2.7-1. スタジオ群の移動（project/Editor/MapStudio/・project/Editor/ParticleStudio/）
-    [x] MapStudio* 全12ファイルを project/Editor/MapStudio/ へ移動（署名なしUTF-8・文字化け確認）
-    [x] ParticleStudioWindow.h/.cpp を project/Editor/ParticleStudio/ へ移動
-    [x] 該当ファイルおよび参照元（DebugEditor 等）の #include パスを Editor/... へ更新
+[x] 1-1. レベルデザイン着手前の仕様・設計確定
+    [x] 全エリア構成（現行4エリア構成維持：Area0導入 → Area1基本 → Area2本格 → Area3最終決戦）を確定
+    [x] ボス戦ルールを確定（Area 3 はゴール不要・ボス撃破でクリア、ボス到達後はボスを中心に円周回しながら戦闘する仕様）
+    [x] 敵モデル＆演出仕様を確定（本編6プレハブは現状Cube維持で反射のみ抑制／下からゾンビ風に這い上がる登場演出＋パーティクル／後方消滅は共通撃破演出のみ再生・幽霊化＆EXP＆シェイクなし・後方距離 通常28m／重装45m）
 
-[x] 2.7-2. ビューポート＆ウィンドウ群の移動（project/Editor/Viewport/・project/Editor/Windows/）
-    [x] SceneViewWindow.h/.cpp / GameViewWindow.h/.cpp / ViewportProjectionUtils.h を project/Editor/Viewport/ へ移動
-    [x] ContentBrowserWindow.h/.cpp / PerformanceMonitorWindow.h/.cpp を project/Editor/Windows/ へ移動
-    [x] App.cpp / DebugEditor.cpp / Scripts/ 内（WorldToScreen 呼び出し等）の #include パスを更新
+[x] 1-2. 敵モデルの光反射適正化（プレハブ形状は現状維持）
+    [x] Object3d.PS.hlsl の鏡面反射（Specular）強度抑制・白飛び防止の調整（錆びた鋼鉄・マット寄りの自然なハイライトへ）
+    [x] MeshRendererComponent インスペクターの shininess 下限を 0.0f へ開放
+    [x] 本編用6敵プレハブ（Enemy / FastEnemy / Shooter / HeavyEnemy / BomberEnemy / BossEnemy）の Cube 形状を維持したまま Half-Lambert・shininess を適正値へ調整し、Title / GameOver シーン配置敵モデルの反射値も同期
 
-[x] 2.7-3. エディター本体＆コマンド群の移動（project/Editor/Core/・project/Editor/Command/）
-    [x] DebugEditor / DebugHierarchyPanel / DebugWorkspaceManager / EditorNotification / EngineHelpData / PopAnimation（計10ファイル）を project/Editor/Core/ へ移動
-    [x] Engine/Debug/Command/*（計11ファイル）を project/Editor/Command/ へ移動し、空になった Engine/Debug/Command/ を削除
-    [x] Zuizui.cpp / App.cpp / SceneManager.cpp / GameObject.cpp / MapStudioWindow.cpp 等の #include パスを更新
+[x] 1-3. 暗闇ホラー対応・敵の「地面這い上がり」登場演出の実装
+    [x] 出現地点の足元拡散リング（ZoneBurstRing）＋地面から噴き上がる土埃・霊気ウィスプ（ZoneWisp）＆火花（RouteSpark）パーティクルを実装
+    [x] 地面の下からゾンビのように這い上がってくるモーション（地中からのせり上がり・左右のもがき揺れ＆前傾からの起き上がり・出現フラッシュ）を実装（マジックナンバー排除・定数化）
+    [x] 這い上がり演出中のAI移動・攻撃待機と、這い上がり完了時の敵視線スポットライト点灯フェードイン＆2Dロックオン収束演出の同期
 
-[x] 2.7-4. Zuizui.vcxproj / Zuizui.vcxproj.filters の同期＆フィルタ整備
-    [x] Zuizui.vcxproj の移動対象44ファイルのパスを Editor\... へ更新
-    [x] Zuizui.vcxproj.filters に Editor（Core / Command / Viewport / Windows / MapStudio / ParticleStudio）フィルタを追加し全44ファイルを同期
+[x] 1-4. 敵の撃破演出 ＆ プレイヤー後方消滅（カリング）時撃破演出の共通化
+    [x] 共通の撃破崩壊演出フェーズ（白熱／敵種別カラー強フラッシュ・崩壊縮小モーション・RouteSpark / ZoneWisp / GPU火花・ZoneBurstRing 衝撃波・当たり判定／視線ライト／2D HUD 即時停止）を実装
+    [x] 通常敵HP0撃破時：本体破裂演出の完了後に極小の白熱シアン光コアからオーバーシュート膨張して幽霊化＆2D視界ジャミング立ち上がりへ滑らかに接続（距離連動の軽カメラシェイク付き）
+    [x] ボス敵HP0撃破時：大型・多段の専用破裂パーティクル・2重衝撃波リング・強シェイク演出を実装
+    [x] プレイヤー後方カリング離脱時：MarkDead(true) による無演出即非表示を廃止し、幽霊化・EXP付与・画面シェイク無しの共通撃破演出を実行（後方消滅距離を通常 28m ／ 重装 45m へ調整）
 
-[x] 2.7-5. 全構成ビルド・整合性監査・ドキュメント更新
-    [x] ディスク ⇔ Zuizui.vcxproj ⇔ Zuizui.vcxproj.filters の差分0件、全ファイル署名なしUTF-8・書式違反0件を確認
-    [x] MSBuild にて Debug x64 / Release x64 両構成フルビルド（0エラー・プロジェクト警告0件）を確認
-    [x] CODING_GUIDELINES.md および GamePlan.txt の構成記述へ Editor/ を反映
-
---------------------------------------------------------------------------------
-▼ Step 3: 本格レベルデザインとボス戦の構築
---------------------------------------------------------------------------------
-目的: 完成したギミックエディターを用い、全4エリアの敵・ギミック配置とボス戦を構築する。
-
-[ ] 3-1. Area 0 の敵・ギミック配置（チュートリアル的導入）
-    [ ] 操作・エイムに慣れるための少数（1〜2体）の単独配置
-    [ ] 幽霊吸収とEXP獲得の基本操作体験
-
-[ ] 3-2. Area 1 の配置（直線・カーブでの基本戦闘＋初級トラップ）
-    [ ] 道路沿いに現れる中距離の敵配置
-    [ ] 左右のビルの合間から出現する敵と初級の停止トラップ配置
-
-[ ] 3-3. Area 2 の配置（ビルの死角・波状強襲・本格ラッシュ）
-    [ ] ビルの陰から回り込んでくる敵（遮蔽チェックの活用）
-    [ ] 拘束停止トラップと連動した本格ラッシュウェーブの設置
-
-[ ] 3-4. Area 3 最奥へのボス敵配置と出現シークエンス
-    [ ] ボス出現ポイントの設定（Area 3の最終区画）
-    [ ] ボス登場時の演出・カメラワークまたはUI警告表示
-
-[ ] 3-5. ボス専用の戦闘パターン・撃破演出の強化
-    [ ] 高耐久（HP 150）を活かした連続チャージ攻撃
-    [ ] 部位（弱点）狙いの重要性を強調する演出
-    [ ] ボスHPが0になった瞬間のスローモーションまたは専用爆発エフェクト
-    [ ] エリア走破からゲームクリアシーンへのスムーズな遷移余韻の調整
-
+[ ] 1-5. パフォーマンス・ビルド・規約検証
+    [ ] 実機プレイでの見た目確認（光反射・這い上がり演出・撃破／後方消滅演出）および 60FPS 維持を確認
+    [x] DXC（ps_6_0）シェーダー検証・MSBuild Debug x64 / Release x64 両構成フルビルド（0エラー・プロジェクト警告0件）・全変更ファイル署名なしUTF-8＆書式規約監査を完了
 
 --------------------------------------------------------------------------------
-▼ Step 4: 総合研磨・通しテスト・最終バランス調整
+▼ Step 2: 本格レベルデザインとボス戦の構築
 --------------------------------------------------------------------------------
-目的: 爽快感・緊張感を底上げし、初見プレイヤーでも熱中できる完成度に仕上げる。
+目的: 完成したギミックエディター（MapStudio）を用い、全6敵種とトラップを段階的に配置し、
+      既存ギミックを活かした最終ボス戦までの一貫したプレイ体験を構築する。
 
-[ ] 4-1. ヒットエフェクト・パーティクル演出の強化
-    [ ] 弾丸が敵に命中した際の火花・ヒットエフェクト
-    [ ] ヘッドショット時のクリティカルヒット視覚演出
-    [ ] 敵撃破・幽霊成仏時の破裂・爆発パーティクルの発生
+[ ] 2-1. Area 0 の敵・ギミック配置（チュートリアル的導入）
+    [ ] 現行の検証用全種盛り配置を整理し、通常敵＋狙撃敵＋初級トラップ程度の導入向け配置へ調整
+    [ ] 操作・エイム・幽霊吸収とEXP獲得の基本サイクルを自然に学べるテンポへ調整
 
-[ ] 4-2. サウンドエフェクト（SE）の補完
-    [ ] 弾丸着弾音（通常ヒット音 / クリティカルヒット音）の登録・再生
-    [ ] 敵撃破音・除霊吸収音の登録・再生
-    [ ] 自機被弾時の警告アラート音・ダメージSEの追加
-    [ ] リロード完了音・レベルアップファンファーレの追加
+[ ] 2-2. Area 1 の配置（俊足敵・爆弾迎撃の導入＋基本戦闘）
+    [ ] 仮配置（通常敵のみ）を刷新し、道路沿いの中距離戦＋FastEnemy・BomberEnemy（空中爆弾迎撃）を導入
+    [ ] 左右ビルの合間からの出現と初級の拘束停止トラップ配置
 
-[ ] 4-3. タイトルからゲームクリアまでの通しテストプレイ
-    [ ] Title → Area 0 → Area 1 → Area 2 → Area 3(Boss) → Clear の一連の動作確認
-    [ ] ゲームオーバー時のリトライ挙動の確認
+[ ] 2-3. Area 2 の配置（重装追跡敵・ビル死角・本格ラッシュ）
+    [ ] 仮配置を刷新し、HeavyEnemy（重装追跡）およびビルの死角回り込み（BFS迂回）を活かした配置を構築
+    [ ] 拘束停止トラップと連動した本格エネミーラッシュの設置
 
-[ ] 4-4. ゲームバランスパラメータの最適化
-    [ ] 自機の走行速度（移動テンポ）の微調整
-    [ ] 敵のHP・攻撃頻度・トラップ拘束時間・EXP必要量の調整
-    [ ] 自機HP・弾数・リロード時間の調整
+[ ] 2-4. Area 3 最終決戦 ＆ ボス円周回バトルの構築
+    [ ] 仮配置を刷新し、全敵種を織り交ぜた終盤展開と最終区画へのボス敵配置を構築
+    [ ] ボスエリア（Area 3）はゴール不要とし、ボス撃破をエリア／ゲームクリア条件へ変更
+    [ ] ボス戦闘突入時に自機がボスを中心に円軌道で回転周回しながら攻撃し続けられるボス戦移動モードを実装
+    [ ] ボス登場時の警告表示・Step 1 ボス大型撃破演出の最終調整と、ボス撃破から Clear シーンへの遷移余韻調整
+    [ ] （任意・余裕があれば）ボス専用の連続チャージ攻撃・撃破スローモーション演出を追加
 
-[ ] 4-5. 動作安定性の最終確認
-    [ ] 画面解像度変更時のUI表示崩れがないか
-    [ ] 全編を通して安定して60FPSが維持できているか
+--------------------------------------------------------------------------------
+▼ Step 3: 総合研磨・コアSE補完・通しテスト・最終調整
+--------------------------------------------------------------------------------
+目的: 戦闘の手触り（SE）を仕上げ、通しプレイによるバランス調整と安定性確認で完成度を確定する。
+
+[ ] 3-1. コア戦闘サウンドエフェクト（SE）の補完（厳選優先項目）
+    [ ] 弾丸着弾音（通常ヒット音 / ヘッドショットクリティカル音）の登録・再生
+    [ ] 敵撃破（爆散）音・幽霊除霊吸収音の登録・再生
+    [ ] 自機被弾時のダメージSE／警告アラート音の追加
+    [ ] （任意・余裕があれば）リロード完了音・レベルアップファンファーレの追加
+
+[ ] 3-2. タイトルからゲームクリアまでの通しテストプレイ
+    [ ] Title → Area 0 → Area 1 → Area 2 → Area 3(Boss) → Clear の一連の進行・演出・遷移クリーンアップ確認
+    [ ] GameOver 時の即リトライ（Rキー）・タイトル復帰時の残留状態ゼロを確認
+
+[ ] 3-3. ゲームバランスパラメータの最終調整（Step 2 配置と並行実施）
+    [ ] 自機の走行速度（移動テンポ）・HP・弾数・リロード時間の調整
+    [ ] 敵のHP・攻撃頻度・トラップ拘束時間・EXP必要量の最適化
+
+[ ] 3-4. 動作安定性の最終確認
+    [ ] 画面解像度変更時のUI表示崩れ確認
+    [ ] 全編を通して安定して60FPSが維持できているか・Debug/Release 両ビルド確認
 
 
 ================================================================================
@@ -244,4 +267,18 @@
 ・2026-12-02: [コードベース全体整理・書式統一（全12ステップ完了）] .editorconfig および CODING_GUIDELINES.md を新設し、全407ファイル（Scripts/Engine/App/main.cpp）の文字コード（署名なしUTF-8）・空白・プリプロセッサ・型記法・日本語XMLコメント（/// <summary>）・if改行・140文字折り返しを統一。さらに DrawRouteHudScript の4モジュール分割＆Hud2DUtils.h 新設、DebugEditor（DebugWorkspaceManager / DebugHierarchyPanel 分離・ヘルプ一元化）、SceneViewWindow（ViewportProjectionUtils.h 共通化・GizmoOperation enum class化・SceneManagerWindow 削除）、SceneSerializer/PrefabManager の GameObjectSerializer 共通化＆シリアライズ差異解消、PostProcess/PerformanceReporter/ParticleStudioWindow/MapStudioWindow/GPUParticleObject/GenericScene の重複整理・関数分割・マジックナンバー排除を実施。MSBuild Debug x64 / Release x64 フルビルド（0エラー・プロジェクト警告0件）、ユニットテスト4種（verify_maps / verify_nav_bfs / verify_step25 / verify_step26）全通過、全407ファイル書式・文字コード監査0違反を確認し完了。
 ・2026-12-02: [ファイル整理・プロジェクト整合性改善] 重複していた project/.editorconfig、古いビルドログ project/build_log.txt、空ディレクトリ Engine/Math/ECS/ を削除し .gitignore へ build_log.txt を追記。Zuizui.vcxproj / Zuizui.vcxproj.filters の二重バックスラッシュ36件を正規化し、壊れた参照（SoapBubbleEffectSetting.h / ReplaySystem）の削除および未登録ヘッダ・フィルタ漏れ19件の補完を完了（全407ファイル差分0件、Debug/Release MSBuild成功）。また、project/Editor/ 独立化タスク（Step 2.7-1〜2.7-5）をロードマップへ追加。
 ・2026-12-03: [Step 2.7-1〜2.7-5 / Step 2.7 全完了] project/Editor/ フォルダを新設し、App / Engine / Editor / Scripts の4本柱構成へ再編。Engine/Debug 配下のエディター専用44ファイルを Editor/（Core / Command / Viewport / Windows / MapStudio / ParticleStudio）へ移動し、ランタイム基盤（IGameObject / SceneHierarchy / PerformanceReporter）のみを Engine/Debug/ へ残置。全参照元の #include および Zuizui.vcxproj / Zuizui.vcxproj.filters（Editor 配下6フィルタ新設）を完全同期し、全407ファイル差分0件・BOM0件・非UTF-8 0件・空ディレクトリ0件、および MSBuild Debug x64 / Release x64 両構成フルビルド（0エラー・プロジェクト警告0件）を確認して完了。
+・2026-12-03: [Step 2.8 追加] Step 3 着手前の統合フェーズとして「Step 2.8: コード品質研磨＆ホラー世界観統一（フェーズ A: VSフィルター同期・RAII化・長大関数分割・コメント統一 / フェーズ B: 視線ライト限定・暗闇ホラー照明 / フェーズ C: ホラー仕様ビル＆敵モデル制作・差し替え・配置）」のタスクリストをロードマップへ追加。
+・2026-12-03: [Step 2.8 フェーズ A（A1〜A4）全完了] Zuizui.vcxproj.filters の全443アイテム・102フィルターを実フォルダ階層と完全1:1同期（漏れていた SkinningObject3d.VS.hlsl も登録）。Audio / Zuizui の生 new/delete を完全撤去（RAII化・コピー禁止・未実装Update()/未使用logger撤去）し、SkinCluster / ModelObject / TextTextureGenerator の SRV スロット解放を補強。App::Run()、EnemyAIScript::UpdateAI()、EnemyMovementScript::UpdateMovement()、DebugEditor::DrawMenuBar()/DrawShortcutsWindow()、GameObject::DrawInspector()、DebugHierarchyPanel::DrawHierarchyWindow()、TextTextureGenerator::Generate()、GameObjectSerializer、PerformanceMonitorWindow::Draw()、PlayerGunViewModelScript / FPSCameraControllerScript の長大関数分割および EngineHelpData.cpp 分離を実施。口語調・感嘆符・★履歴マーカー・規約言及メタコメント・誤字・残存マジックナンバーおよび std::cout/OutputDebugString を全件整理。静的品質監査（差分0・BOM 0・生new/delete 0・メタコメント0・生ログ出力0）および MSBuild Debug x64 / Release x64 両構成フルビルド（0エラー・プロジェクト警告0件）を通過し完了。
+・2026-12-03: [Step 2.8 フェーズ B（B1〜B5）全完了] App::UpdateWorld() の LightManager::Update() 後置および SceneDirector::LateUpdate() 導入によりカメラ・敵姿勢と動的ライトの完全0フレーム遅延同期を実現。SpotLight.h / Object3d.PS.hlsl の kMaxSpotLights を 10 → 24 へ拡張＆角度減衰のゼロ除算防止ガードを追加し、LightManager へ非表示除外・動的ライト優先割当APIを整備。HorrorLightingControllerScript を新設（Gameシーン SceneDirector 自動登録・インスペクターリアルタイム調整対応）し、DrawRoute（明所戦術照明）⇔ Countdown/Play（極暗月光・暗夜天球・黒クリアカラー・VignettePass 周辺減光）のスムーズ切替、スロット0固定のプレイヤー視線フラッシュライト（被弾/幽霊接近明滅演出＋手持ち銃黒潰れ防止用極小点光源付き）、および敵6種（通常/俊足/狙撃/重装/爆弾/ボス）の距離優先・種別色分け視線スポットライト（チャージ脈動・ダウン時減光/地面照射・幽霊/撃破時即消灯連動）を実装。さらに StageFloor の Half-Lambert(2) 化および暗闇下の無照明ハザード・待機トラップ透過バランスを調整し、静的監査（V=445 F=445 DIFF=0 MISMATCH=0 BOM=0）および MSBuild Debug x64 / Release x64 両構成ビルド（0エラー・プロジェクト警告0件）を通過し完了。
+・2026-12-04: [Step 2.8 フェーズ B 追補＆フェーズ C（C1〜C5）全完了 / Step 2.8 全フェーズ完了] 実機確認に基づき暗闇ベース（夜間平行光0.0・完全黒クリアカラー・白飛び防止フラッシュライト調整）および深度ベース遠景ぼかし＆暗闇フォグポストプロセス（DepthFogBlurPass / DepthFogBlur.PS.hlsl / HorrorLightingControllerScript連動）を追加実装。続けてフェーズ C として ModelObject/MeshRendererComponent の showSkeleton_ 既定値 false 化・MeshRendererComponent UVタイリング対応＆シリアライズを整備し、ホラーテクスチャ4種（horror_building_atlas.png / horror_road_asphalt.png / horror_night_sky.png / horror_enemy_armor.png）、廃墟ビル4種モデル（ruin_building_a〜d.obj）、および敵6種ホラーモデル（enemy_normal/fast/shooter/heavy/bomber/boss.obj）を制作。MapBatchMesh と MapStudioPreviewRenderer を廃墟ビル4種座標ハッシュ・90度回転・高さ変動の1ドローコール静的ベイクへ統一拡張し、Game.json（荒廃アスファルト道路 UV[25,125]・ホラー夜空）、全6敵プレハブ（MeshType::Model(10)＋Half-Lambert）、ResourceLoader事前ロード、および Stage1_Area0.json 命名統一を完了。OBJ全10種ジオメトリ監査（BAD_OBJ=0）・静的監査（V=448 F=448 DIFF=0 BOM=0）・MSBuild Debug x64 / Release x64 両構成ビルド（0エラー・プロジェクト警告0件）を通過し Step 2.8 を完全完了。
+・2026-12-04: [Step 2.9-1〜2.9-5 / Step 2.9 全完了] 戦術空間の3D表現をパーティクル＆ホラー3Dゲートへ刷新。Particle.PS.hlsl アルファカットオフ緩和・EffectManager テクスチャ統一＆ClearEffect()・TacticalParticleEffectSettings.h（5種共有プール）を整備し、RouteRendererScript に手書き軌跡・先端スパーク・確定ルートフローストリーム・ゴール到達バースト・スタート／ゴール円（Play開始時外周滑らかフェードアウト）を実装。さらにホラー仕様スタート／ゴール3Dゲート（horror_gate_atlas.png / start_gate.obj / goal_gate.obj）を制作・全4エリア自動配置し、HorrorLightingControllerScript 常時4灯ゲートポイントライト＋発光サイン＋Draw/Play常時ゲートパーティクル（門柱・敷居・ポータルカーテン・頂上ビーコン・波紋）で視認性を確立。また、MeshRendererComponent 未描画ガード・BulletScript 自機弾/敵弾オブジェクトプール（64/48）・EnemyGhostScript デストラクタガードにより複数敵命中時の処理落ちを完全解消し、敵着弾火花を極少シャープ火花（RouteSpark 3〜5粒）へ削減。加えて EnemySpawnZoneVisualScript の6敵種カラー別パーティクル＆地面塗りつぶし円盤、DepthFogBlur.PS.hlsl の段階的2層大気フォグ（近〜中距離の薄い灰青靄→中〜遠距離の色抜け＆緩やかぼかし→最遠方暗闇）＆全CPUパーティクル共通距離フェード（16m〜74m）連動、および RestraintTrapScript / RestraintRushSpawnerScript の空中パーティクル撤去・足元強調円＆地面リング1枚への視界クリア整理を実施。全30変更ファイル署名なしUTF-8・規約監査・DXC(ps_6_0)シェーダー検証・Zuizui.vcxproj/.filters完全同期・MSBuild Debug x64 / Release x64 両構成フルビルド（0エラー・プロジェクト警告0件）を通過し Step 2.9 を完了。
+・2026-12-05: [Step 2.10 完了反映 ＆ ロードマップ再編（新 Step 1〜3）] 実装済みのホラー世界観統一3シーン（Title / Clear / GameOver：TitleDirectorScript / ClearDirectorScript / GameOverDirectorScript および各シーンJSON）を実装済み一覧へ移動。あわせて今後のロードマップを Step 1（仕様確定・敵モデル光反射適正化＆6敵プレハブ見た目統一・暗闇ホラー対応の敵登場演出＆撃破／プレイヤー後方消滅時の共通撃破演出）、Step 2（レベルデザイン＆ボス戦）、Step 3（コアSE補完・通しテスト・最終調整）の3ステップへ再整理。
+・2026-12-05: [Step 1-1〜1-4 実装 ＆ 両構成ビルド通過] Object3d.PS.hlsl の鏡面反射強度スケール（0.16）・素材色ブレンド・上限クランプ導入、MeshRendererComponent の shininess 下限 0.0f 開放、6敵プレハブ（Cube形状維持・Half-Lambert・shininess 12〜14）および Title/GameOver 敵モデルの反射値統一を実施。さらに EnemyHealthScript / EnemyAIScript / EnemyMovementScript / HorrorLightingControllerScript / EnemyHudVisualScript / BulletScript を更新し、地中からのゾンビ風這い上がり登場演出（前傾・左右もがき揺れ・足元拡散リング＆連続土埃／霊気／火花パーティクル・完了時視線ライト点灯フェードイン）と、通常撃破（本体破裂→幽霊化）・ボス大型多段爆散・プレイヤー後方カリング離脱（通常28m／重装45m・幽霊化＆EXP＆シェイク無し）で共用する撃破崩壊演出を実装。DXC（ps_6_0）0エラー・MSBuild Debug x64 / Release x64 両構成ビルド（0エラー・プロジェクト警告0件）・BOM0・書式規約違反0・JSON検証0エラーを確認。
+・2026-12-05: [Step 1-4 追補：爆散→極小光コア→膨張幽霊化連携] EnemyHealthScript の通常敵爆散完了時のスケール戻しを廃止し、EnemyGhostScript へ覚醒膨張フェーズ（約0.5秒：極小の白熱シアン光コア 0.12倍 → オーバーシュート 1.20倍 → 通常幽霊サイズ、浮上しながらカメラ前方へ加速追従、霊気ウィスプ＆波紋＆覚醒完了火花、2D視界ジャミング強度・半径の段階的立ち上がり）を実装。MSBuild Debug x64 / Release x64 両構成ビルド（0エラー・プロジェクト警告0件）・BOM0・書式規約違反0を確認。
+・2026-12-05: [シーン遷移高速化 ＆ 最前面2Dフェード改修] SceneTransitionManager に 2D 最前面オーバーレイ描画（DrawOverlay2D / Finalize）を新設して App::RenderFrame() の Draw2D() 直後へ一本化し、Debug/Release 共通でタイトル文字や全 HUD の上からフェード・暗転が掛かるよう修正（GameViewWindow の ImGui 重複オーバーレイ撤去・各 Director 独自フェードインとの二重暗転回避）。さらに GenericScene / SceneDirector の 2 重 Awake/Start バグを修正し、SceneManager の旧シーン破棄へ ScopedBatchGpuFlushGuard を適用＆12箇所の未ガードデストラクタへ IsBatchGpuFlushed() を追加、不要な2回目 FlushGPU・Loading 0.50s 強制待機（0.05sへ短縮）・Transitions.json テンポ（OUT 0.28s / IN 0.30〜0.35s）・PostProcess 既定クリアカラー黒統一（遷移毎のRT再生成回避）・gradationLine/reticle 事前ロードを実装。MSBuild Debug x64 / Release x64 両構成ビルド（0エラー・プロジェクト警告0件）・BOM0・書式規約違反0を確認。
+・2026-12-05: [実機フィードバック3点改修：カーソル非表示・暗転後切替・懐中電灯強化] FPSCameraControllerScript および Title/Clear/GameOver ディレクターの ShowCursor カウンタを常に 0（表示）⇔ -1（非表示）へ正規化し、カウントダウン〜戦闘中のマウスカーソル残存を解消。SceneTransitionManager を完全暗転フレーム 2F 描画反映後にシーン切替を発火する 2 段階構成へ修正し、TVノイズ途中で画面停止する現象を根絶。さらに HorrorLightingControllerScript のプレイヤー懐中電灯ライトを照度 2.10f・到達距離 62.0f・減衰 1.20f・照射角 8.5°/21.0°・手元補助光 0.22f へ強化。MSBuild Debug x64 / Release x64 両構成ビルド（0エラー・プロジェクト警告0件）・BOM0・書式規約違反0を確認。
+・2026-12-05: [実機フィードバック2点改修：足止めトラップ円演出統一・3Dマップ敵詳細ホバー修正] RestraintTrapScript の地面円盤（groundDisc_ のみ・距離フェード統一）および 4 層パーティクル（外周リング・中心コア・円内オーラ・立ち昇る霊気ウィスプ＆ホバービーコン柱・拡散ソナー波紋リング）を EnemySpawnZoneVisualScript と完全統一（待機パープル／発動レッド識別維持）。さらに DrawRouteCameraScript のカメラ行列即時同期、DrawRouteOverheadTagRenderer のホバー時タグ高度ジャンプ撤去・境界ヒステリシス導入・3D 地面円盤レイキャストフォールバック判定追加・描画時最新投影化、および DrawRouteMinimapView の詳細カードサイズ同期補強を実施し、3D マップでの敵詳細確認時のちらつき・誤情報表示を根絶。MSBuild Debug x64 / Release x64 両構成ビルド（0エラー・プロジェクト警告0件）・BOM0・書式規約違反0を確認。
+・2026-12-05: [実機フィードバック改修：戦闘中 HUD レイアウト再設計 ＆ 視認性強化] CombatHudScript と UpgradeHudScript を全面整理。最上部フルワイド EXP バー・左上重複 LV バッジ・未所持の空バフスロット表示を廃止して上部視界を開放し、左下 HP パネル（現在値/最大値付き・太めバー）の直下へ同幅の LV＆EXP ゲージパネルを統合配置。右上 UI は不要な武器スペック行を削除して「霊魂吸収: ◯ 体」のみのコンパクトな 1 行パネル（180×34）へスリム化し、右下弾薬パネルへ日本語表示＆残弾/リロード進捗バー、上部エリア表示へ進行度バーを追加。MSBuild Debug x64 / Release x64 両構成ビルド（0エラー・プロジェクト警告0件）・BOM0・書式規約違反0を確認。
+・2026-12-05: [実機フィードバック改修：敵被弾エフェクト視界改善 ＆ 幽霊化・吸引時のエフェクト引き継ぎ解消] BulletScript の着弾スパーク小粒化・個数削減、EnemyHealthScript の攻撃中断時大型立方体 Explosion 廃止（小粒シアン火花＋足元リングへ置換）・被弾フラッシュ短縮（11F→4F）＆元色ブレンド緩和・撃破バースト軽量化、および ReticleControllerScript の2Dヒットマーカー小型・短持続化（10F→6F）を実施。さらに EffectManager 共有 gpuParticle_ の初期設定を白正方形0.35m/寿命2秒から丸テクスチャ0.08m/寿命0.16〜0.34秒へ適正化し、EnemyHealthScript の幽霊化遷移フレーム二重バースト廃止、EnemyGhostScript からの共有オレンジ PlayGPUEffect 全撤廃（幽霊専用シアン極小スパークへ統一）、および吸引中2Dジャミングの二乗早期クリアを実装。MSBuild Debug x64 / Release x64 両構成ビルド（0エラー・プロジェクト警告0件）・BOM0・書式規約違反0を確認。
+・2026-12-05: [実機フィードバック追補：ヒットエフェクト中庸強化 ＆ 左下HP/EXP文字とゲージ重なり解消] BulletScript の着弾スパークを中庸バランス（2〜4粒 / 0.46〜0.62）へ引き上げ＆敵着弾点へ極小丸GPU火花（3〜5粒）を追加、EnemyHealthScript の被弾フラッシュ（6F / 78〜88%）および攻撃中断スパーク（7粒＋GPU6粒）を強化、ReticleControllerScript の2Dヒットマーカーを中庸（8F / 半径32〜39px）へ調整（幽霊側への引き継ぎ分離は維持）。あわせて CombatHudScript（HPパネル高 48→58px）と UpgradeHudScript（EXPパネル高 42→52px）でテキスト実高ベースの上段領域と下段バー領域を明確に分離し、文字とゲージの重なりを解消。MSBuild Debug x64 / Release x64 両構成ビルド（0エラー・プロジェクト警告0件）・BOM0・書式規約違反0を確認。
 ================================================================================

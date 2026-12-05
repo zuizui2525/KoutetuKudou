@@ -56,7 +56,7 @@ public:
     void SetRadius(float radius);
 
 private:
-    // メッシュ定数 (マジックナンバー排除)
+    // メッシュ定数
     static constexpr uint32_t kSubdivision = 32;
     static constexpr uint32_t kVertexCount = kSubdivision + 1;
     static constexpr uint32_t kIndexCount = kSubdivision * 3;

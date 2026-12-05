@@ -12,7 +12,7 @@
 #endif
 
 namespace {
-    // 定数定義 (マジックナンバー排除)
+    // スカイドーム描画定数
     constexpr size_t kConstantBufferAlignment = 0xff;
     constexpr UINT kRootParamIndexWVP = 0;
     constexpr UINT kRootParamIndexTexture = 1;

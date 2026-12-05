@@ -73,6 +73,13 @@ public:
 
     /// <summary>指定座標・パラメータでワンショット発生させます。</summary>
     void EmitAt(uint32_t count, const EffectPlayParam& param);
+    /// <summary>現在生存中のパーティクルをすべて即座に消去します。</summary>
+    void ClearParticles();
+
+    /// <summary>
+    /// 全CPUパーティクル共通のカメラ距離フェード（遠距離になるほど闇・霧へ溶け込む減衰）を設定します。
+    /// </summary>
+    static void SetGlobalDistanceFade(float startDist, float endDist, float strength);
 
     /// <summary>エミッターのTransformへの参照を取得します。</summary>
     Transform& GetTransform() { return emitter_.transform; }
@@ -123,4 +130,9 @@ protected:
 
     // ImGuiウィンドウの開閉状態
     bool isWindowOpen_ = false;
+
+    // 全CPUパーティクル共通のカメラ距離フェード設定（Play中ホラー視界連動）
+    static inline float sDistanceFadeStart_ = 11.0f;
+    static inline float sDistanceFadeEnd_ = 34.0f;
+    static inline float sDistanceFadeStrength_ = 0.0f;
 };

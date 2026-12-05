@@ -13,7 +13,7 @@
 #endif
 
 namespace {
-    // インスペクター編集用定数 (マジックナンバー排除)
+    // インスペクター編集用定数
     constexpr float kDragSpeed = 0.05f;
     constexpr float kMinRadius = 0.01f;
     constexpr float kMaxRadius = 500.0f;
@@ -32,6 +32,9 @@ namespace {
     const std::string kGizmoTextureKey = "white";
 
     void SyncGPUForDeletion() {
+        if (GameObject::IsBatchGpuFlushed()) {
+            return;
+        }
         if (auto engine = EngineResource::GetEngine()) {
             if (auto dxCommon = engine->GetDxCommon()) {
                 dxCommon->FlushGPU();

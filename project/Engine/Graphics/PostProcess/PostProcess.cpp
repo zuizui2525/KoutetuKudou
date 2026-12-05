@@ -4,6 +4,7 @@
 #include "Engine/Graphics/PostProcess/GaussianBlurYPass.h"
 #include "Engine/Graphics/PostProcess/GrayscalePass.h"
 #include "Engine/Graphics/PostProcess/SepiaPass.h"
+#include "Engine/Graphics/PostProcess/DepthFogBlurPass.h"
 #include "Engine/Graphics/PostProcess/VignettePass.h"
 #include "Engine/Graphics/PostProcess/BoxFilterPass.h"
 #include "Engine/Graphics/PostProcess/UnderwaterPass.h"
@@ -20,24 +21,25 @@
 #include <format>
 
 namespace {
-    // マジックナンバー排除のためのクリアカラー定数
+    // クリアカラー定数
     const Vector4 kClearColorBlue = { 0.1f, 0.25f, 0.5f, 1.0f }; // 元々の背景色
     const Vector4 kClearColorRed = { 1.0f, 0.0f, 0.0f, 1.0f };
-    const Vector4 kClearColorBlack = { 0.1f, 0.1f, 0.1f, 1.0f };
+    const Vector4 kClearColorBlack = { 0.0f, 0.0f, 0.0f, 1.0f };
 
     // 各パスのインデックス定義
     constexpr size_t kPassIndexCopy = 0;
     constexpr size_t kPassIndexGrayscale = 1;
     constexpr size_t kPassIndexSepia = 2;
-    constexpr size_t kPassIndexVignette = 3;
-    constexpr size_t kPassIndexBoxFilter = 4;
-    constexpr size_t kPassIndexGaussianBlurX = 5;
-    constexpr size_t kPassIndexGaussianBlurY = 6;
-    constexpr size_t kPassIndexUnderwater = 7;
-    constexpr size_t kPassIndexDepthOutline = 8;
-    constexpr size_t kPassIndexRadialBlur = 9;
-    constexpr size_t kPassIndexDissolve = 10;
-    constexpr size_t kPassIndexTVNoise = 11;
+    constexpr size_t kPassIndexDepthFogBlur = 3;
+    constexpr size_t kPassIndexVignette = 4;
+    constexpr size_t kPassIndexBoxFilter = 5;
+    constexpr size_t kPassIndexGaussianBlurX = 6;
+    constexpr size_t kPassIndexGaussianBlurY = 7;
+    constexpr size_t kPassIndexUnderwater = 8;
+    constexpr size_t kPassIndexDepthOutline = 9;
+    constexpr size_t kPassIndexRadialBlur = 10;
+    constexpr size_t kPassIndexDissolve = 11;
+    constexpr size_t kPassIndexTVNoise = 12;
 
     // ビューポート深度定数
     constexpr float kViewportMinDepth = 0.0f;
@@ -68,8 +70,8 @@ void PostProcess::Initialize() {
     renderTexture_ = std::make_unique<RenderTexture>();
     renderTextureTemp_ = std::make_unique<RenderTexture>();
 
-    // 初期化時のクリアカラー（デフォルトは青）
-    const Vector4 kClearColor = kClearColorBlue;
+    // 初期化時のクリアカラー（ゲーム本編・全ホラーシーンの既定に合わせ黒で統一し、起動・遷移時のRT再生成を回避）
+    const Vector4 kClearColor = kClearColorBlack;
 
     // RTVは拡張したヒープのインデックス2および3を使用
     constexpr UINT kRtvIndex = 2;
@@ -120,18 +122,19 @@ void PostProcess::Initialize() {
     );
 
     // 各個別パスの登録と初期化
-    passes_.push_back(std::make_unique<CopyImagePass>());  // 0: Copy
-    passes_.push_back(std::make_unique<GrayscalePass>());  // 1: Grayscale
-    passes_.push_back(std::make_unique<SepiaPass>());      // 2: Sepia
-    passes_.push_back(std::make_unique<VignettePass>());   // 3: Vignette
-    passes_.push_back(std::make_unique<BoxFilterPass>());  // 4: BoxFilter
-    passes_.push_back(std::make_unique<GaussianBlurXPass>()); // 5: GaussianBlurX
-    passes_.push_back(std::make_unique<GaussianBlurYPass>()); // 6: GaussianBlurY
-    passes_.push_back(std::make_unique<UnderwaterPass>()); // 7: Underwater
-    passes_.push_back(std::make_unique<DepthOutlinePass>()); // 8: DepthOutline
-    passes_.push_back(std::make_unique<RadialBlurPass>());  // 9: RadialBlur
-    passes_.push_back(std::make_unique<DissolvePass>());    // 10: Dissolve
-    passes_.push_back(std::make_unique<TVNoisePass>());     // 11: TVNoise
+    passes_.push_back(std::make_unique<CopyImagePass>());      // 0: Copy
+    passes_.push_back(std::make_unique<GrayscalePass>());      // 1: Grayscale
+    passes_.push_back(std::make_unique<SepiaPass>());          // 2: Sepia
+    passes_.push_back(std::make_unique<DepthFogBlurPass>());   // 3: DepthFogBlur（Vignette の直前で遠景霧・ぼかし）
+    passes_.push_back(std::make_unique<VignettePass>());       // 4: Vignette
+    passes_.push_back(std::make_unique<BoxFilterPass>());      // 5: BoxFilter
+    passes_.push_back(std::make_unique<GaussianBlurXPass>());  // 6: GaussianBlurX
+    passes_.push_back(std::make_unique<GaussianBlurYPass>());  // 7: GaussianBlurY
+    passes_.push_back(std::make_unique<UnderwaterPass>());     // 8: Underwater
+    passes_.push_back(std::make_unique<DepthOutlinePass>());   // 9: DepthOutline
+    passes_.push_back(std::make_unique<RadialBlurPass>());     // 10: RadialBlur
+    passes_.push_back(std::make_unique<DissolvePass>());       // 11: Dissolve
+    passes_.push_back(std::make_unique<TVNoisePass>());        // 12: TVNoise
 
     // 全パスの初期化
     for (auto& pass : passes_) {
@@ -444,6 +447,12 @@ void PostProcess::SetClearColorMode(PostClearColorMode mode) {
     Log::Write(std::format(L" ├─ 【クリアカラー変更】 背景のクリアカラーモードを「{}」に変更しました。", modeStr));
 
     if (oldColor.x != newColor.x || oldColor.y != newColor.y || oldColor.z != newColor.z) {
+        // 同一 RTV / SRV ディスクリプタスロットを上書きするため、前フレームの GPU 実行完了を待機する
+        if (Zuizui* engine = EngineResource::GetEngine()) {
+            if (DxCommon* dxCommon = engine->GetDxCommon()) {
+                dxCommon->FlushGPU();
+            }
+        }
         renderTexture_->Recreate(newColor);
         renderTextureTemp_->Recreate(newColor); // 中間テクスチャも再生成して色を一致させる
     }
@@ -466,6 +475,7 @@ void PostProcess::ImGuiControl() {
             drawToggle("ボックスフィルター (BoxFilter)", IsBoxFilterActive(), [this](bool v) { SetBoxFilterActive(v); });
             drawToggle("グレースケール (Grayscale)", IsGrayscaleActive(), [this](bool v) { SetGrayscaleActive(v); });
             drawToggle("セピア (Sepia)", IsSepiaActive(), [this](bool v) { SetSepiaActive(v); });
+            drawToggle("遠景ぼかし＆霧 (DepthFogBlur)", IsDepthFogBlurActive(), [this](bool v) { SetDepthFogBlurActive(v); });
             drawToggle("ビネット (Vignette)", IsVignetteActive(), [this](bool v) { SetVignetteActive(v); });
             drawToggle("ガウスぼかし (GaussianFilter)", IsGaussianBlurActive(), [this](bool v) { SetGaussianBlurActive(v); });
             drawToggle("水中エフェクト (Underwater)", IsUnderwaterActive(), [this](bool v) { SetUnderwaterActive(v); });
@@ -556,6 +566,32 @@ void PostProcess::SetSepiaActive(bool active) {
 
 bool PostProcess::IsSepiaActive() const {
     return IsPassActive(kPassIndexSepia);
+}
+
+void PostProcess::SetDepthFogBlurActive(bool active) {
+    SetPassActive(kPassIndexDepthFogBlur, active, L"遠景ぼかし＆暗闇霧");
+}
+
+bool PostProcess::IsDepthFogBlurActive() const {
+    return IsPassActive(kPassIndexDepthFogBlur);
+}
+
+void PostProcess::SetDepthFogBlurParams(
+    const Vector3& fogColor,
+    float fogDensity,
+    float fogStart,
+    float fogEnd,
+    float blurStart,
+    float blurEnd,
+    float maxBlurRadiusPx,
+    float strength) {
+    if (auto* depthFogBlur = GetPassAs<DepthFogBlurPass>(kPassIndexDepthFogBlur)) {
+        depthFogBlur->SetFogColor(fogColor);
+        depthFogBlur->SetFogDensity(fogDensity);
+        depthFogBlur->SetFogRange(fogStart, fogEnd);
+        depthFogBlur->SetBlurRange(blurStart, blurEnd, maxBlurRadiusPx);
+        depthFogBlur->SetStrength(strength);
+    }
 }
 
 void PostProcess::SetVignetteActive(bool active) {
@@ -660,6 +696,12 @@ float PostProcess::GetGaussianBlurSigma() const {
 }
 
 void PostProcess::Resize(uint32_t width, uint32_t height) {
+    // 同一 RTV / SRV ディスクリプタスロットを再作成するため、事前に GPU 完了を保証する
+    if (Zuizui* engine = EngineResource::GetEngine()) {
+        if (DxCommon* dxCommon = engine->GetDxCommon()) {
+            dxCommon->FlushGPU();
+        }
+    }
     if (renderTexture_) {
         renderTexture_->Resize(width, height);
     }

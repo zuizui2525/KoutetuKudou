@@ -58,7 +58,7 @@ public:
     void SetSize(float width, float height);
 
 private:
-    // メッシュ定数 (マジックナンバー排除)
+    // メッシュ定数
     static constexpr uint32_t kVertexCount = 3;
     static constexpr uint32_t kIndexCount = 3;
     static constexpr float kDefaultWidth = 100.0f;

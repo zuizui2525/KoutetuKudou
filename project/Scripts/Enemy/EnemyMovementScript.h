@@ -139,6 +139,35 @@ private:
         float expectedSpeed,
         float bodyRadius);
 
+    void FinalizeHorizontalMovement(
+        Vector3& inOutPos,
+        const Vector3& prevPos,
+        float expectedSpeed,
+        float bodyRadius,
+        bool applySpeedClamp);
+
+    void UpdateParallelChaser(
+        Vector3& inOutPos,
+        const Vector3& playerPos,
+        float basePitch,
+        float baseYaw,
+        int aiStateValue,
+        float airbornePulseTimer);
+
+    void UpdateFlyBy(Vector3& inOutPos, const Vector3& playerPos, float bodyRadius);
+
+    void UpdateRushSurround(
+        Vector3& inOutPos,
+        const Vector3& playerPos,
+        float basePitch,
+        float baseYaw,
+        int aiStateValue,
+        float airbornePulseTimer);
+
+    void UpdateAmbush(Vector3& inOutPos, const Vector3& playerPos, float bodyRadius);
+    void UpdateHeavyPursuer(Vector3& inOutPos, const Vector3& playerPos, int aiStateValue, float bodyRadius);
+    void UpdateBomber(Vector3& inOutPos, const Vector3& playerPos);
+
 private:
     static constexpr float kPositiveSide = 1.0f;
     static constexpr float kNegativeSide = -1.0f;

@@ -14,7 +14,7 @@
 #endif
 
 namespace {
-    // 定数定義 (マジックナンバー排除)
+    // カメラ編集・表示定数
     constexpr float kDefaultFov = 0.45f;
     constexpr float kDefaultNearZ = 0.1f;
     constexpr float kDefaultFarZ = 1000.0f;
@@ -107,7 +107,7 @@ void CameraComponent::DrawInspector() {
         }
     }
 
-    // 現在アクティブかどうかの表示 (マジックナンバー排除の上品なシアン色バッジ)
+    // 現在アクティブ状態のシアン色バッジ表示
     if (auto cameraMgr = CameraResource::GetCameraManager()) {
         std::string activeCamName = cameraMgr->GetActiveCameraName();
         std::string myName = owner_ ? owner_->GetName() : "";

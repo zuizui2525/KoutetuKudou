@@ -14,7 +14,20 @@ public:
     void Draw(bool* show, const char* windowIdSuffix = nullptr);
 
 private:
-    // 履歴サイズ（マジックナンバー排除）
+    struct FrameSample {
+        float fps = 0.0f;
+        float latencyMs = 0.0f;
+        float memoryMb = 0.0f;
+        float minFps = 0.0f;
+        float maxFps = 0.0f;
+        float midpointFps = 0.0f;
+    };
+
+    FrameSample SampleFrameMetrics();
+    void DrawMetricsSummary(const FrameSample& sample) const;
+    void DrawPerformanceGraph(const FrameSample& sample) const;
+
+    // 履歴サイズ
     static constexpr int kHistorySize = 120;
     static constexpr float kDefaultMaxFps = 75.0f;
     static constexpr float kDefaultMaxMem = 128.0f;
@@ -28,6 +41,8 @@ private:
     // 測定用変数
     float minObservedFps_ = -1.0f;
     float maxObservedFps_ = -1.0f;
+    float cachedMemoryMb_ = 0.0f;
+    float memoryPollTimer_ = 0.0f;
     int frameCount_ = 0;
 
     std::chrono::steady_clock::time_point lastFrameTime_;

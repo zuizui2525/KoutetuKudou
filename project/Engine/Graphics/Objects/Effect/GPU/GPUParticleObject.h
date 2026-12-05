@@ -50,7 +50,7 @@ enum class ParticleBlendMode {
 /// </summary>
 class GPUParticleObject {
 public:
-    // マジックナンバー排除のための定数
+    // GPU パーティクル制御定数
     static constexpr uint32_t kDefaultMaxParticles = 65536; // 標準最大数 (6.5万個)
     static constexpr uint32_t kComputeThreadGroupSize = 256;// CSスレッドグループサイズ (256スレッド/グループ)
     static constexpr uint32_t kQuadVertexCount = 6;         // 四角形ビルボード1枚の頂点数

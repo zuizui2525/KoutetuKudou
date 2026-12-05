@@ -21,7 +21,7 @@ public:
         isSpherical = true;
         isVelocityAligned = true;
 
-        // ドカンと弾けるため大量に放出
+        // 炸裂演出のため多数放出
         emitCountMin = 150;
         emitCountMax = 200;
 

@@ -27,7 +27,7 @@ struct RingSlashEffectSetting : public EffectSetting {
 
         // 三日月型のテクスチャ(slashTex)を使うことで「らせんがん」ではなく「斬撃」になるため、
         // どの角度から出てもカッコいい斬撃として見えます。
-        // Z軸(画面上のナナメ): -π〜πで完全にランダムな角度から斬る！
+        // Z軸（画面内の傾き）: -π〜π の範囲でランダムな角度を設定
         constexpr float kPi = std::numbers::pi_v<float>;
         rotationMin = { 0.2f, -0.2f, -kPi };
         rotationMax = { 0.4f,  0.2f,  kPi };

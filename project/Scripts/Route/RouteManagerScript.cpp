@@ -32,6 +32,7 @@ void RouteManagerScript::SetupArea(int areaIndex) {
 }
 
 void RouteManagerScript::ResetRoute() {
+    routeRevision_++;
     rawPoints_.clear();
     pathPoints_.clear();
     accumDistances_.clear();

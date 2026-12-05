@@ -52,7 +52,7 @@ void DebugCamera::Update(Input* input) {
         SetCursorVisible(false);
 
         if (isFirstOperatingFrame_) {
-            // ★操作開始の最初のフレームはマウスを中央にワープさせるのみで、回転は行わない
+            // 操作開始の初回フレームはマウスを中央へ移動するのみで回転させない
             // これにより、クリック位置と中央位置の差分による急激な視線飛びを完全に防止
             ClientToScreen(hwnd_, &center);
             SetCursorPos(center.x, center.y);

@@ -11,13 +11,14 @@
 /// </summary>
 class TextureManager {
 public:
-    // --- SRVディスクリプタヒープ領域設定 (マジックナンバー排除) ---
+    // --- SRVディスクリプタヒープ領域設定 ---
     // 1. システム予約領域 (スロット 0 〜 9)
     static constexpr uint32_t kReservedPostProcessMainIndex = 1;  // ポストプロセス メインRT
     static constexpr uint32_t kReservedPostProcessTempIndex = 2;  // ポストプロセス 中間RT
-    static constexpr uint32_t kReservedDepthOutlineIndex   = 3;  // 深度バッファ SRV
+    static constexpr uint32_t kReservedDepthOutlineIndex   = 3;  // 深度バッファ SRV（DepthOutlinePass用）
     static constexpr uint32_t kReservedParticleStudioIndex = 4;  // GPUパーティクルスタジオ プレビューRT
     static constexpr uint32_t kReservedMapStudioIndex      = 5;  // 3Dマップスタジオ プレビューRT
+    static constexpr uint32_t kReservedDepthFogBlurIndex   = 6;  // 深度バッファ SRV（DepthFogBlurPass用）
     static constexpr uint32_t kSystemReservedCount         = 10; // 予約枠の総数 (0〜9)
 
     // 2. 動的アロケーション領域 (スロット 10 〜 1899)

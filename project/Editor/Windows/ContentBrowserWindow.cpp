@@ -430,7 +430,7 @@ void ContentBrowserWindow::DrawItemNode(const std::filesystem::directory_entry& 
     // タイル全体をグループ化
     ImGui::BeginGroup();
 
-    // ImageButton の描画（マジックナンバー排除）
+    // ImageButton の描画
     constexpr ImVec4 kBgColor = { 0.15f, 0.15f, 0.18f, 0.6f };
     constexpr ImVec4 kHoverCol = { 0.28f, 0.28f, 0.35f, 0.8f };
     constexpr ImVec4 kActiveCol = { 0.38f, 0.38f, 0.48f, 1.0f };

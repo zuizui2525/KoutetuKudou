@@ -17,6 +17,12 @@ namespace {
     constexpr const char* kCircleTexPath = "resources/Textures/circle.png";
     constexpr const char* kLegacyCircleKey = "circle";
 
+    constexpr const char* kGradationLineTexPath = "resources/Textures/gradationLine.png";
+    constexpr const char* kLegacyGradationLineKey = "gradationLine";
+
+    constexpr const char* kReticleTexPath = "resources/Textures/reticle.png";
+    constexpr const char* kLegacyReticleKey = "reticle";
+
     constexpr const char* kCubeModelPath = "resources/obj/cube/cube.obj";
     constexpr const char* kLegacyCubeKey = "cube";
 
@@ -26,8 +32,22 @@ namespace {
     constexpr const char* kGunModelPath = "resources/obj/gun/gun.obj";
     constexpr const char* kLegacyGunKey = "gun";
 
-    constexpr int kEssentialTextureCount = 3;
-    constexpr int kEssentialModelCount = 3;
+    // ホラー背景・キャラクターテクスチャ（シーン読込時のフレーム落ち・白フォールバック防止のため事前ロード）
+    constexpr const char* kHorrorTexturePaths[] = {
+        "resources/Textures/Horror/horror_building_atlas.png",
+        "resources/Textures/Horror/horror_road_asphalt.png",
+        "resources/Textures/Horror/horror_night_sky.png",
+        "resources/Textures/Horror/horror_gate_atlas.png",
+        "resources/Textures/Horror/horror_enemy_armor.png"
+    };
+
+    constexpr const char* kStartGateModelPath = "resources/obj/horror/gates/start_gate.obj";
+    constexpr const char* kGoalGateModelPath = "resources/obj/horror/gates/goal_gate.obj";
+
+    constexpr int kBaseTextureCount = 5;
+    constexpr int kHorrorTextureCount = static_cast<int>(sizeof(kHorrorTexturePaths) / sizeof(kHorrorTexturePaths[0]));
+    constexpr int kEssentialTextureCount = kBaseTextureCount + kHorrorTextureCount;
+    constexpr int kEssentialModelCount = 5;
 }
 
 void ResourceLoader::LoadAll() {
@@ -57,6 +77,17 @@ void ResourceLoader::LoadTextures() {
 
     texMgr->LoadTexture(kCircleTexPath, kCircleTexPath);
     texMgr->LoadTexture(kLegacyCircleKey, kCircleTexPath);
+
+    // 遷移直後・戦闘開始直後の同期ロードスパイクを防ぐため、常駐エフェクト＆照準テクスチャも事前ロード
+    texMgr->LoadTexture(kGradationLineTexPath, kGradationLineTexPath);
+    texMgr->LoadTexture(kLegacyGradationLineKey, kGradationLineTexPath);
+
+    texMgr->LoadTexture(kReticleTexPath, kReticleTexPath);
+    texMgr->LoadTexture(kLegacyReticleKey, kReticleTexPath);
+
+    for (const char* horrorTexPath : kHorrorTexturePaths) {
+        texMgr->LoadTexture(horrorTexPath, horrorTexPath);
+    }
 }
 
 void ResourceLoader::LoadModels() {
@@ -74,4 +105,8 @@ void ResourceLoader::LoadModels() {
     // プレイヤー手持ち武器（Gun）モデルの事前ロード
     modelMgr->LoadModel(kGunModelPath, kGunModelPath);
     modelMgr->LoadModel(kLegacyGunKey, kGunModelPath);
+
+    // スタート／ゴール 3Dゲートモデルの事前ロード
+    modelMgr->LoadModel(kStartGateModelPath, kStartGateModelPath);
+    modelMgr->LoadModel(kGoalGateModelPath, kGoalGateModelPath);
 }

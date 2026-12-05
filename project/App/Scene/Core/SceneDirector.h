@@ -29,6 +29,11 @@ public:
     void Update();
 
     /// <summary>
+    /// シーン内全 GameObject の更新完了後に、全ディレクタースクリプトの OnLateUpdate を実行します。
+    /// </summary>
+    void LateUpdate();
+
+    /// <summary>
     /// 登録済み全ディレクタースクリプトの3D描画（Draw）を実行します。
     /// </summary>
     void Draw();
@@ -46,7 +51,9 @@ public:
     /// <summary>
     /// ディレクター配下へ管理スクリプトを追加します（更新中は遅延追加キューへ積まれます）。
     /// </summary>
-    void AddScript(std::unique_ptr<ScriptComponent> script);
+    /// <param name="script">追加する管理スクリプト</param>
+    /// <param name="callLifecycle">追加時に即座に Awake / Start を実行するか（シーン初期構築時は false で遅延一括初期化）</param>
+    void AddScript(std::unique_ptr<ScriptComponent> script, bool callLifecycle = true);
 
     /// <summary>
     /// 指定インデックスの管理スクリプトを削除します（更新中は遅延削除キューへ積まれます）。

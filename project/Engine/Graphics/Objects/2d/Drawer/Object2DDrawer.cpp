@@ -4,12 +4,12 @@
 #include "Engine/Graphics/Texture/TextureManager.h"
 
 namespace {
-    // ルートシグネチャのパラメータインデックス (マジックナンバー排除)
+    // ルートシグネチャのパラメータインデックス
     constexpr UINT kRootParamIndexWVP = 0;
     constexpr UINT kRootParamIndexMaterial = 1;
     constexpr UINT kRootParamIndexTexture = 2;
 
-    // 描画関連定数 (マジックナンバー排除)
+    // 描画関連定数
     constexpr UINT kDefaultInstanceCount = 1;
     constexpr UINT kStartIndexLocation = 0;
     constexpr INT kBaseVertexLocation = 0;

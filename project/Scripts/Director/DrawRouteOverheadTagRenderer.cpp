@@ -13,8 +13,10 @@
 #include "Engine/Base/BaseResource.h"
 #include "Engine/Base/WindowApp/WindowApp.h"
 #include "Engine/Component/GameObject.h"
+#include "Engine/Math/Matrix/Matrix.h"
 #include <algorithm>
 #include <cmath>
+#include <limits>
 
 namespace {
     constexpr float kZero = 0.0f;
@@ -27,7 +29,6 @@ namespace {
     // 3D 上空コンパクト IFF 識別タグレイアウト・投影定数
     constexpr float kTagWorldY = 14.5f;
     constexpr float kTagPriorityWorldY = 17.0f;
-    constexpr float kTagHoverLiftY = 1.6f;
     constexpr float kTagFontSize = 11.5f;
     constexpr float kTagIconRadius = 6.2f;
     constexpr float kTagPadX = 7.0f;
@@ -35,6 +36,12 @@ namespace {
     constexpr float kTagIconGap = 5.0f;
     constexpr float kMinTagWidth = 50.0f;
     constexpr float kMinTagHeight = 20.0f;
+    constexpr float kHoverHysteresisPadPx = 6.0f;
+    constexpr float kGroundHoverHysteresisMeters = 0.6f;
+    constexpr float kRayEpsilon = 0.0001f;
+    constexpr float kGroundPlaneY = 0.0f;
+    constexpr float kNdcNearZ = 0.0f;
+    constexpr float kNdcFarZ = 1.0f;
 
     constexpr float kNearClipW = 0.25f;
     constexpr float kMaxDistW = 195.0f;
@@ -42,8 +49,6 @@ namespace {
     constexpr float kFarMinAlpha = 0.68f;
     constexpr float kScreenCullMargin = 90.0f;
     constexpr float kGroundAnchorY = 0.25f;
-    constexpr float kHoverBobAmpY = 0.45f;
-    constexpr float kHoverBobSpeed = 3.2f;
     constexpr float kTagBgAlpha = 236.0f / 255.0f;
     constexpr float kTagHoverBgAlpha = 248.0f / 255.0f;
     constexpr float kTagBorderThickNormal = 1.4f;
@@ -87,6 +92,63 @@ namespace {
         outScreen.x = (ndcX * kHalf + kHalf) * renderWidth;
         outScreen.y = (-ndcY * kHalf + kHalf) * renderHeight;
         return true;
+    }
+
+    // 2D クライアントスクリーン座標から 3D 地面平面（Y = 0）上のワールド座標へ逆投影
+    bool UnprojectScreenToGround(
+        float screenX, float screenY, float renderWidth, float renderHeight,
+        const Matrix4x4& viewProj, Vector3& outGroundPos) {
+        if (renderWidth <= kRayEpsilon || renderHeight <= kRayEpsilon) {
+            return false;
+        }
+        const Matrix4x4 invViewProj = Math::Inverse(viewProj);
+        const float ndcX = (screenX / renderWidth) * kTwo - kOne;
+        const float ndcY = kOne - (screenY / renderHeight) * kTwo;
+
+        auto unprojectPoint = [&](float ndcZ, Vector3& outWorld) -> bool {
+            const float w = ndcX * invViewProj.m[0][3] + ndcY * invViewProj.m[1][3] +
+                            ndcZ * invViewProj.m[2][3] + invViewProj.m[3][3];
+            if (std::abs(w) <= kRayEpsilon) {
+                return false;
+            }
+            const float invW = kOne / w;
+            outWorld.x = (ndcX * invViewProj.m[0][0] + ndcY * invViewProj.m[1][0] +
+                          ndcZ * invViewProj.m[2][0] + invViewProj.m[3][0]) * invW;
+            outWorld.y = (ndcX * invViewProj.m[0][1] + ndcY * invViewProj.m[1][1] +
+                          ndcZ * invViewProj.m[2][1] + invViewProj.m[3][1]) * invW;
+            outWorld.z = (ndcX * invViewProj.m[0][2] + ndcY * invViewProj.m[1][2] +
+                          ndcZ * invViewProj.m[2][2] + invViewProj.m[3][2]) * invW;
+            return true;
+        };
+
+        Vector3 nearWorld{};
+        Vector3 farWorld{};
+        if (!unprojectPoint(kNdcNearZ, nearWorld) || !unprojectPoint(kNdcFarZ, farWorld)) {
+            return false;
+        }
+
+        const float rayDirY = farWorld.y - nearWorld.y;
+        if (std::abs(rayDirY) <= kRayEpsilon) {
+            return false;
+        }
+        const float t = (kGroundPlaneY - nearWorld.y) / rayDirY;
+        if (t <= kZero) {
+            return false;
+        }
+        outGroundPos = {
+            nearWorld.x + (farWorld.x - nearWorld.x) * t,
+            kGroundPlaneY,
+            nearWorld.z + (farWorld.z - nearWorld.z) * t
+        };
+        return true;
+    }
+
+    bool IsPointInsideTag(const DrawRouteProjectedOverheadTag& tag, float mouseX, float mouseY, float padPx) {
+        const float minX = tag.tagCenter.x - tag.tagW * kHalf - padPx;
+        const float maxX = tag.tagCenter.x + tag.tagW * kHalf + padPx;
+        const float minY = tag.tagCenter.y - tag.tagH * kHalf - padPx;
+        const float maxY = tag.tagCenter.y + tag.tagH * kHalf + padPx;
+        return (mouseX >= minX && mouseX <= maxX && mouseY >= minY && mouseY <= maxY);
     }
 }
 
@@ -184,7 +246,7 @@ void DrawRouteOverheadTagRenderer::CollectProjectedTags(
     constexpr float kRenderWidth = static_cast<float>(WindowApp::kClientWidth);
     constexpr float kRenderHeight = static_cast<float>(WindowApp::kClientHeight);
     const Matrix4x4 viewProj = Math::Multiply(camera->GetViewMatrix(), camera->GetProjectionMatrix());
-    const float hoverBobOffsetY = std::sin(pulseAnimTimer * kHoverBobSpeed) * kHoverBobAmpY;
+    (void)pulseAnimTimer;
 
     auto tryPushTag = [&](DrawRouteGimmickKind kind, const Vector3& worldPos,
                           EnemySpawnPointScript* sp, RestraintTrapScript* trap,
@@ -192,11 +254,9 @@ void DrawRouteOverheadTagRenderer::CollectProjectedTags(
         const int slot = static_cast<int>(kind);
         if (slot < 0 || slot >= kKindCount) return;
 
+        // ホバー中にタグ座標を上下へ動かすとカーソルから逃げて別タグと交互ちらつきするため固定高度に保つ
         const bool isPriorityHeight = (kind == DrawRouteGimmickKind::Heavy || kind == DrawRouteGimmickKind::Boss);
-        float tagWorldY = isPriorityHeight ? kTagPriorityWorldY : kTagWorldY;
-        if (isHovered) {
-            tagWorldY += kTagHoverLiftY + hoverBobOffsetY;
-        }
+        const float tagWorldY = isPriorityHeight ? kTagPriorityWorldY : kTagWorldY;
 
         Vector2 topScreen{};
         float topClipW = kZero;
@@ -290,20 +350,78 @@ bool DrawRouteOverheadTagRenderer::HitTest(
     cachedHoveredSpawn_ = currentHoveredSpawn;
     cachedHoveredTrap_ = currentHoveredTrap;
 
-    // 手前に描かれるタグから逆順チェックして最前面タグを正確にヒット
+    // 1. まず手前に描かれるタグから逆順で通常矩形ヒット判定を行う（常に最前面のタグを正確に拾う）
     for (auto it = cachedTags_.rbegin(); it != cachedTags_.rend(); ++it) {
-        const float minX = it->tagCenter.x - it->tagW * kHalf;
-        const float maxX = minX + it->tagW;
-        const float minY = it->tagCenter.y - it->tagH * kHalf;
-        const float maxY = minY + it->tagH;
-        if (targetMouseX >= minX && targetMouseX <= maxX &&
-            targetMouseY >= minY && targetMouseY <= maxY) {
+        if (IsPointInsideTag(*it, targetMouseX, targetMouseY, kZero)) {
             outSpawn = it->spawnPoint;
             outTrap = it->trap;
             return true;
         }
     }
-    return false;
+
+    // 2. 通常矩形から僅かに外れた直後の境界ちらつきを抑えるため、直前ホバー中タグのみヒステリシス判定
+    if (currentHoveredSpawn || currentHoveredTrap) {
+        for (const auto& tag : cachedTags_) {
+            const bool isSameTarget =
+                (currentHoveredSpawn && tag.spawnPoint == currentHoveredSpawn) ||
+                (currentHoveredTrap && tag.trap == currentHoveredTrap);
+            if (isSameTarget && IsPointInsideTag(tag, targetMouseX, targetMouseY, kHoverHysteresisPadPx)) {
+                outSpawn = tag.spawnPoint;
+                outTrap = tag.trap;
+                return true;
+            }
+        }
+    }
+
+    // 3. 上空タグ未ヒット時のフォールバック：3D 地面の敵スポーン円／足止めトラップ円へのレイキャスト判定
+    auto* camMgr = CameraResource::GetCameraManager();
+    BaseCamera* camera = camMgr ? camMgr->GetActiveCamera() : nullptr;
+    if (!camera) {
+        return false;
+    }
+
+    constexpr float kRenderWidth = static_cast<float>(WindowApp::kClientWidth);
+    constexpr float kRenderHeight = static_cast<float>(WindowApp::kClientHeight);
+    const Matrix4x4 viewProj = Math::Multiply(camera->GetViewMatrix(), camera->GetProjectionMatrix());
+    Vector3 groundHit{};
+    if (!UnprojectScreenToGround(targetMouseX, targetMouseY, kRenderWidth, kRenderHeight, viewProj, groundHit)) {
+        return false;
+    }
+
+    float bestDistSq = (std::numeric_limits<float>::max)();
+    if (spawnMgr) {
+        for (auto* sp : spawnMgr->GetCachedSpawnPoints()) {
+            if (!sp || sp->GetTargetArea() != currentArea || !sp->GetOwner()) continue;
+            const Vector3 pos = sp->GetOwner()->GetPosition();
+            const float extraPad = (sp == currentHoveredSpawn) ? kGroundHoverHysteresisMeters : kZero;
+            const float hitRadius = sp->GetEffectiveRadius() + extraPad;
+            const float dx = groundHit.x - pos.x;
+            const float dz = groundHit.z - pos.z;
+            const float distSq = dx * dx + dz * dz;
+            if (distSq <= hitRadius * hitRadius && distSq < bestDistSq) {
+                bestDistSq = distSq;
+                outSpawn = sp;
+                outTrap = nullptr;
+            }
+        }
+    }
+
+    for (auto* trap : RestraintTrapScript::GetActiveTraps()) {
+        if (!trap || trap->GetTargetArea() != currentArea || !trap->GetOwner()) continue;
+        const Vector3 pos = trap->GetOwner()->GetPosition();
+        const float extraPad = (trap == currentHoveredTrap) ? kGroundHoverHysteresisMeters : kZero;
+        const float hitRadius = trap->GetTrapRadius() + extraPad;
+        const float dx = groundHit.x - pos.x;
+        const float dz = groundHit.z - pos.z;
+        const float distSq = dx * dx + dz * dz;
+        if (distSq <= hitRadius * hitRadius && distSq < bestDistSq) {
+            bestDistSq = distSq;
+            outSpawn = nullptr;
+            outTrap = trap;
+        }
+    }
+
+    return (outSpawn != nullptr || outTrap != nullptr);
 }
 
 void DrawRouteOverheadTagRenderer::Render(
@@ -320,22 +438,15 @@ void DrawRouteOverheadTagRenderer::Render(
     const auto& activeRoutePoints = hasReachedGoal ? routeMgr->GetPathPoints() : routeMgr->GetRawPoints();
     const bool hasActiveRoute = (activeRoutePoints.size() >= 2);
 
-    // 同一フレームの HitTest 結果と条件一致していれば再投影をスキップしてキャッシュを再利用
-    const bool canReuseCache = (hasCachedTags_ &&
-                                cachedArea_ == currentArea &&
-                                cachedHasActiveRoute_ == hasActiveRoute &&
-                                cachedHoveredSpawn_ == hoveredSpawn &&
-                                cachedHoveredTrap_ == hoveredTrap);
-    if (!canReuseCache) {
-        CollectProjectedTags(
-            currentArea, spawnMgr, activeRoutePoints, hasActiveRoute,
-            hoveredSpawn, hoveredTrap, pulseAnimTimer, cachedTags_);
-        hasCachedTags_ = true;
-        cachedArea_ = currentArea;
-        cachedHasActiveRoute_ = hasActiveRoute;
-        cachedHoveredSpawn_ = hoveredSpawn;
-        cachedHoveredTrap_ = hoveredTrap;
-    }
+    // 描画時点の確定カメラ行列で常に最新投影し、3D 空間と 2D タグの位置ズレをゼロにする
+    CollectProjectedTags(
+        currentArea, spawnMgr, activeRoutePoints, hasActiveRoute,
+        hoveredSpawn, hoveredTrap, pulseAnimTimer, cachedTags_);
+    hasCachedTags_ = true;
+    cachedArea_ = currentArea;
+    cachedHasActiveRoute_ = hasActiveRoute;
+    cachedHoveredSpawn_ = hoveredSpawn;
+    cachedHoveredTrap_ = hoveredTrap;
 
     if (cachedTags_.empty()) return;
 

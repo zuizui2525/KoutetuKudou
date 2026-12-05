@@ -31,17 +31,17 @@
 #endif
 
 namespace {
-    // インスペクターUI調整用定数 (マジックナンバー排除)
+    // インスペクターUI調整用定数
     constexpr float kDragSpeed = 0.05f;
     constexpr float kMinScale = 0.001f;
     constexpr float kMaxScale = 1000.0f;
     constexpr float kButtonPadding = 5.0f;
 
-    // 2D初期配置用定数 (マジックナンバー排除)
+    // 2D初期配置用定数
     constexpr float kOriginDistanceThreshold = 10.0f;
     constexpr float kDefaultCenterRatio = 0.5f;
 
-    // 3D適正座標判定用定数 (マジックナンバー排除)
+    // 3D適正座標判定用定数
     constexpr float kMax3DReasonableDistance = 50.0f; // これを超えるX/Y座標は2Dスクリーンピクセル座標の残留と判定
 
     // 半透明メッシュ判定閾値 (CubeObjectの Object3D_Alpha 切替閾値と統一)
@@ -65,7 +65,7 @@ namespace {
     char sNewScriptBuffer[kScriptBufferLength] = "";
     bool sOpenNewScriptModal = false;
 
-    // --- AntiGravity風モダンUI インスペクター定数 (マジックナンバー排除) ---
+    // --- モダンUI インスペクター定数 ---
     // カード背景色: ウィンドウ背景(0.06f)よりさらに深く沈み込んだ漆黒ダーク（引き締まった外観）
     constexpr ImVec4 kModernCardBg = { 0.035f, 0.035f, 0.045f, 0.98f };
     // カード外枠ボーダー: 繊細でシャープな1px暗色ボーダー
@@ -78,7 +78,7 @@ namespace {
     constexpr float kCardSpacingY = 8.0f;
     constexpr float kCardExpandX = 3.0f;  // カード枠を左右へダイナミックにワイド化
 
-    // コントロール文字飛び出し防止＆引き延ばし連動用プロポーショナル幅定数 (マジックナンバー排除)
+    // コントロール文字飛び出し防止＆引き延ばし連動用プロポーショナル幅定数
     constexpr float kComponentItemWidthRatio = 0.45f; // 利用可能幅の45%をコントロールに割り当て、55%をラベル領域に確保
     constexpr float kComponentItemMinWidth = 100.0f;  // 最小スライダー幅
     constexpr float kComponentItemMaxWidth = 200.0f;  // 最大スライダー幅（引き延ばした際にラベルスペースが広大に広がる）
@@ -154,7 +154,7 @@ namespace {
                 ofs << "    void OnDestroy() override;\n\n";
                 ofs << "private:\n";
                 ofs << "    // -------------------------------------------------------------\n";
-                ofs << "    // メンバ変数の宣言例 (マジックナンバーを排除し、インスペクターで調整可能に)\n";
+                ofs << "    // メンバ変数の宣言例（定数またはインスペクター調整可能メンバとして管理）\n";
                 ofs << "    // -------------------------------------------------------------\n";
                 ofs << "    float moveSpeed_ = 5.0f;           // 移動速度\n";
                 ofs << "    bool isEnabledFeature_ = true;     // 機能の有効/無効フラグ\n";
@@ -175,7 +175,7 @@ namespace {
                 ofs << "#endif\n\n";
                 ofs << "// =================================================================\n";
                 ofs << "// スクリプト自動登録マクロ（エディタ認識用）\n";
-                ofs << "// ※この記述を残しておくことで、エディタのAdd Componentやコンテンツブラウザから即座に認識されます\n";
+                ofs << "// ※この記述により、エディタの Add Component やコンテンツブラウザから自動認識されます\n";
                 ofs << "// =================================================================\n";
                 ofs << "REGISTER_SCRIPT(" << scriptName << ")\n\n";
                 ofs << "void " << scriptName << "::Awake() {\n";
@@ -455,22 +455,19 @@ void GameObject::Draw2D() {
     }
 }
 
-void GameObject::DrawInspector() {
 #ifdef _USEIMGUI
-    std::string idPrefix = "##" + name_;
-
-    // Transform 操作ヘッダー（AntiGravity風モダン一体化カード）
+void GameObject::DrawTransformInspector(const std::string& idPrefix) {
     ImDrawList* drawList = ImGui::GetWindowDrawList();
     drawList->ChannelsSplit(2);
-    drawList->ChannelsSetCurrent(1); // 前景チャンネル（ヘッダーとコンテンツを描画）
+    drawList->ChannelsSetCurrent(1);
 
-    ImVec2 transformCardStartPos = ImGui::GetCursorScreenPos();
-    float availWidth = ImGui::GetContentRegionAvail().x;
+    const ImVec2 transformCardStartPos = ImGui::GetCursorScreenPos();
+    const float availWidth = ImGui::GetContentRegionAvail().x;
 
     ImGui::PushStyleColor(ImGuiCol_Header, kModernHeaderBg);
     ImGui::PushStyleColor(ImGuiCol_HeaderHovered, kModernHeaderHovered);
     ImGui::PushStyleColor(ImGuiCol_HeaderActive, kModernHeaderActive);
-    bool isTransformOpen = ImGui::CollapsingHeader(("Transform" + idPrefix).c_str(), ImGuiTreeNodeFlags_DefaultOpen);
+    const bool isTransformOpen = ImGui::CollapsingHeader(("Transform" + idPrefix).c_str(), ImGuiTreeNodeFlags_DefaultOpen);
     ImGui::PopStyleColor(3);
 
     if (isTransformOpen) {
@@ -478,7 +475,7 @@ void GameObject::DrawInspector() {
         ImGui::Indent(kCardPaddingX);
 
         ImGui::BeginGroup();
-        float tfItemWidth = std::clamp(availWidth * kTransformItemWidthRatio, kTransformItemMinWidth, kTransformItemMaxWidth);
+        const float tfItemWidth = std::clamp(availWidth * kTransformItemWidthRatio, kTransformItemMinWidth, kTransformItemMaxWidth);
         ImGui::PushItemWidth(tfItemWidth);
 
         if (ImGui::DragFloat3(("Position" + idPrefix).c_str(), &transform_.translate.x, kDragSpeed, 0.0f, 0.0f, "%.2f")) {
@@ -501,32 +498,29 @@ void GameObject::DrawInspector() {
             if (ImGui::IsItemHovered()) {
                 ImGui::SetTooltip("2D画面の中央 (X: 640, Y: 360) に配置します");
             }
-        } else {
-            // 3Dオブジェクト（またはレンダラー未設定時）
-            if (IsPosition2DScale()) {
-                ImGui::Spacing();
-                static constexpr ImVec4 kWarningTextColor = { 1.0f, 0.8f, 0.2f, 1.0f }; // 黄色警告テキスト
-                static constexpr ImVec4 kWarningButtonColor = { 0.8f, 0.45f, 0.1f, 1.0f }; // オレンジ強調ボタン
-                ImGui::PushStyleColor(ImGuiCol_Text, kWarningTextColor);
-                ImGui::TextWrapped("※ 座標が2D画面座標のままの可能性があります (X: %.1f, Y: %.1f)", transform_.translate.x, transform_.translate.y);
-                ImGui::PopStyleColor();
+        } else if (IsPosition2DScale()) {
+            ImGui::Spacing();
+            static constexpr ImVec4 kWarningTextColor = { 1.0f, 0.8f, 0.2f, 1.0f };
+            static constexpr ImVec4 kWarningButtonColor = { 0.8f, 0.45f, 0.1f, 1.0f };
+            ImGui::PushStyleColor(ImGuiCol_Text, kWarningTextColor);
+            ImGui::TextWrapped("※ 座標が2D画面座標のままの可能性があります (X: %.1f, Y: %.1f)", transform_.translate.x, transform_.translate.y);
+            ImGui::PopStyleColor();
 
-                ImGui::PushStyleColor(ImGuiCol_Button, kWarningButtonColor);
-                if (ImGui::Button(("3D原点 (0, 0, 0) にリセット##Reset3D_" + name_).c_str(), ImVec2(-1.0f, 0.0f))) {
-                    Ensure3DPosition(true);
-                }
-                ImGui::PopStyleColor();
-                if (ImGui::IsItemHovered()) {
-                    ImGui::SetTooltip("3D空間の原点 (0, 0, 0) に座標をリセットし、カメラ視界内に戻します");
-                }
-            } else {
-                ImGui::Spacing();
-                if (ImGui::Button(("原点 (0, 0, 0) に配置##Origin3D_" + name_).c_str(), ImVec2(-1.0f, 0.0f))) {
-                    Ensure3DPosition(true);
-                }
-                if (ImGui::IsItemHovered()) {
-                    ImGui::SetTooltip("座標を (0, 0, 0) にリセットします");
-                }
+            ImGui::PushStyleColor(ImGuiCol_Button, kWarningButtonColor);
+            if (ImGui::Button(("3D原点 (0, 0, 0) にリセット##Reset3D_" + name_).c_str(), ImVec2(-1.0f, 0.0f))) {
+                Ensure3DPosition(true);
+            }
+            ImGui::PopStyleColor();
+            if (ImGui::IsItemHovered()) {
+                ImGui::SetTooltip("3D空間の原点 (0, 0, 0) に座標をリセットし、カメラ視界内に戻します");
+            }
+        } else {
+            ImGui::Spacing();
+            if (ImGui::Button(("原点 (0, 0, 0) に配置##Origin3D_" + name_).c_str(), ImVec2(-1.0f, 0.0f))) {
+                Ensure3DPosition(true);
+            }
+            if (ImGui::IsItemHovered()) {
+                ImGui::SetTooltip("座標を (0, 0, 0) にリセットします");
             }
         }
 
@@ -534,11 +528,10 @@ void GameObject::DrawInspector() {
         ImGui::EndGroup();
         ImGui::Unindent(kCardPaddingX);
 
-        ImVec2 cardEndPos = ImGui::GetItemRectMax();
-        ImVec2 rectMin = ImVec2(transformCardStartPos.x - kCardExpandX, transformCardStartPos.y);
-        ImVec2 rectMax = ImVec2(transformCardStartPos.x + availWidth + kCardExpandX, cardEndPos.y + kCardPaddingY * 0.5f);
+        const ImVec2 cardEndPos = ImGui::GetItemRectMax();
+        const ImVec2 rectMin = ImVec2(transformCardStartPos.x - kCardExpandX, transformCardStartPos.y);
+        const ImVec2 rectMax = ImVec2(transformCardStartPos.x + availWidth + kCardExpandX, cardEndPos.y + kCardPaddingY * 0.5f);
 
-        // 背景チャンネルに切り替えて、コントロールの背面に確実に描画（濁り・白浮きの根絶）
         drawList->ChannelsSetCurrent(0);
         drawList->AddRectFilled(rectMin, rectMax, ImGui::ColorConvertFloat4ToU32(kModernCardBg), kModernCardRounding);
         drawList->AddRect(rectMin, rectMax, ImGui::ColorConvertFloat4ToU32(kModernCardBorder), kModernCardRounding);
@@ -554,12 +547,12 @@ void GameObject::DrawInspector() {
     if (isMatrixDirty_) {
         UpdateMatrix();
     }
+}
 
-    ImGui::Separator();
-    ImGui::Spacing();
-
-    // 保持している各コンポーネントの描画
+void GameObject::DrawComponentListInspector() {
+    ImDrawList* drawList = ImGui::GetWindowDrawList();
     int removeIndex = -1;
+
     for (size_t i = 0; i < components_.size(); ++i) {
         auto& comp = components_[i];
         if (!comp) continue;
@@ -567,8 +560,7 @@ void GameObject::DrawInspector() {
         ImGui::PushID(static_cast<int>(i));
 
         auto* scriptComp = dynamic_cast<ScriptComponent*>(comp.get());
-        bool isScript = (scriptComp != nullptr);
-
+        const bool isScript = (scriptComp != nullptr);
         std::string headerName;
         if (isScript) {
             std::string sName = scriptComp->GetScriptName();
@@ -580,22 +572,18 @@ void GameObject::DrawInspector() {
             headerName = comp->GetComponentTypeName();
         }
 
-        // 前景チャンネル（ヘッダーと内部コンテンツ）
         drawList->ChannelsSplit(2);
         drawList->ChannelsSetCurrent(1);
 
-        ImVec2 cardStartPos = ImGui::GetCursorScreenPos();
-        float compAvailWidth = ImGui::GetContentRegionAvail().x;
+        const ImVec2 cardStartPos = ImGui::GetCursorScreenPos();
+        const float compAvailWidth = ImGui::GetContentRegionAvail().x;
 
-        // 一体化ヘッダー背景色（全コンポーネント・スクリプトで統一された落ち着いた超ダーク）
         ImGui::PushStyleColor(ImGuiCol_Header, kModernHeaderBg);
         ImGui::PushStyleColor(ImGuiCol_HeaderHovered, kModernHeaderHovered);
         ImGui::PushStyleColor(ImGuiCol_HeaderActive, kModernHeaderActive);
 
         bool isComponentAlive = true;
-        // ImGui公式のクローズボックス付きCollapsingHeaderを使用
-        bool isHeaderOpen = ImGui::CollapsingHeader(headerName.c_str(), &isComponentAlive, ImGuiTreeNodeFlags_DefaultOpen);
-
+        const bool isHeaderOpen = ImGui::CollapsingHeader(headerName.c_str(), &isComponentAlive, ImGuiTreeNodeFlags_DefaultOpen);
         ImGui::PopStyleColor(3);
 
         if (!isComponentAlive) {
@@ -607,39 +595,36 @@ void GameObject::DrawInspector() {
             ImGui::Indent(kCardPaddingX);
 
             ImGui::BeginGroup();
-
-            // アクティブトグル
             bool active = comp->IsActive();
             if (ImGui::Checkbox("Enabled", &active)) {
                 comp->SetActive(active);
             }
 
-            // コンポーネント独自のインスペクターUI呼び出し（引き延ばしに連動してラベル領域が拡大し文字見切れを完全根絶）
-            float compItemWidth = std::clamp(compAvailWidth * kComponentItemWidthRatio, kComponentItemMinWidth, kComponentItemMaxWidth);
+            const float compItemWidth = std::clamp(
+                compAvailWidth * kComponentItemWidthRatio,
+                kComponentItemMinWidth,
+                kComponentItemMaxWidth);
             ImGui::PushItemWidth(compItemWidth);
             comp->DrawInspector();
             ImGui::PopItemWidth();
 
             ImGui::Spacing();
             ImGui::EndGroup();
-
             ImGui::Unindent(kCardPaddingX);
 
-            // ヘッダー天面（cardStartPos.y）からコンテンツ最下部まで一体のカード枠を描画
-            ImVec2 cardEndPos = ImGui::GetItemRectMax();
-            ImVec2 rectMin = ImVec2(cardStartPos.x - kCardExpandX, cardStartPos.y);
-            ImVec2 rectMax = ImVec2(cardStartPos.x + compAvailWidth + kCardExpandX, cardEndPos.y + kCardPaddingY * 0.5f);
+            const ImVec2 cardEndPos = ImGui::GetItemRectMax();
+            const ImVec2 rectMin = ImVec2(cardStartPos.x - kCardExpandX, cardStartPos.y);
+            const ImVec2 rectMax = ImVec2(cardStartPos.x + compAvailWidth + kCardExpandX, cardEndPos.y + kCardPaddingY * 0.5f);
 
-            // 背景チャンネルに切り替えて、コントロールの背面に確実に描画
             drawList->ChannelsSetCurrent(0);
-
-            float barWidth = isScript ? kScriptAccentBarWidth : kDefaultAccentBarWidth;
-            ImVec4 barCol = isScript ? kScriptAccentBar : kDefaultComponentAccentBar;
+            const float barWidth = isScript ? kScriptAccentBarWidth : kDefaultAccentBarWidth;
+            const ImVec4 barCol = isScript ? kScriptAccentBar : kDefaultComponentAccentBar;
 
             drawList->AddRectFilled(rectMin, rectMax, ImGui::ColorConvertFloat4ToU32(kModernCardBg), kModernCardRounding);
             drawList->AddRect(rectMin, rectMax, ImGui::ColorConvertFloat4ToU32(kModernCardBorder), kModernCardRounding);
-            drawList->AddRectFilled(rectMin, ImVec2(rectMin.x + barWidth, rectMax.y),
-                                    ImGui::ColorConvertFloat4ToU32(barCol), kModernCardRounding, ImDrawFlags_RoundCornersLeft);
+            drawList->AddRectFilled(
+                rectMin, ImVec2(rectMin.x + barWidth, rectMax.y),
+                ImGui::ColorConvertFloat4ToU32(barCol), kModernCardRounding, ImDrawFlags_RoundCornersLeft);
 
             ImGui::Spacing();
         }
@@ -648,210 +633,207 @@ void GameObject::DrawInspector() {
         ImGui::PopID();
     }
 
-    // 削除リクエストがあったコンポーネントを安全に削除
     if (removeIndex >= 0) {
         RemoveComponentByIndex(static_cast<size_t>(removeIndex));
     }
+}
 
-    ImGui::Separator();
-    ImGui::Spacing();
-
-    // [+ Add Component] ボタン (UnityライクなUI)
+void GameObject::DrawAddComponentMenu() {
     constexpr float kAddBtnHeight = 26.0f;
     if (ImGui::Button("+ Add Component", ImVec2(-1.0f, kAddBtnHeight))) {
         ImGui::OpenPopup("AddComponentPopup");
     }
 
-    // スクリプトのドラッグ＆ドロップ受け取り (ContentBrowserからのスクリプトアタッチ)
     if (ImGui::BeginDragDropTarget()) {
         if (const ImGuiPayload* payload = ImGui::AcceptDragDropPayload("CONTENT_BROWSER_SCRIPT")) {
             const char* scriptFilePath = static_cast<const char*>(payload->Data);
-            std::filesystem::path p(scriptFilePath);
-            std::string stemName = p.stem().string(); // "PlayerController.cpp" -> "PlayerController"
+            const std::filesystem::path p(scriptFilePath);
+            const std::string stemName = p.stem().string();
             auto scriptInst = ScriptRegistry::GetInstance().CreateScript(stemName);
             AddComponentInstance(std::move(scriptInst));
         }
         ImGui::EndDragDropTarget();
     }
 
-    // サブメニューが右側（矢印の方向）に展開できるよう、右側余白を確保した座標にポップアップを配置
     constexpr float kPopupWidthEstimate = 200.0f;
     constexpr float kSubmenuWidthEstimate = 240.0f;
     constexpr float kMargin = 10.0f;
     const float totalMenuWidth = kPopupWidthEstimate + kSubmenuWidthEstimate;
 
-    ImVec2 buttonMin = ImGui::GetItemRectMin();
-    ImVec2 buttonMax = ImGui::GetItemRectMax();
-    float displayRight = ImGui::GetIO().DisplaySize.x;
+    const ImVec2 buttonMin = ImGui::GetItemRectMin();
+    const ImVec2 buttonMax = ImGui::GetItemRectMax();
+    const float displayRight = ImGui::GetIO().DisplaySize.x;
     float popupX = buttonMin.x;
-
     if (popupX + totalMenuWidth > displayRight) {
         popupX = (std::max)(kMargin, displayRight - totalMenuWidth - kMargin);
     }
 
     ImGui::SetNextWindowPos(ImVec2(popupX, buttonMax.y));
-    if (ImGui::BeginPopup("AddComponentPopup")) {
-        ImGui::TextDisabled("-- Select Component --");
+    if (!ImGui::BeginPopup("AddComponentPopup")) return;
+
+    ImGui::TextDisabled("-- Select Component --");
+    ImGui::Separator();
+
+    if (ImGui::BeginMenu("Audio")) {
+        if (ImGui::MenuItem("AudioSource (サウンド再生)")) {
+            AddComponent<AudioSourceComponent>();
+        }
+        ImGui::EndMenu();
+    }
+    if (ImGui::BeginMenu("Physics / Collision")) {
+        if (ImGui::MenuItem("BoxCollider (箱型当たり判定)")) {
+            AddComponent<BoxColliderComponent>();
+        }
+        if (ImGui::MenuItem("SphereCollider (球型当たり判定)")) {
+            AddComponent<SphereColliderComponent>();
+        }
+        ImGui::EndMenu();
+    }
+    if (ImGui::BeginMenu("Effects")) {
+        if (ImGui::MenuItem("GPUParticle (GPUパーティクル / エフェクト)")) {
+            AddComponent<GPUParticleComponent>();
+        }
+        ImGui::EndMenu();
+    }
+    if (ImGui::BeginMenu("Rendering")) {
+        const bool has2D = Has2DRenderer();
+        const bool has3D = Has3DRenderer();
+
+        if (ImGui::MenuItem("MeshRenderer (3D形状描画)", nullptr, false, !has2D)) {
+            AddComponent<MeshRendererComponent>();
+        }
+        if (has2D && ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) {
+            ImGui::SetTooltip("2Dレンダラーを保持しているため、3Dレンダラーは追加できません");
+        }
+
+        if (ImGui::MenuItem("TextRenderer3D (3Dテキスト描画)", nullptr, false, !has2D)) {
+            AddComponent<TextRenderer3DComponent>();
+        }
+        if (has2D && ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) {
+            ImGui::SetTooltip("2Dレンダラーを保持しているため、3Dレンダラーは追加できません");
+        }
+
+        if (ImGui::MenuItem("SpriteRenderer (2Dスプライト描画)", nullptr, false, !has3D)) {
+            AddComponent<SpriteRendererComponent>();
+            Ensure2DPosition();
+        }
+        if (has3D && ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) {
+            ImGui::SetTooltip("3Dレンダラーを保持しているため、2Dレンダラーは追加できません");
+        }
+
+        if (ImGui::MenuItem("TextRenderer2D (2Dテキスト描画)", nullptr, false, !has3D)) {
+            AddComponent<TextRenderer2DComponent>();
+            Ensure2DPosition();
+        }
+        if (has3D && ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) {
+            ImGui::SetTooltip("3Dレンダラーを保持しているため、2Dレンダラーは追加できません");
+        }
+
         ImGui::Separator();
-
-        // コンポーネント選択肢
-        if (ImGui::BeginMenu("Audio")) {
-            if (ImGui::MenuItem("AudioSource (サウンド再生)")) {
-                AddComponent<AudioSourceComponent>();
-            }
-            ImGui::EndMenu();
+        if (ImGui::MenuItem("Camera (カメラ)")) {
+            AddComponent<CameraComponent>();
         }
-        if (ImGui::BeginMenu("Physics / Collision")) {
-            if (ImGui::MenuItem("BoxCollider (箱型当たり判定)")) {
-                AddComponent<BoxColliderComponent>();
-            }
-            if (ImGui::MenuItem("SphereCollider (球型当たり判定)")) {
-                AddComponent<SphereColliderComponent>();
-            }
-            ImGui::EndMenu();
+        if (ImGui::MenuItem("Light (光源)")) {
+            AddComponent<LightComponent>();
         }
-        if (ImGui::BeginMenu("Effects")) {
-            if (false) {
-                AddComponent<ParticleEffectComponent>();
-            }
-            if (ImGui::MenuItem("GPUParticle (GPUパーティクル / エフェクト)")) {
-                AddComponent<GPUParticleComponent>();
-            }
-            ImGui::EndMenu();
+        ImGui::EndMenu();
+    }
+    if (ImGui::BeginMenu("Animation / Motion")) {
+        if (ImGui::MenuItem("Rotator (連続回転)")) {
+            AddComponent<RotatorComponent>();
         }
-        if (ImGui::BeginMenu("Rendering")) {
-            const bool has2D = Has2DRenderer();
-            const bool has3D = Has3DRenderer();
-
-            // 3Dレンダラー（2Dレンダラー保持時は排他制御で無効化）
-            if (ImGui::MenuItem("MeshRenderer (3D形状描画)", nullptr, false, !has2D)) {
-                AddComponent<MeshRendererComponent>();
-            }
-            if (has2D && ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) {
-                ImGui::SetTooltip("2Dレンダラーを保持しているため、3Dレンダラーは追加できません");
-            }
-
-            if (ImGui::MenuItem("TextRenderer3D (3Dテキスト描画)", nullptr, false, !has2D)) {
-                AddComponent<TextRenderer3DComponent>();
-            }
-            if (has2D && ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) {
-                ImGui::SetTooltip("2Dレンダラーを保持しているため、3Dレンダラーは追加できません");
-            }
-
-            // 2Dレンダラー（3Dレンダラー保持時は排他制御で無効化）
-            if (ImGui::MenuItem("SpriteRenderer (2Dスプライト描画)", nullptr, false, !has3D)) {
-                AddComponent<SpriteRendererComponent>();
-                Ensure2DPosition();
-            }
-            if (has3D && ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) {
-                ImGui::SetTooltip("3Dレンダラーを保持しているため、2Dレンダラーは追加できません");
-            }
-
-            if (ImGui::MenuItem("TextRenderer2D (2Dテキスト描画)", nullptr, false, !has3D)) {
-                AddComponent<TextRenderer2DComponent>();
-                Ensure2DPosition();
-            }
-            if (has3D && ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) {
-                ImGui::SetTooltip("3Dレンダラーを保持しているため、2Dレンダラーは追加できません");
-            }
-
-            ImGui::Separator();
-
-            if (ImGui::MenuItem("Camera (カメラ)")) {
-                AddComponent<CameraComponent>();
-            }
-            if (ImGui::MenuItem("Light (光源)")) {
-                AddComponent<LightComponent>();
-            }
-            ImGui::EndMenu();
+        if (ImGui::MenuItem("SinOscillator (浮遊・往復運動)")) {
+            AddComponent<SinOscillatorComponent>();
         }
-        if (ImGui::BeginMenu("Animation / Motion")) {
-            if (ImGui::MenuItem("Rotator (連続回転)")) {
-                AddComponent<RotatorComponent>();
-            }
-            if (ImGui::MenuItem("SinOscillator (浮遊・往復運動)")) {
-                AddComponent<SinOscillatorComponent>();
-            }
-            if (ImGui::MenuItem("Blink (点滅・明滅)")) {
-                AddComponent<BlinkComponent>();
-            }
-            if (ImGui::MenuItem("CameraOrbit (カメラ自動旋回)")) {
-                AddComponent<CameraOrbitComponent>();
-            }
-            ImGui::EndMenu();
+        if (ImGui::MenuItem("Blink (点滅・明滅)")) {
+            AddComponent<BlinkComponent>();
         }
-
-        // スクリプト追加メニュー (最下部に配置)
-        ImGui::Separator();
-
-        auto registeredScripts = ScriptRegistry::GetInstance().GetRegisteredScriptNames();
-        if (!registeredScripts.empty()) {
-            if (ImGui::BeginMenu("Scripts (登録済みスクリプト)")) {
-                for (const auto& sName : registeredScripts) {
-                    if (ImGui::MenuItem(sName.c_str())) {
-                        auto scriptInst = ScriptRegistry::GetInstance().CreateScript(sName);
-                        AddComponentInstance(std::move(scriptInst));
-                    }
-                }
-                ImGui::EndMenu();
-            }
+        if (ImGui::MenuItem("CameraOrbit (カメラ自動旋回)")) {
+            AddComponent<CameraOrbitComponent>();
         }
-
-        // Add Component の一番下の [+ New Script...] 項目
-        if (ImGui::MenuItem("+ New Script... (新規スクリプト作成)")) {
-            sOpenNewScriptModal = true;
-            std::memset(sNewScriptBuffer, 0, sizeof(sNewScriptBuffer));
-        }
-
-        ImGui::EndPopup();
+        ImGui::EndMenu();
     }
 
-    // スクリプト名入力モーダルダイアログ
+    ImGui::Separator();
+    const auto registeredScripts = ScriptRegistry::GetInstance().GetRegisteredScriptNames();
+    if (!registeredScripts.empty() && ImGui::BeginMenu("Scripts (登録済みスクリプト)")) {
+        for (const auto& sName : registeredScripts) {
+            if (ImGui::MenuItem(sName.c_str())) {
+                auto scriptInst = ScriptRegistry::GetInstance().CreateScript(sName);
+                AddComponentInstance(std::move(scriptInst));
+            }
+        }
+        ImGui::EndMenu();
+    }
+
+    if (ImGui::MenuItem("+ New Script... (新規スクリプト作成)")) {
+        sOpenNewScriptModal = true;
+        std::memset(sNewScriptBuffer, 0, sizeof(sNewScriptBuffer));
+    }
+
+    ImGui::EndPopup();
+}
+
+void GameObject::DrawNewScriptModal() {
     if (sOpenNewScriptModal) {
         ImGui::OpenPopup("NewScriptModal");
         sOpenNewScriptModal = false;
     }
 
-    if (ImGui::BeginPopupModal("NewScriptModal", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
-        ImGui::Text("新しいスクリプト名を入力してください:");
-        ImGui::Spacing();
+    if (!ImGui::BeginPopupModal("NewScriptModal", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) return;
 
-        constexpr float kInputWidth = 260.0f;
-        constexpr float kModalBtnWidth = 130.0f;
-        constexpr float kModalCancelBtnWidth = 90.0f;
+    ImGui::Text("新しいスクリプト名を入力してください:");
+    ImGui::Spacing();
 
-        ImGui::SetNextItemWidth(kInputWidth);
-        ImGui::InputText("##ScriptNameInput", sNewScriptBuffer, sizeof(sNewScriptBuffer));
+    constexpr float kInputWidth = 260.0f;
+    constexpr float kModalBtnWidth = 130.0f;
+    constexpr float kModalCancelBtnWidth = 90.0f;
 
-        bool hasValidName = (std::strlen(sNewScriptBuffer) > 0);
-        ImGui::Spacing();
+    ImGui::SetNextItemWidth(kInputWidth);
+    ImGui::InputText("##ScriptNameInput", sNewScriptBuffer, sizeof(sNewScriptBuffer));
 
-        if (!hasValidName) {
-            ImGui::BeginDisabled();
-        }
+    const bool hasValidName = (std::strlen(sNewScriptBuffer) > 0);
+    ImGui::Spacing();
 
-        if (ImGui::Button("作成してアタッチ", ImVec2(kModalBtnWidth, 0.0f))) {
-            std::string scriptName = sNewScriptBuffer;
-            // テンプレートファイルを自動生成
-            CreateScriptTemplateFiles(scriptName);
-
-            // スクリプトコンポーネントを即時生成してアタッチ
-            auto scriptInst = ScriptRegistry::GetInstance().CreateScript(scriptName);
-            AddComponentInstance(std::move(scriptInst));
-
-            ImGui::CloseCurrentPopup();
-        }
-
-        if (!hasValidName) {
-            ImGui::EndDisabled();
-        }
-
-        ImGui::SameLine();
-        if (ImGui::Button("キャンセル", ImVec2(kModalCancelBtnWidth, 0.0f))) {
-            ImGui::CloseCurrentPopup();
-        }
-
-        ImGui::EndPopup();
+    if (!hasValidName) {
+        ImGui::BeginDisabled();
     }
+
+    if (ImGui::Button("作成してアタッチ", ImVec2(kModalBtnWidth, 0.0f))) {
+        const std::string scriptName = sNewScriptBuffer;
+        CreateScriptTemplateFiles(scriptName);
+        auto scriptInst = ScriptRegistry::GetInstance().CreateScript(scriptName);
+        AddComponentInstance(std::move(scriptInst));
+        ImGui::CloseCurrentPopup();
+    }
+
+    if (!hasValidName) {
+        ImGui::EndDisabled();
+    }
+
+    ImGui::SameLine();
+    if (ImGui::Button("キャンセル", ImVec2(kModalCancelBtnWidth, 0.0f))) {
+        ImGui::CloseCurrentPopup();
+    }
+
+    ImGui::EndPopup();
+}
+#endif
+
+void GameObject::DrawInspector() {
+#ifdef _USEIMGUI
+    const std::string idPrefix = "##" + name_;
+    DrawTransformInspector(idPrefix);
+
+    ImGui::Separator();
+    ImGui::Spacing();
+
+    DrawComponentListInspector();
+
+    ImGui::Separator();
+    ImGui::Spacing();
+
+    DrawAddComponentMenu();
+    DrawNewScriptModal();
 #endif
 }

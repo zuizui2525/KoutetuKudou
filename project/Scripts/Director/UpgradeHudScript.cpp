@@ -40,47 +40,46 @@ namespace {
     constexpr float kAnimStep = 1.0f / 60.0f;
     constexpr float kInvalidMouseCoord = -1.0f;
     constexpr int kLeftMouseButton = 0;
+    constexpr int kTextAlignLeft = 0;
     constexpr int kTextAlignCenter = 1;
-    constexpr int kMinVisibleBuffSlots = 4;
 
     // SE・フラッシュ演出定数
     constexpr float kLevelUpSeVolume = 0.72f;
     constexpr float kConfirmFlashAlpha = 0.28f;
     constexpr float kConfirmSeVolume = 0.70f;
 
-    // 共通カラー定数
-    constexpr Vector4 kDxPanelBgColor = { 14.0f / 255.0f, 18.0f / 255.0f, 28.0f / 255.0f, 230.0f / 255.0f };
-    constexpr Vector4 kDxPanelBorderColor = { 35.0f / 255.0f, 170.0f / 255.0f, 245.0f / 255.0f, 220.0f / 255.0f };
-    constexpr Vector4 kDxTextColor = { 220.0f / 255.0f, 240.0f / 255.0f, 255.0f / 255.0f, 1.0f };
-    constexpr Vector4 kDxSubTextColor = { 140.0f / 255.0f, 170.0f / 255.0f, 195.0f / 255.0f, 1.0f };
+    // 共通カラー定数（CombatHudScript と統一した暗闇背景向け高コントラスト配色）
+    constexpr Vector4 kDxPanelBgColor = { 10.0f / 255.0f, 15.0f / 255.0f, 24.0f / 255.0f, 224.0f / 255.0f };
+    constexpr Vector4 kDxPanelBorderColor = { 55.0f / 255.0f, 185.0f / 255.0f, 245.0f / 255.0f, 210.0f / 255.0f };
+    constexpr Vector4 kDxTextColor = { 235.0f / 255.0f, 246.0f / 255.0f, 255.0f / 255.0f, 1.0f };
+    constexpr Vector4 kDxSubTextColor = { 160.0f / 255.0f, 192.0f / 255.0f, 218.0f / 255.0f, 1.0f };
     constexpr Vector4 kPureWhite = { 1.0f, 1.0f, 1.0f, 1.0f };
     constexpr Vector4 kHighlightWhite = { 1.0f, 1.0f, 1.0f, 0.95f };
     constexpr Vector4 kDarkInkColor = { 0.04f, 0.06f, 0.10f, 1.0f };
 
-    // EXPバー＆バフスロット用定数
-    constexpr Vector4 kExpTrackColor = { 10.0f / 255.0f, 16.0f / 255.0f, 26.0f / 255.0f, 0.90f };
-    constexpr Vector4 kExpFillCyan = { 0.22f, 0.92f, 1.00f, 0.96f };
-    constexpr Vector4 kExpFillGold = { 1.00f, 0.85f, 0.22f, 1.00f };
-    constexpr Vector4 kExpBottomLineColor = { 0.25f, 0.82f, 1.0f, 0.55f };
+    // EXPバー＆バフスロット＆右上ステータス用定数
+    constexpr Vector4 kExpTrackColor = { 8.0f / 255.0f, 12.0f / 255.0f, 18.0f / 255.0f, 0.92f };
+    constexpr Vector4 kExpFillCyan = { 0.28f, 0.90f, 1.00f, 0.96f };
+    constexpr Vector4 kExpFillGold = { 1.00f, 0.85f, 0.24f, 1.00f };
+    constexpr Vector4 kExpPanelBorderCyan = { 55.0f / 255.0f, 185.0f / 255.0f, 245.0f / 255.0f, 210.0f / 255.0f };
     constexpr Vector4 kLvGoldBorder = { 1.00f, 0.82f, 0.24f, 0.95f };
-    constexpr Vector4 kSlotEmptyBg = { 12.0f / 255.0f, 16.0f / 255.0f, 24.0f / 255.0f, 0.50f };
-    constexpr Vector4 kSlotEmptyEdge = { 55.0f / 255.0f, 75.0f / 255.0f, 100.0f / 255.0f, 0.42f };
-    constexpr Vector4 kSlotOwnedBg = { 14.0f / 255.0f, 20.0f / 255.0f, 34.0f / 255.0f, 0.90f };
+    constexpr Vector4 kSoulHighlightColor = { 0.42f, 0.96f, 1.00f, 1.0f };
+    constexpr Vector4 kSlotOwnedBg = { 12.0f / 255.0f, 18.0f / 255.0f, 30.0f / 255.0f, 0.90f };
     constexpr Vector4 kSlotLvNormalColor = { 0.94f, 0.98f, 1.0f, 1.0f };
     constexpr float kExpGoldThresholdRatio = 0.85f;
     constexpr float kExpFillMinPixelWidth = 1.0f;
-    constexpr float kMiniExpFillMinPixelWidth = 0.5f;
-    constexpr float kExpBottomLineThickness = 1.5f;
-    constexpr float kLvBadgeBorderThickness = 2.0f;
+    constexpr float kExpPanelBorderThickness = 1.5f;
     constexpr float kStatsBorderThickness = 1.5f;
     constexpr float kBuffSlotBorderThickness = 1.5f;
-    constexpr float kLvFontSize = 12.5f;
-    constexpr float kLvTextBottomMargin = 2.0f;
+    constexpr float kExpTextAreaTopPad = 3.0f;
+    constexpr float kExpTextToBarGap = 2.0f;
+    constexpr float kLvFontSize = 12.0f;
+    constexpr float kExpValueFontSize = 11.5f;
     constexpr float kSlotIconSize = 24.0f;
-    constexpr float kSlotIconCenterOffsetY = 16.0f;
-    constexpr float kSlotLvFontSize = 8.5f;
+    constexpr float kSlotIconCenterOffsetY = 17.0f;
+    constexpr float kSlotLvFontSize = 9.0f;
     constexpr float kSlotLvBottomPad = 2.0f;
-    constexpr float kStatsFontSize = 12.0f;
+    constexpr float kStatsSoulFontSize = 13.5f;
 
     // 3択カード選択画面用定数
     constexpr Vector4 kDimColor = { 0.02f, 0.04f, 0.08f, 0.78f };
@@ -126,7 +125,6 @@ namespace {
     // テキストバッファ長
     constexpr int kSmallBufSize = 32;
     constexpr int kMediumBufSize = 64;
-    constexpr int kStatsBufSize = 96;
     constexpr int kPopupBufSize = 128;
 
     constexpr const char* kUiFontName = "Yu Gothic UI";
@@ -143,9 +141,11 @@ UpgradeHudScript::~UpgradeHudScript() {
     if (sInstance_ == this) {
         sInstance_ = nullptr;
     }
-    if (auto engine = EngineResource::GetEngine()) {
-        if (auto dxCommon = engine->GetDxCommon()) {
-            dxCommon->FlushGPU();
+    if (!GameObject::IsBatchGpuFlushed()) {
+        if (auto engine = EngineResource::GetEngine()) {
+            if (auto dxCommon = engine->GetDxCommon()) {
+                dxCommon->FlushGPU();
+            }
         }
     }
 }
@@ -368,21 +368,19 @@ void UpgradeHudScript::OnInspectorGUI() {
 void UpgradeHudScript::Init2DObjects() {
     if (is2DInitialized_) return;
 
+    expPanelBgSprite_ = Hud2DUtils::CreateSprite();
     expBarBgSprite_ = Hud2DUtils::CreateSprite();
     expBarFillSprite_ = Hud2DUtils::CreateSprite();
-    expBarBottomLine_ = Hud2DUtils::CreateLine(kExpBottomLineThickness);
-
-    lvBadgeBgSprite_ = Hud2DUtils::CreateSprite();
-    lvExpBarBgSprite_ = Hud2DUtils::CreateSprite();
-    lvExpBarFillSprite_ = Hud2DUtils::CreateSprite();
-    lvBadgeTextObj_ = Hud2DUtils::CreateText();
-    lvBadgeTextGen_ = std::make_unique<TextTextureGenerator>();
+    expLvTextObj_ = Hud2DUtils::CreateText();
+    expLvTextGen_ = std::make_unique<TextTextureGenerator>();
+    expValueTextObj_ = Hud2DUtils::CreateText();
+    expValueTextGen_ = std::make_unique<TextTextureGenerator>();
 
     statsPanelBgSprite_ = Hud2DUtils::CreateSprite();
-    statsPanelTextObj_ = Hud2DUtils::CreateText();
-    statsPanelTextGen_ = std::make_unique<TextTextureGenerator>();
+    statsSoulTextObj_ = Hud2DUtils::CreateText();
+    statsSoulTextGen_ = std::make_unique<TextTextureGenerator>();
 
-    Hud2DUtils::InitBorders(lvBadgeBorders_, kLvBadgeBorderThickness);
+    Hud2DUtils::InitBorders(expPanelBorders_, kExpPanelBorderThickness);
     Hud2DUtils::InitBorders(statsPanelBorders_, kStatsBorderThickness);
     Hud2DUtils::InitBorders(levelUpHeaderBorders_, kHeaderBorderThickness);
 
@@ -616,9 +614,10 @@ void UpgradeHudScript::RenderExpAndBuffBarDirectX() {
     if (!playerUpgradeScript_) return;
 
     constexpr float kRenderWidth = static_cast<float>(WindowApp::kClientWidth);
+    constexpr float kRenderHeight = static_cast<float>(WindowApp::kClientHeight);
 
-    int curExp = playerUpgradeScript_->GetCurrentExp();
-    int nextExp = playerUpgradeScript_->GetExpToNextLevel();
+    const int curExp = playerUpgradeScript_->GetCurrentExp();
+    const int nextExp = playerUpgradeScript_->GetExpToNextLevel();
     float expRatio = (nextExp > 0)
         ? std::clamp(static_cast<float>(curExp) / static_cast<float>(nextExp), kZero, kOne)
         : kZero;
@@ -626,123 +625,126 @@ void UpgradeHudScript::RenderExpAndBuffBarDirectX() {
         expRatio = kOne;
     }
 
-    RenderTopExpBarDirectX(kRenderWidth, expRatio);
-    RenderLvBadgeDirectX(expRatio);
+    RenderBottomExpPanelDirectX(kRenderHeight, expRatio);
     RenderOwnedBuffSlotsDirectX();
     RenderStatsSummaryDirectX(kRenderWidth);
 }
 
-void UpgradeHudScript::RenderTopExpBarDirectX(float renderWidth, float expRatio) {
-    Hud2DUtils::DrawSprite(expBarBgSprite_.get(), kZero, kZero, renderWidth, kTopExpBarHeight, kExpTrackColor);
+void UpgradeHudScript::RenderBottomExpPanelDirectX(float renderHeight, float expRatio) {
+    const float panelX = CombatHudScript::kHudStatusMarginLeft;
+    const float panelW = CombatHudScript::kHudStatusPanelWidth;
+    const float panelH = CombatHudScript::kHudExpPanelHeight;
+    const float panelY = renderHeight - CombatHudScript::kHudStatusMarginBottom - panelH;
+    const bool isNearLevelUp = (expRatio >= kExpGoldThresholdRatio || isChoosing_);
 
-    float fillW = renderWidth * expRatio;
-    if (fillW > kExpFillMinPixelWidth) {
-        Vector4 barColor = (expRatio >= kExpGoldThresholdRatio || isChoosing_) ? kExpFillGold : kExpFillCyan;
-        Hud2DUtils::DrawSprite(expBarFillSprite_.get(), kZero, kZero, fillW, kTopExpBarHeight, barColor);
-    }
+    Hud2DUtils::DrawSprite(expPanelBgSprite_.get(), panelX, panelY, panelW, panelH, kDxPanelBgColor);
+    Hud2DUtils::DrawBorders(
+        expPanelBorders_, panelX, panelY, panelW, panelH,
+        isNearLevelUp ? kLvGoldBorder : kExpPanelBorderCyan);
 
-    if (expBarBottomLine_) {
-        expBarBottomLine_->SetPoints({ kZero, kTopExpBarHeight }, { renderWidth, kTopExpBarHeight });
-        expBarBottomLine_->GetMaterialData()->color = kExpBottomLineColor;
-        expBarBottomLine_->Update();
-        expBarBottomLine_->Draw(kWhiteTextureName, true);
-    }
-}
+    // 上段テキスト領域と下段 EXP バー領域を明確に分離して重なりを防止
+    const float barX = panelX + kExpPanelPadX;
+    const float barFullW = panelW - kExpPanelPadX * kDouble;
+    const float barY = panelY + panelH - kExpPanelBarBottomPad - kExpPanelBarHeight;
+    const float textAreaY = panelY + kExpTextAreaTopPad;
+    const float textAreaH = barY - textAreaY - kExpTextToBarGap;
 
-void UpgradeHudScript::RenderLvBadgeDirectX(float expRatio) {
-    Hud2DUtils::DrawSprite(lvBadgeBgSprite_.get(), kLvBadgeX, kLvBadgeY, kLvBadgeWidth, kLvBadgeHeight, kDxPanelBgColor);
-    Hud2DUtils::DrawBorders(lvBadgeBorders_, kLvBadgeX, kLvBadgeY, kLvBadgeWidth, kLvBadgeHeight, kLvGoldBorder);
-
+    // 上段左: LV 表示（ゴールド強調）
     char lvBuf[kSmallBufSize];
     snprintf(lvBuf, sizeof(lvBuf), "LV.%d", playerUpgradeScript_->GetPlayerLevel());
-    float textAreaH = kLvBadgeHeight - kLvBadgeGaugeHeight - kLvBadgeGaugeBottomPad - kLvTextBottomMargin;
-    Hud2DUtils::DrawTextCentered(
-        lvBadgeTextObj_.get(), lvBadgeTextGen_.get(), lvBuf, kUiFontName, kLvFontSize,
-        kLvBadgeX, kLvBadgeY, kLvBadgeWidth, textAreaH, kExpFillGold);
+    expLvTextGen_->Generate(lvBuf, kUiFontName, kLvFontSize, kTextAlignLeft, true, false, false);
+    const float lvW = static_cast<float>(expLvTextGen_->GetWidth());
+    const float lvH = static_cast<float>(expLvTextGen_->GetHeight());
+    expLvTextObj_->SetSize(lvW, lvH);
+    expLvTextObj_->SetPosition({ barX, textAreaY + (textAreaH - lvH) * kHalf, kZero });
+    expLvTextObj_->SetColor(kExpFillGold);
+    expLvTextObj_->Update();
+    expLvTextObj_->Draw(expLvTextGen_->GetGpuHandle(), true);
 
-    float miniBarX = kLvBadgeX + kLvBadgeGaugePadX;
-    float miniBarY = kLvBadgeY + kLvBadgeHeight - kLvBadgeGaugeBottomPad - kLvBadgeGaugeHeight;
-    float miniBarFullW = kLvBadgeWidth - kLvBadgeGaugePadX * kDouble;
-    Hud2DUtils::DrawSprite(lvExpBarBgSprite_.get(), miniBarX, miniBarY, miniBarFullW, kLvBadgeGaugeHeight, kExpTrackColor);
+    // 上段右: 経験値数値（現在 / 次レベル必要数）
+    char expBuf[kSmallBufSize];
+    if (isChoosing_) {
+        snprintf(expBuf, sizeof(expBuf), "LEVEL UP!!");
+    } else {
+        snprintf(expBuf, sizeof(expBuf), "EXP  %d / %d",
+            playerUpgradeScript_->GetCurrentExp(), playerUpgradeScript_->GetExpToNextLevel());
+    }
+    expValueTextGen_->Generate(expBuf, kUiFontName, kExpValueFontSize, kTextAlignLeft, true, false, false);
+    const float expValW = static_cast<float>(expValueTextGen_->GetWidth());
+    const float expValH = static_cast<float>(expValueTextGen_->GetHeight());
+    expValueTextObj_->SetSize(expValW, expValH);
+    expValueTextObj_->SetPosition({ barX + barFullW - expValW, textAreaY + (textAreaH - expValH) * kHalf, kZero });
+    expValueTextObj_->SetColor(isNearLevelUp ? kExpFillGold : kDxTextColor);
+    expValueTextObj_->Update();
+    expValueTextObj_->Draw(expValueTextGen_->GetGpuHandle(), true);
 
-    float miniBarFillW = miniBarFullW * expRatio;
-    if (miniBarFillW > kMiniExpFillMinPixelWidth) {
-        Vector4 miniFillColor = (expRatio >= kExpGoldThresholdRatio || isChoosing_) ? kExpFillGold : kExpFillCyan;
-        Hud2DUtils::DrawSprite(lvExpBarFillSprite_.get(), miniBarX, miniBarY, miniBarFillW, kLvBadgeGaugeHeight, miniFillColor);
+    // 下段: EXP 進捗バー
+    Hud2DUtils::DrawSprite(expBarBgSprite_.get(), barX, barY, barFullW, kExpPanelBarHeight, kExpTrackColor);
+    const float fillW = barFullW * expRatio;
+    if (fillW > kExpFillMinPixelWidth) {
+        Hud2DUtils::DrawSprite(
+            expBarFillSprite_.get(), barX, barY, fillW, kExpPanelBarHeight,
+            isNearLevelUp ? kExpFillGold : kExpFillCyan);
     }
 }
 
 void UpgradeHudScript::RenderOwnedBuffSlotsDirectX() {
     const auto& ownedOrder = playerUpgradeScript_->GetOwnedUpgradeOrder();
-    int ownedCount = static_cast<int>(ownedOrder.size());
-    int displaySlots = (std::min)(kMaxBuffIconSlots, (std::max)(kMinVisibleBuffSlots, ownedCount));
+    const int ownedCount = (std::min)(kMaxBuffIconSlots, static_cast<int>(ownedOrder.size()));
+    // 未獲得の空スロットは描画せず、獲得した強化のみ左上にコンパクト表示して視界を広く保つ
+    if (ownedCount <= 0) {
+        return;
+    }
 
-    for (int s = 0; s < displaySlots; ++s) {
-        float slotX = kBuffBarStartX + static_cast<float>(s) * (kBuffSlotWidth + kBuffSlotGap);
-        float slotY = kLvBadgeY;
-        bool hasBuff = (s < ownedCount);
+    for (int s = 0; s < ownedCount; ++s) {
+        const float slotX = kBuffBarStartX + static_cast<float>(s) * (kBuffSlotWidth + kBuffSlotGap);
+        const float slotY = kBuffBarY;
+        const auto info = playerUpgradeScript_->GetUpgradeCardInfo(ownedOrder[s]);
 
-        Vector4 bgCol = kSlotEmptyBg;
-        Vector4 edgeCol = kSlotEmptyEdge;
-        PlayerUpgradeScript::UpgradeCardInfo info{};
+        Hud2DUtils::DrawSprite(buffSlotBgSprites_[s].get(), slotX, slotY, kBuffSlotWidth, kBuffSlotHeight, kSlotOwnedBg);
+        Hud2DUtils::DrawBorders(buffSlotBorders_[s], slotX, slotY, kBuffSlotWidth, kBuffSlotHeight, info.themeColor);
 
-        if (hasBuff) {
-            info = playerUpgradeScript_->GetUpgradeCardInfo(ownedOrder[s]);
-            bgCol = kSlotOwnedBg;
-            edgeCol = info.themeColor;
+        const float iconCenterX = slotX + kBuffSlotWidth * kHalf;
+        const float iconCenterY = slotY + kSlotIconCenterOffsetY;
+        DrawUpgradeIconDirectX(static_cast<int>(info.type), iconCenterX, iconCenterY, kSlotIconSize, info.themeColor);
+
+        char slotLvBuf[kSmallBufSize];
+        const bool isMax = (info.currentLevel >= info.maxLevel);
+        if (isMax) {
+            snprintf(slotLvBuf, sizeof(slotLvBuf), "MAX");
+        } else {
+            snprintf(slotLvBuf, sizeof(slotLvBuf), "Lv%d", info.currentLevel);
         }
-
-        Hud2DUtils::DrawSprite(buffSlotBgSprites_[s].get(), slotX, slotY, kBuffSlotWidth, kBuffSlotHeight, bgCol);
-        Hud2DUtils::DrawBorders(buffSlotBorders_[s], slotX, slotY, kBuffSlotWidth, kBuffSlotHeight, edgeCol);
-
-        if (hasBuff) {
-            float iconCenterX = slotX + kBuffSlotWidth * kHalf;
-            float iconCenterY = slotY + kSlotIconCenterOffsetY;
-            DrawUpgradeIconDirectX(static_cast<int>(info.type), iconCenterX, iconCenterY, kSlotIconSize, info.themeColor);
-
-            char slotLvBuf[kSmallBufSize];
-            bool isMax = (info.currentLevel >= info.maxLevel);
-            if (isMax) {
-                snprintf(slotLvBuf, sizeof(slotLvBuf), "MAX");
-            } else {
-                snprintf(slotLvBuf, sizeof(slotLvBuf), "Lv%d", info.currentLevel);
-            }
-            if (buffSlotLvTextGens_[s] && buffSlotLvTextObjs_[s]) {
-                buffSlotLvTextGens_[s]->Generate(slotLvBuf, kMonoFontName, kSlotLvFontSize, kTextAlignCenter, true, false, false);
-                float tw = static_cast<float>(buffSlotLvTextGens_[s]->GetWidth());
-                float th = static_cast<float>(buffSlotLvTextGens_[s]->GetHeight());
-                buffSlotLvTextObjs_[s]->SetSize(tw, th);
-                buffSlotLvTextObjs_[s]->SetPosition({
-                    slotX + (kBuffSlotWidth - tw) * kHalf,
-                    slotY + kBuffSlotHeight - th - kSlotLvBottomPad,
-                    kZero
-                });
-                buffSlotLvTextObjs_[s]->SetColor(isMax ? kExpFillGold : kSlotLvNormalColor);
-                buffSlotLvTextObjs_[s]->Update();
-                buffSlotLvTextObjs_[s]->Draw(buffSlotLvTextGens_[s]->GetGpuHandle(), true);
-            }
+        if (buffSlotLvTextGens_[s] && buffSlotLvTextObjs_[s]) {
+            buffSlotLvTextGens_[s]->Generate(slotLvBuf, kMonoFontName, kSlotLvFontSize, kTextAlignCenter, true, false, false);
+            const float tw = static_cast<float>(buffSlotLvTextGens_[s]->GetWidth());
+            const float th = static_cast<float>(buffSlotLvTextGens_[s]->GetHeight());
+            buffSlotLvTextObjs_[s]->SetSize(tw, th);
+            buffSlotLvTextObjs_[s]->SetPosition({
+                slotX + (kBuffSlotWidth - tw) * kHalf,
+                slotY + kBuffSlotHeight - th - kSlotLvBottomPad,
+                kZero
+            });
+            buffSlotLvTextObjs_[s]->SetColor(isMax ? kExpFillGold : kSlotLvNormalColor);
+            buffSlotLvTextObjs_[s]->Update();
+            buffSlotLvTextObjs_[s]->Draw(buffSlotLvTextGens_[s]->GetGpuHandle(), true);
         }
     }
 }
 
 void UpgradeHudScript::RenderStatsSummaryDirectX(float renderWidth) {
-    float statsX = renderWidth - kStatsPanelMarginRight - kStatsPanelWidth;
-    float statsY = kLvBadgeY;
+    const float statsX = renderWidth - kStatsPanelMarginRight - kStatsPanelWidth;
+    const float statsY = kStatsPanelY;
 
     Hud2DUtils::DrawSprite(statsPanelBgSprite_.get(), statsX, statsY, kStatsPanelWidth, kStatsPanelHeight, kDxPanelBgColor);
     Hud2DUtils::DrawBorders(statsPanelBorders_, statsX, statsY, kStatsPanelWidth, kStatsPanelHeight, kDxPanelBorderColor);
 
-    char statsBuf[kStatsBufSize];
-    int absorbedCount = playerGhostVacuumScript_ ? playerGhostVacuumScript_->GetAbsorbedGhostCount() : 0;
-    snprintf(statsBuf, sizeof(statsBuf), "SOULS:%d | DMG:%d  x%d  PRC:%d",
-        absorbedCount,
-        playerUpgradeScript_->GetBulletDamage(),
-        playerUpgradeScript_->GetMultiShotCount(),
-        playerUpgradeScript_->GetBulletPierceCount());
-
+    const int absorbedCount = playerGhostVacuumScript_ ? playerGhostVacuumScript_->GetAbsorbedGhostCount() : 0;
+    char soulBuf[kMediumBufSize];
+    snprintf(soulBuf, sizeof(soulBuf), "霊魂吸収: %d 体", absorbedCount);
     Hud2DUtils::DrawTextCentered(
-        statsPanelTextObj_.get(), statsPanelTextGen_.get(), statsBuf, kMonoFontName, kStatsFontSize,
-        statsX, statsY, kStatsPanelWidth, kStatsPanelHeight, kDxTextColor);
+        statsSoulTextObj_.get(), statsSoulTextGen_.get(), soulBuf, kUiFontName, kStatsSoulFontSize,
+        statsX, statsY, kStatsPanelWidth, kStatsPanelHeight, kSoulHighlightColor);
 }
 
 void UpgradeHudScript::RenderLevelUpChoiceDirectX() {

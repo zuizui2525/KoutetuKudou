@@ -12,7 +12,7 @@
 #endif
 
 namespace {
-    // マジックナンバー排除のための定数定義
+    // フィルタパラメータ定数
     constexpr int32_t kDefaultKernelRadius = 1; // デフォルトは 3x3 (k=1)
     constexpr int32_t kMinKernelRadius = 1;
     constexpr int32_t kMaxKernelRadius = 5;     // 5x5 (k=2) やそれ以上の上限

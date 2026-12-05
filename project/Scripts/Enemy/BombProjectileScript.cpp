@@ -365,7 +365,7 @@ void BombProjectileScript::ApplyInterceptBlast(const Vector3& blastPos) {
     auto* scene = dynamic_cast<GenericScene*>(SceneManager::GetInstance()->GetCurrentScene());
     if (!scene) return;
 
-    // 空中迎撃成功：自機は無傷！爆風範囲内の全生存敵へ大ダメージ65＆強制2秒ダウン！
+    // 空中迎撃成功: 自機は無傷で、爆風範囲内の全生存敵へ大ダメージ 65 および強制 2 秒ダウンを適用
     ReticleControllerScript::TriggerHitMarker(true);
 
     const float blastRadiusSq = blastRadius_ * blastRadius_;

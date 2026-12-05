@@ -9,7 +9,9 @@
 #include "Engine/Graphics/Objects/3d/Object3D.h"
 #include "Engine/Graphics/Objects/3d/Drawer/Object3DDrawer.h"
 #include "Engine/Graphics/Objects/Camera/Base/BaseCamera.h"
+#include "Engine/Graphics/Texture/TextureManager.h"
 #include "Engine/Math/Matrix/Matrix.h"
+#include "Scripts/Stage/MapBatchMesh.h"
 #include <cmath>
 #include <cstring>
 #include <vector>
@@ -150,43 +152,6 @@ namespace {
                 { center.x - hx, center.y - hy, center.z - hz },
                 { center.x + hx, center.y - hy, center.z + hz },
                 { center.x + hx, center.y - hy, center.z - hz }, { kZero, -kOne, kZero });
-    }
-
-    // ビル専用直方体 (底面 -Y を除外して床面とのZ-fightingを防止)
-    void AddBuildingBox(std::vector<VertexData>& vertices, const Vector3& center, const Vector3& size) {
-        const float hx = size.x * kHalf;
-        const float hy = size.y * kHalf;
-        const float hz = size.z * kHalf;
-
-        auto addFace = [&](const Vector3& p0, const Vector3& p1, const Vector3& p2, const Vector3& p3, const Vector3& norm) {
-            VertexData v0{ { p0.x, p0.y, p0.z, kOne }, { kZero, kZero }, norm };
-            VertexData v1{ { p1.x, p1.y, p1.z, kOne }, { kZero, kOne  }, norm };
-            VertexData v2{ { p2.x, p2.y, p2.z, kOne }, { kOne,  kZero }, norm };
-            VertexData v3{ { p3.x, p3.y, p3.z, kOne }, { kOne,  kOne  }, norm };
-            vertices.push_back(v0); vertices.push_back(v1); vertices.push_back(v2);
-            vertices.push_back(v2); vertices.push_back(v1); vertices.push_back(v3);
-        };
-
-        addFace({ center.x - hx, center.y - hy, center.z - hz },
-                { center.x - hx, center.y + hy, center.z - hz },
-                { center.x + hx, center.y - hy, center.z - hz },
-                { center.x + hx, center.y + hy, center.z - hz }, { kZero, kZero, -kOne });
-        addFace({ center.x + hx, center.y - hy, center.z + hz },
-                { center.x + hx, center.y + hy, center.z + hz },
-                { center.x - hx, center.y - hy, center.z + hz },
-                { center.x - hx, center.y + hy, center.z + hz }, { kZero, kZero, kOne });
-        addFace({ center.x - hx, center.y - hy, center.z + hz },
-                { center.x - hx, center.y + hy, center.z + hz },
-                { center.x - hx, center.y - hy, center.z - hz },
-                { center.x - hx, center.y + hy, center.z - hz }, { -kOne, kZero, kZero });
-        addFace({ center.x + hx, center.y - hy, center.z - hz },
-                { center.x + hx, center.y + hy, center.z - hz },
-                { center.x + hx, center.y - hy, center.z + hz },
-                { center.x + hx, center.y + hy, center.z + hz }, { kOne, kZero, kZero });
-        addFace({ center.x - hx, center.y + hy, center.z - hz },
-                { center.x - hx, center.y + hy, center.z + hz },
-                { center.x + hx, center.y + hy, center.z - hz },
-                { center.x + hx, center.y + hy, center.z + hz }, { kZero, kOne, kZero });
     }
 
     void UploadVertexBuffer(
@@ -413,6 +378,9 @@ bool MapStudioPreviewRenderer::Initialize(const MapGrid& initialGrid) {
     previewGroundBase_     = CreateStudioCube(kUnlitLightingMode);
     previewStageGround_    = CreateStudioCube(kUnlitLightingMode);
     previewBuildingCube_   = CreateStudioCube(kHalfLambertLightingMode);
+    if (previewBuildingCube_) {
+        previewBuildingCube_->SetShininess(kZero);
+    }
     previewHoverCube_      = CreateStudioCube(kUnlitLightingMode);
     gridBatchObject_       = CreateStudioCube(kUnlitLightingMode);
     majorGridBatchObject_  = CreateStudioCube(kUnlitLightingMode);
@@ -502,24 +470,8 @@ void MapStudioPreviewRenderer::RebuildBuildingMesh(const MapGrid& mapGrid) {
     ID3D12Device* device = engine->GetDevice();
     if (!device) return;
 
-    const float tileSize    = mapGrid.tileSize;
-    const float buildingH   = mapGrid.buildingHeight;
-    const float totalWidth  = static_cast<float>(mapGrid.width)  * tileSize;
-    const float totalHeight = static_cast<float>(mapGrid.height) * tileSize;
-    const float startX = -totalWidth  * kHalf;
-    const float startZ = -totalHeight * kHalf;
-
     std::vector<VertexData> buildingVertices;
-    for (int z = 0; z < mapGrid.height; ++z) {
-        for (int x = 0; x < mapGrid.width; ++x) {
-            if (mapGrid.GetTile(x, z) != kTileBuilding) continue;
-
-            const float posX = startX + (static_cast<float>(x) + kHalf) * tileSize;
-            const float posZ = startZ + (static_cast<float>(z) + kHalf) * tileSize;
-            const float posY = buildingH * kHalf;
-            AddBuildingBox(buildingVertices, { posX, posY, posZ }, { tileSize, buildingH, tileSize });
-        }
-    }
+    MapBatchMesh::BuildBuildingVertices(mapGrid, buildingVertices);
 
     UploadVertexBuffer(device, buildingVertices, buildingVbResource_, buildingVbView_, buildingVertexCount_);
     isBuildingMeshDirty_ = false;
@@ -670,7 +622,7 @@ void MapStudioPreviewRenderer::Render(ID3D12GraphicsCommandList* cmdList, const 
     // (C) グリッド線・境界枠・START/GOALライン・四隅ポスト・ホバー枠
     RenderGridAndBorders(cmdList, ctx);
 
-    // (D) 配置済みビルの3Dバッチ描画
+    // (D) 配置済みビルの3Dバッチ描画（本番と同一の廃墟ビル4種＋外壁テクスチャを使用）
     auto* drawer = Object3DDrawer::GetInstance();
     if (ctx.showBuildings && drawer && previewBuildingCube_ && buildingVertexCount_ > 0) {
         previewBuildingCube_->SetPosition(kZeroVec3);
@@ -678,7 +630,15 @@ void MapStudioPreviewRenderer::Render(ID3D12GraphicsCommandList* cmdList, const 
         previewBuildingCube_->SetRotate(kZeroVec3);
         previewBuildingCube_->GetMaterialData()->color = mapGrid.buildingColor;
         previewBuildingCube_->Update();
-        drawer->Draw(previewBuildingCube_.get(), buildingVbView_, buildingVertexCount_, kWhiteTexKey, "", kObject3DPsoKey);
+
+        std::string buildingTexKey = kWhiteTexKey;
+        if (auto* texMgr = TextureResource::GetTextureManager()) {
+            const std::string resolvedKey = texMgr->LoadTextureByPath(MapBatchMesh::GetBuildingTexturePath());
+            if (!resolvedKey.empty()) {
+                buildingTexKey = resolvedKey;
+            }
+        }
+        drawer->Draw(previewBuildingCube_.get(), buildingVbView_, buildingVertexCount_, buildingTexKey, "", kObject3DPsoKey);
     }
 
     // (D2) 配置済みギミック（敵スポーン円・拘束トラップ檻・選択ハイライト・ホバーゴースト）

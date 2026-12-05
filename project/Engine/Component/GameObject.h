@@ -250,6 +250,13 @@ public:
     static bool IsBatchGpuFlushed();
 
 private:
+#ifdef _USEIMGUI
+    void DrawTransformInspector(const std::string& idPrefix);
+    void DrawComponentListInspector();
+    void DrawAddComponentMenu();
+    void DrawNewScriptModal();
+#endif
+
     std::string uuid_{};
     bool isTransient_ = false;
     Transform transform_{ {1.0f, 1.0f, 1.0f}, {0.0f, 0.0f, 0.0f}, {0.0f, 0.0f, 0.0f} };

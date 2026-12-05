@@ -41,7 +41,7 @@ void CameraManager::Initialize() {
     // --- 2. GPU転送用リソースの作成 ---
     // CameraForGPU構造体のサイズでバッファを確保
     resource_ = DxUtils::CreateBufferResource(engine->GetDevice(), sizeof(CameraForGPU));
-    // 常時マッピングしておく
+    // 定数バッファを常時マッピングして保持
     resource_->Map(0, nullptr, reinterpret_cast<void**>(&data_));
 
     Log::Write(L" ├─ 【カメラ用バッファ初期化】 GPU転送用カメラ定数バッファの確保・マッピングに成功しました。");

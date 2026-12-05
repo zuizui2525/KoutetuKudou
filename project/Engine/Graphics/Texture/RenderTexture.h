@@ -11,7 +11,7 @@
 class RenderTexture {
 public:
     RenderTexture() = default;
-    ~RenderTexture() = default;
+    ~RenderTexture();
 
     /// <summary>レンダーテクスチャリソースおよび RTV / SRV を初期化します。</summary>
     void Initialize(

@@ -8,7 +8,7 @@
 #include <format>
 
 namespace {
-    // デフォルト白テクスチャパス定数（マジックストリング排除）
+    // デフォルト白テクスチャパス定数
     constexpr const char* kDefaultWhiteTexturePath = "resources/Textures/white.png";
 }
 

@@ -2,13 +2,16 @@
 #include "ImguiManager.h"
 #include "Editor/Core/DebugEditor.h"
 
-Zuizui* Zuizui::instance = nullptr;
+std::unique_ptr<Zuizui> Zuizui::sInstance_ = nullptr;
+
+Zuizui::Zuizui(PrivateTag) {}
+Zuizui::~Zuizui() = default;
 
 Zuizui* Zuizui::GetInstance() {
-    if (!instance) {
-        instance = new Zuizui();
+    if (!sInstance_) {
+        sInstance_ = std::make_unique<Zuizui>(PrivateTag{});
     }
-    return instance;
+    return sInstance_.get();
 }
 
 void Zuizui::Initialize(const wchar_t* title, const int32_t width, const int32_t height) {
@@ -75,11 +78,16 @@ void Zuizui::Finalize() {
         dxCommon->FlushGPU();
     }
 
-    // 明示的に開放 (COM オブジェクトをすべて先に破棄する)
-    delete instance;
-    instance = nullptr;
+    // COM オブジェクトを CoUninitialize より前に確定順序で解放する
+#ifdef _USEIMGUI
+    imGui.reset();
+#endif
+    psoManager.reset();
+    dxCommon.reset();
+    window.reset();
+    sInstance_.reset();
 
-    // COMの終了処理 (すべての COM オブジェクト破棄後に呼ぶ)
+    // COM の終了処理 (すべての COM オブジェクト破棄後に実行)
     CoUninitialize();
 
     Log::Write(L"========================================= [エンジン終了処理完了] =========================================");
@@ -110,5 +118,5 @@ void Zuizui::EndFrame() {
     dxCommon->DrawImGui();
 #endif
     dxCommon->EndFrame();
-    dxCommon->FrameEnd(60);
+    dxCommon->FrameEnd(kTargetFps);
 }

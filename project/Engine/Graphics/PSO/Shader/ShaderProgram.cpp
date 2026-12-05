@@ -1,13 +1,25 @@
 #include "Engine/Graphics/PSO/Shader/ShaderProgram.h"
 #include "Engine/Graphics/PSO/Shader/ShaderCompiler.h"
-#include <iostream>
+#include "Engine/Base/Log/Log.h"
+#include <sstream>
+
+namespace {
+    void FlushCompileLog(const std::ostringstream& oss) {
+        const std::string logStr = oss.str();
+        if (!logStr.empty()) {
+            Log::Write(logStr);
+        }
+    }
+}
 
 bool ShaderProgram::CompileVS(
     const std::wstring& filepath,
     IDxcUtils* utils,
     IDxcCompiler3* compiler,
     IDxcIncludeHandler* includeHandler) {
-    vs_ = ShaderCompiler::Compile(std::cout, filepath, L"vs_6_0", utils, compiler, includeHandler);
+    std::ostringstream oss;
+    vs_ = ShaderCompiler::Compile(oss, filepath, L"vs_6_0", utils, compiler, includeHandler);
+    FlushCompileLog(oss);
     return (vs_ != nullptr);
 }
 
@@ -16,7 +28,9 @@ bool ShaderProgram::CompilePS(
     IDxcUtils* utils,
     IDxcCompiler3* compiler,
     IDxcIncludeHandler* includeHandler) {
-    ps_ = ShaderCompiler::Compile(std::cout, filepath, L"ps_6_0", utils, compiler, includeHandler);
+    std::ostringstream oss;
+    ps_ = ShaderCompiler::Compile(oss, filepath, L"ps_6_0", utils, compiler, includeHandler);
+    FlushCompileLog(oss);
     return (ps_ != nullptr);
 }
 
@@ -25,7 +39,9 @@ bool ShaderProgram::CompileCS(
     IDxcUtils* utils,
     IDxcCompiler3* compiler,
     IDxcIncludeHandler* includeHandler) {
-    cs_ = ShaderCompiler::Compile(std::cout, filepath, L"cs_6_0", utils, compiler, includeHandler);
+    std::ostringstream oss;
+    cs_ = ShaderCompiler::Compile(oss, filepath, L"cs_6_0", utils, compiler, includeHandler);
+    FlushCompileLog(oss);
     return (cs_ != nullptr);
 }
 

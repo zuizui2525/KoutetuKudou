@@ -53,8 +53,7 @@ public:
     void InvalidateFrameCache();
 
     /// <summary>
-    /// 3D 上空 IFF タグを投影・深度ソートし、マウス座標と最前面タグのヒット判定を行います。
-    /// 投影結果はフレームキャッシュへ保存され、同フレームの描画で再利用されます。
+    /// 3D 上空 IFF タグおよび 3D 地面円盤に対するマウスホバー判定を行います。
     /// </summary>
     bool HitTest(
         int currentArea,
@@ -69,7 +68,7 @@ public:
         RestraintTrapScript*& outTrap);
 
     /// <summary>
-    /// 現在エリアの全 3D 上空 IFF 識別タグを DirectX 2D で描画します（キャッシュ有効時は再投影を省略）。
+    /// 現在エリアの全 3D 上空 IFF 識別タグを最新カメラ行列で投影し DirectX 2D で描画します。
     /// </summary>
     void Render(
         DrawRouteSymbolRenderer& symbolRenderer,

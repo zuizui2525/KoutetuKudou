@@ -1,10 +1,13 @@
 #pragma once
 #include "Scripts/Stage/MapData.h"
 #include "Engine/Math/MathStructs.h"
+#include "Engine/Graphics/RenderStructs.h"
 #include <d3d12.h>
 #include <wrl/client.h>
 #include <cstdint>
 #include <memory>
+#include <string>
+#include <vector>
 
 class CubeObject;
 
@@ -26,7 +29,7 @@ public:
     void EnsureInitialized();
 
     /// <summary>
-    /// MapGrid のビル配置から5面ボックス頂点を結合し、GPU頂点バッファへアップロードします。
+    /// MapGrid のビル配置から廃墟ビル4種テンプレートを座標ハッシュで割り当てて結合し、GPU頂点バッファへアップロードします。
     /// </summary>
     void Rebuild(const MapGrid& grid);
 
@@ -44,6 +47,16 @@ public:
     /// 静的バッチ結合済みの総頂点数を取得します。
     /// </summary>
     uint32_t GetVertexCount() const { return vertexCount_; }
+
+    /// <summary>
+    /// MapGrid のビル配置から廃墟ビル 4 種を座標ハッシュでベイクした頂点列を構築します（MapStudio 等と共有）。
+    /// </summary>
+    static void BuildBuildingVertices(const MapGrid& grid, std::vector<VertexData>& outVertices);
+
+    /// <summary>
+    /// 廃墟ビル共通外壁テクスチャのパスを取得します。
+    /// </summary>
+    static const std::string& GetBuildingTexturePath();
 
 private:
     Microsoft::WRL::ComPtr<ID3D12Resource> vbResource_;

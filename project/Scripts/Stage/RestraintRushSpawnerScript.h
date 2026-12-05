@@ -86,7 +86,6 @@ private:
     static constexpr float kRushBuildingSafeMargin = 1.6f;
     static constexpr float kRushLosCheckRadius = 0.4f;
     static constexpr int kRushLosSampleSteps = 6;
-    static constexpr uint32_t kRushSpawnSparkCount = 35;
 
     bool triggerRushOnActivate_ = true;
     int rushEnemyCount_ = kDefaultRushEnemyCount;

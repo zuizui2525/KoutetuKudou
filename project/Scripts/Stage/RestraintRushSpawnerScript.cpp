@@ -6,6 +6,7 @@
 #include "Engine/Component/GameObject.h"
 #include "Engine/Component/ScriptRegistry.h"
 #include "Engine/Graphics/Objects/Effect/Manager/EffectManager.h"
+#include "Engine/Graphics/Objects/Effect/Settings/TacticalParticleEffectSettings.h"
 #include <algorithm>
 #include <cmath>
 #include <numbers>
@@ -24,6 +25,12 @@ namespace {
     constexpr float kDegToRad = std::numbers::pi_v<float> / 180.0f;
     constexpr float kDirEpsilon = 0.0001f;
     const std::string kRushEnemyPrefabName = "Enemy";
+
+    // ラッシュ敵転送出現 足元限定リング定数（視界を遮らない地面リングのみ）
+    constexpr float kRushRingElevation = 0.08f;
+    constexpr float kRushRingRadius = 2.2f;
+    constexpr float kRushUnitDepth = 1.0f;
+    constexpr Vector4 kRushSpawnRingColor = { 1.0f, 0.20f, 0.55f, 0.80f };
 
     // 360度包囲配列（前方右→前方左→背後右死角→側方左死角→正面奥→右真横→左真横→真後ろ）
     constexpr float kRushRelativeAnglesDeg[] = {
@@ -174,7 +181,13 @@ void RestraintRushSpawnerScript::SpawnSingleRushEnemy(int waveIndex, GameObject*
     }
 
     if (auto* effectMgr = EffectManager::GetInstance()) {
-        effectMgr->PlayGPUEffect(spawnPos, kRushSpawnSparkCount);
+        if (auto* ringPool = effectMgr->GetEffect(ZoneBurstRingEffectSetting::kEffectName)) {
+            EffectPlayParam ringParam;
+            ringParam.position = { spawnPos.x, kRushRingElevation, spawnPos.z };
+            ringParam.scale = { kRushRingRadius, kRushRingRadius, kRushUnitDepth };
+            ringParam.colorOverride = kRushSpawnRingColor;
+            ringPool->EmitAt(1, ringParam);
+        }
     }
 }
 

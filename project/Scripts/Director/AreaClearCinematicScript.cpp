@@ -49,9 +49,11 @@ AreaClearCinematicScript::~AreaClearCinematicScript() {
     if (sInstance_ == this) {
         sInstance_ = nullptr;
     }
-    if (auto engine = EngineResource::GetEngine()) {
-        if (auto dxCommon = engine->GetDxCommon()) {
-            dxCommon->FlushGPU();
+    if (!GameObject::IsBatchGpuFlushed()) {
+        if (auto engine = EngineResource::GetEngine()) {
+            if (auto dxCommon = engine->GetDxCommon()) {
+                dxCommon->FlushGPU();
+            }
         }
     }
     blackFadeSprite_.reset();

@@ -1,6 +1,7 @@
 #include "App/App.h"
 #include "Editor/Core/DebugEditor.h"
 #include "App/Scene/Core/SceneManager.h"
+#include "App/Scene/Core/SceneTransitionManager.h"
 #include "App/Scene/Core/SceneFactory.h"
 #include "App/Load/ResourceLoader.h"
 #include "Engine/Debug/SceneHierarchy.h"
@@ -19,9 +20,26 @@
 #include "Editor/Viewport/GameViewWindow.h"
 #include "Engine/Audio/Audio.h"
 #include "Scripts/Director/GamePhaseControllerScript.h"
-#include <psapi.h> // メモリ取得用（追加）
+#include <chrono>
+#include <format>
+#include <psapi.h>
 
-#pragma comment(lib, "psapi.lib") // 追加
+#pragma comment(lib, "psapi.lib")
+
+namespace {
+    constexpr float kGameAspectWidth = 16.0f;
+    constexpr float kGameAspectHeight = 9.0f;
+    constexpr float kGameAspectRatio = kGameAspectWidth / kGameAspectHeight;
+    constexpr float kSplitRightRatio = 0.7f;
+    constexpr float kOrthoNearZ = 0.0f;
+    constexpr float kOrthoFarZ = 100.0f;
+    constexpr float kMinDeltaTimeSec = 0.0001f;
+    constexpr float kMaxDeltaTimeSec = 1.0f;
+    constexpr float kBytesPerMegabyte = 1024.0f * 1024.0f;
+    constexpr float kMemoryPollIntervalSec = 0.5f;
+    constexpr float kSpikeFpsThreshold = 30.0f;
+    constexpr float kSpikeWarningCooldownMax = 5.0f;
+}
 
 void App::Initialize() {
     // システム
@@ -84,156 +102,110 @@ void App::Initialize() {
         : L" ├─ 【単体テスト失敗】 SceneSerializer のテストに失敗しました。");
 }
 
-void App::Run() {
-    // メインループの最先頭でフレームタイマーの測定を開始（計測漏れを防止）
-    engine_->GetDxCommon()->FrameStart();
-
-    // 現在のウィンドウの実際のクライアント領域サイズを取得し、サイズ変更を検知
+void App::HandleWindowResize() {
     HWND hwnd = engine_->GetWindow()->GetHWND();
     RECT clientRect{};
     GetClientRect(hwnd, &clientRect);
-    int32_t currentWidth = clientRect.right - clientRect.left;
-    int32_t currentHeight = clientRect.bottom - clientRect.top;
+    const int32_t currentWidth = clientRect.right - clientRect.left;
+    const int32_t currentHeight = clientRect.bottom - clientRect.top;
 
-    static int32_t lastWidth = currentWidth;
-    static int32_t lastHeight = currentHeight;
-
-    if (currentWidth > 0 && currentHeight > 0 &&
-        (currentWidth != lastWidth || currentHeight != lastHeight)) {
-
-        // 1. スワップチェーンのみリサイズ（レンダーテクスチャおよび深度バッファは基準解像度1280x720固定）
-        engine_->GetDxCommon()->ResizeSwapChain(currentWidth, currentHeight);
-
-        // 2. カメラのプロジェクションアスペクト比はゲーム基準の 16:9 に固定（歪み防止）
-        constexpr float kGameAspectWidth = 16.0f;
-        constexpr float kGameAspectHeight = 9.0f;
-        constexpr float kGameAspectRatio = kGameAspectWidth / kGameAspectHeight;
-        cameraMgr_->UpdateAllProjection(kGameAspectRatio);
-
-        // 3. "Zoom" カメラ（右画面70%表示）が存在する場合、分割比率（0.7）を反映したアスペクト比を再設定
-        constexpr float kSplitRightRatio = 0.7f;
-        if (auto* zoomCam = cameraMgr_->GetCamera(CameraManager::kZoomCameraName)) {
-            zoomCam->UpdateProjection(kGameAspectRatio * kSplitRightRatio);
-        }
-
-        // 4. 2Dプロジェクション行列も基準解像度 (1280x720) に完全固定（ゲーム制作者がUI座標を意識せず開発可能）
-        cameraMgr_->SetProjectionMatrix2D(Math::MakeOrthographicMatrix(
-            0.0f, 0.0f,
-            static_cast<float>(WindowApp::kClientWidth),
-            static_cast<float>(WindowApp::kClientHeight),
-            0.0f, 100.0f
-        ));
-
-        lastWidth = currentWidth;
-        lastHeight = currentHeight;
+    if (!hasRecordedClientSize_) {
+        lastClientWidth_ = currentWidth;
+        lastClientHeight_ = currentHeight;
+        hasRecordedClientSize_ = true;
+        return;
     }
 
-    // FPSおよび物理メモリの計測
-    static auto lastTime = std::chrono::steady_clock::now();
-    auto currentTime = std::chrono::steady_clock::now();
-    float deltaTime = std::chrono::duration<float>(currentTime - lastTime).count();
-    lastTime = currentTime;
+    if (currentWidth <= 0 || currentHeight <= 0) return;
+    if (currentWidth == lastClientWidth_ && currentHeight == lastClientHeight_) return;
 
-    if (deltaTime < 0.0001f) { deltaTime = 0.0001f; }
-    if (deltaTime > 1.0f) { deltaTime = 1.0f; }
-    float currentFps = 1.0f / deltaTime;
+    // 1. スワップチェーンのみリサイズ（レンダーテクスチャおよび深度バッファは基準解像度 1280x720 固定）
+    engine_->GetDxCommon()->ResizeSwapChain(currentWidth, currentHeight);
 
-    static float cachedMem = 0.0f;
-    static float memTimer = 0.0f;
-    memTimer -= deltaTime;
-    if (memTimer <= 0.0f || cachedMem == 0.0f) {
-        PROCESS_MEMORY_COUNTERS pmc;
+    // 2. カメラのプロジェクションアスペクト比はゲーム基準の 16:9 に固定
+    cameraMgr_->UpdateAllProjection(kGameAspectRatio);
+
+    // 3. "Zoom" カメラ（右画面 70% 表示）が存在する場合、分割比率を反映したアスペクト比を再設定
+    if (auto* zoomCam = cameraMgr_->GetCamera(CameraManager::kZoomCameraName)) {
+        zoomCam->UpdateProjection(kGameAspectRatio * kSplitRightRatio);
+    }
+
+    // 4. 2D プロジェクション行列も基準解像度 (1280x720) に固定
+    cameraMgr_->SetProjectionMatrix2D(Math::MakeOrthographicMatrix(
+        0.0f, 0.0f,
+        static_cast<float>(WindowApp::kClientWidth),
+        static_cast<float>(WindowApp::kClientHeight),
+        kOrthoNearZ, kOrthoFarZ
+    ));
+
+    lastClientWidth_ = currentWidth;
+    lastClientHeight_ = currentHeight;
+}
+
+float App::UpdatePerformanceMetrics() {
+    static auto sLastTime = std::chrono::steady_clock::now();
+    const auto currentTime = std::chrono::steady_clock::now();
+    float deltaTime = std::chrono::duration<float>(currentTime - sLastTime).count();
+    sLastTime = currentTime;
+
+    if (deltaTime < kMinDeltaTimeSec) {
+        deltaTime = kMinDeltaTimeSec;
+    }
+    if (deltaTime > kMaxDeltaTimeSec) {
+        deltaTime = kMaxDeltaTimeSec;
+    }
+    const float currentFps = 1.0f / deltaTime;
+
+    memoryPollTimer_ -= deltaTime;
+    if (memoryPollTimer_ <= 0.0f || cachedMemoryMb_ == 0.0f) {
+        PROCESS_MEMORY_COUNTERS pmc{};
         if (GetProcessMemoryInfo(GetCurrentProcess(), &pmc, sizeof(pmc))) {
-            cachedMem = static_cast<float>(pmc.WorkingSetSize) / (1024.0f * 1024.0f);
+            cachedMemoryMb_ = static_cast<float>(pmc.WorkingSetSize) / kBytesPerMegabyte;
         }
-        memTimer = 0.5f; // 0.5秒ごとに更新
+        memoryPollTimer_ = kMemoryPollIntervalSec;
     }
-    float currentMem = cachedMem;
 
-    // 高負荷（スパイク）警告ログの出力処理（マジックナンバー排除）
-    static float spikeWarningCooldown = 0.0f;
-    if (spikeWarningCooldown > 0.0f) {
-        spikeWarningCooldown -= deltaTime;
+    if (spikeWarningCooldown_ > 0.0f) {
+        spikeWarningCooldown_ -= deltaTime;
     }
-    constexpr float kSpikeFpsThreshold = 30.0f;
-    constexpr float kSpikeWarningCooldownMax = 5.0f; // クールタイムは5秒間
 
 #ifdef _USEIMGUI
-    if (currentFps < kSpikeFpsThreshold && spikeWarningCooldown <= 0.0f) {
+    if (currentFps < kSpikeFpsThreshold && spikeWarningCooldown_ <= 0.0f) {
         Log::Write(std::format(
-            "[警告] ★高負荷スパイク検知: FPSが一時的に低下しました ({:.1f} FPS)"
+            "[警告] 高負荷スパイク検知: FPSが一時的に低下しました ({:.1f} FPS)"
             " | 物理メモリ使用量: {:.2f} MB | フレーム時間: {:.4f} 秒",
-            currentFps, currentMem, deltaTime));
-        spikeWarningCooldown = kSpikeWarningCooldownMax;
+            currentFps, cachedMemoryMb_, deltaTime));
+        spikeWarningCooldown_ = kSpikeWarningCooldownMax;
     }
 #endif
 
-    // --- エディター・ゲーム共通の入力とログ更新（再生状態・ワークスペースに関係なく毎フレーム実行） ---
-    input_->Update();
-    Log::Update(deltaTime);
+    return deltaTime;
+}
 
-    bool isPaused = false;
-    bool isGameViewVisible = false;
+void App::UpdateAudioPauseState(bool shouldAudioPause) {
+    if (!isFirstAudioCheck_ && shouldAudioPause == lastAudioPausedState_) return;
 
-    // --- ImGui ---
-#ifdef _USEIMGUI
-    engine_->ImGuiBegin();
-
-    // ゲーム側（シーン固有）のデバッグUIを描画
-    SceneManager::GetInstance()->ImGuiControl();
-
-    engine_->ImGuiEnd();
-    if (auto debugEditor = engine_->GetDebugEditor()) {
-        isGameViewVisible = debugEditor->IsGameViewVisible();
-        isPaused = debugEditor->IsPaused();
+    lastAudioPausedState_ = shouldAudioPause;
+    isFirstAudioCheck_ = false;
+    if (shouldAudioPause) {
+        Audio::GetInstance()->PauseAll();
+    } else {
+        Audio::GetInstance()->ResumeAll();
     }
-#endif
+}
 
-    // --- ゲーム停止状態・メインビュー有無と音声（BGM・SE）再生の自動連動 ---
-#ifdef _USEIMGUI
-    // 表示中のタブ判定（重なっているタブは前面のみ Visible が true になる）
-    bool isGameViewVisibleNow = GameViewWindow::IsGameViewVisible();
-    bool isSceneViewVisibleNow = SceneViewWindow::IsSceneViewVisible();
-    bool hasMainViewport = isGameViewVisibleNow || isSceneViewVisibleNow;
-#else
-    bool isGameViewVisibleNow = true;
-    bool isSceneViewVisibleNow = false;
-    bool hasMainViewport = true;
-#endif
-
-    // GameView / SceneView が存在しないページ（Map Studio / Particle Studio等）またはポーズ中は音声を自動一時停止
-    bool shouldAudioPause = isPaused || !hasMainViewport;
-    static bool sLastAudioPausedState = false;
-    static bool sIsFirstAudioCheck = true;
-    if (sIsFirstAudioCheck || shouldAudioPause != sLastAudioPausedState) {
-        sLastAudioPausedState = shouldAudioPause;
-        sIsFirstAudioCheck = false;
-        if (shouldAudioPause) {
-            Audio::GetInstance()->PauseAll();
-        } else {
-            Audio::GetInstance()->ResumeAll();
-        }
-    }
-
-    // --- カメラ制御（ユーザー設計：ゲーム画面優先 ＆ シーン画面時のみ俯瞰 ＆ 復帰時は直前ゲームカメラ） ---
-    static std::string sCurrentGameCamera = "";
-    enum class EditorTab {
-        GameView,
-        SceneView
-    };
-    static EditorTab sCurrentActiveTab = EditorTab::GameView;
-
-    // 現在アクティブなカメラが Editor 以外なら、常にゲーム側が意図した正規カメラとして追従・記録
-    std::string activeCamName = cameraMgr_->GetActiveCameraName();
+App::EditorTab App::UpdateEditorCameraTab(bool isGameViewVisibleNow, bool isSceneViewVisibleNow) {
+    // 現在アクティブなカメラが Editor 以外なら、ゲーム側の正規カメラとして記録
+    const std::string activeCamName = cameraMgr_->GetActiveCameraName();
     if (!activeCamName.empty() && activeCamName != CameraManager::kEditorCameraName) {
-        sCurrentGameCamera = activeCamName;
+        currentGameCamera_ = activeCamName;
     }
-    if (sCurrentGameCamera.empty()) {
-        sCurrentGameCamera = cameraMgr_->GetDefaultGameCameraName();
+    if (currentGameCamera_.empty()) {
+        currentGameCamera_ = cameraMgr_->GetDefaultGameCameraName();
     }
 
 #ifdef _USEIMGUI
-    EditorTab determinedTab = sCurrentActiveTab;
+    EditorTab determinedTab = currentActiveTab_;
     if (isGameViewVisibleNow && !isSceneViewVisibleNow) {
         determinedTab = EditorTab::GameView;
     } else if (isSceneViewVisibleNow && !isGameViewVisibleNow) {
@@ -246,12 +218,10 @@ void App::Run() {
         }
     }
 
-    // タブ遷移の処理
-    if (determinedTab == EditorTab::SceneView && sCurrentActiveTab != EditorTab::SceneView) {
-        // 【シーン画面になった時】: 俯瞰にする
-        sCurrentActiveTab = EditorTab::SceneView;
+    if (determinedTab == EditorTab::SceneView && currentActiveTab_ != EditorTab::SceneView) {
+        currentActiveTab_ = EditorTab::SceneView;
         if (cameraMgr_->HasCamera(CameraManager::kEditorCameraName)) {
-            BaseCamera* gameCam = cameraMgr_->GetCamera(sCurrentGameCamera);
+            BaseCamera* gameCam = cameraMgr_->GetCamera(currentGameCamera_);
             if (auto* dc = dynamic_cast<DebugCamera*>(cameraMgr_->GetCamera(CameraManager::kEditorCameraName))) {
                 if (gameCam) {
                     dc->SetPosition(gameCam->GetPosition());
@@ -263,144 +233,177 @@ void App::Run() {
                 cameraMgr_->SetActiveCamera(CameraManager::kEditorCameraName);
             }
         }
-    } else if (determinedTab == EditorTab::GameView && sCurrentActiveTab != EditorTab::GameView) {
-        // 【ゲーム画面に戻る時】: もともと使っていたゲームカメラに戻す
-        sCurrentActiveTab = EditorTab::GameView;
-        if (!sCurrentGameCamera.empty() && cameraMgr_->HasCamera(sCurrentGameCamera)) {
-            cameraMgr_->SetActiveCamera(sCurrentGameCamera);
+    } else if (determinedTab == EditorTab::GameView && currentActiveTab_ != EditorTab::GameView) {
+        currentActiveTab_ = EditorTab::GameView;
+        if (!currentGameCamera_.empty() && cameraMgr_->HasCamera(currentGameCamera_)) {
+            cameraMgr_->SetActiveCamera(currentGameCamera_);
         }
     }
 
-    // ゲーム画面表示中に Editor（俯瞰）が残っている場合は、もともと使っていたゲームカメラに復帰
     if (determinedTab == EditorTab::GameView) {
         if (cameraMgr_->GetActiveCameraName() == CameraManager::kEditorCameraName) {
-            if (!sCurrentGameCamera.empty() && cameraMgr_->HasCamera(sCurrentGameCamera)) {
-                cameraMgr_->SetActiveCamera(sCurrentGameCamera);
+            if (!currentGameCamera_.empty() && cameraMgr_->HasCamera(currentGameCamera_)) {
+                cameraMgr_->SetActiveCamera(currentGameCamera_);
             }
         }
     }
+    return determinedTab;
 #else
-    EditorTab determinedTab = EditorTab::GameView;
+    (void)isGameViewVisibleNow;
+    (void)isSceneViewVisibleNow;
+    return EditorTab::GameView;
 #endif
+}
 
-    // --- シーン遷移・更新 ---
-    // シーン遷移予約がある場合は、即座にシーン切り替えを実行する
-    bool sceneChanged = SceneManager::GetInstance()->ProcessPendingSceneChange();
-    if (sceneChanged) {
-        // 1. 新シーンが自身で設定したアクティブカメラ（"Zoom" など）があれば最優先で採用
-        std::string currentActive = cameraMgr_->GetActiveCameraName();
-        if (!currentActive.empty() && currentActive != CameraManager::kEditorCameraName) {
-            sCurrentGameCamera = currentActive;
-        } else {
-            sCurrentGameCamera = cameraMgr_->GetDefaultGameCameraName();
-        }
+void App::HandlePendingSceneChange(EditorTab determinedTab) {
+    if (!SceneManager::GetInstance()->ProcessPendingSceneChange()) return;
 
-        // 2. デバッグカメラの同期（新シーンのゲームカメラ位置・回転に合わせる）
-        if (!sCurrentGameCamera.empty()
-            && cameraMgr_->HasCamera(sCurrentGameCamera)
-            && cameraMgr_->HasCamera(CameraManager::kEditorCameraName)) {
-            BaseCamera* gameCam = cameraMgr_->GetCamera(sCurrentGameCamera);
-            if (auto* dc = dynamic_cast<DebugCamera*>(cameraMgr_->GetCamera(CameraManager::kEditorCameraName))) {
-                if (gameCam) {
-                    dc->SetPosition(gameCam->GetPosition());
-                    dc->SetRotation(gameCam->GetCalculatedRotation());
-                }
+    // 1. 新シーンが設定したアクティブカメラを優先採用
+    const std::string currentActive = cameraMgr_->GetActiveCameraName();
+    if (!currentActive.empty() && currentActive != CameraManager::kEditorCameraName) {
+        currentGameCamera_ = currentActive;
+    } else {
+        currentGameCamera_ = cameraMgr_->GetDefaultGameCameraName();
+    }
+
+    // 2. デバッグカメラの位置・回転を新シーンのゲームカメラへ同期
+    if (!currentGameCamera_.empty()
+        && cameraMgr_->HasCamera(currentGameCamera_)
+        && cameraMgr_->HasCamera(CameraManager::kEditorCameraName)) {
+        BaseCamera* gameCam = cameraMgr_->GetCamera(currentGameCamera_);
+        if (auto* dc = dynamic_cast<DebugCamera*>(cameraMgr_->GetCamera(CameraManager::kEditorCameraName))) {
+            if (gameCam) {
+                dc->SetPosition(gameCam->GetPosition());
+                dc->SetRotation(gameCam->GetCalculatedRotation());
             }
-        }
-
-        // 3. 現在開いているタブに応じてアクティブカメラを設定
-        if (determinedTab == EditorTab::SceneView) {
-            cameraMgr_->SetActiveCamera(CameraManager::kEditorCameraName);
-        } else {
-            cameraMgr_->SetActiveCamera(sCurrentGameCamera);
         }
     }
 
+    // 3. 表示中のタブに応じてアクティブカメラを確定
+    if (determinedTab == EditorTab::SceneView) {
+        cameraMgr_->SetActiveCamera(CameraManager::kEditorCameraName);
+    } else {
+        cameraMgr_->SetActiveCamera(currentGameCamera_);
+    }
+}
+
+void App::UpdateWorld(bool hasMainViewport, bool isPaused) {
     if (!hasMainViewport) {
-        // 【GameView も SceneView も存在しないページ (Map Studio, Particle Studio 等)】
-        // ゲームのウィンドウとシーンのウィンドウがないページではゲーム進行を停止し、
-        // カメラとライトの定数バッファ同期のみ行う（エディタ各ウィンドウ自体は再生/停止に関係なく常時稼働）
+        // メインビューポート非表示時（Map Studio / Particle Studio 等）は定数バッファ同期のみ実行
         cameraMgr_->Update();
         lightMgr_->Update();
-    } else if (!isPaused) {
-        // 【GameView または SceneView があり、再生中 (!isPaused)】
-        lightMgr_->Update();
+        return;
+    }
+
+    if (!isPaused) {
         EffectManager::GetInstance()->Update();
         SceneManager::GetInstance()->Update();
 
-        // ゲーム実行中であっても、アクティブカメラが DebugCamera であればマウス・キー操作で飛び回れるように更新！
-        BaseCamera* activeCam = cameraMgr_->GetActiveCamera();
-        if (auto* dc = dynamic_cast<DebugCamera*>(activeCam)) {
+        // アクティブカメラが DebugCamera の場合は再生中もマウス・キー入力で操作可能にする
+        if (auto* dc = dynamic_cast<DebugCamera*>(cameraMgr_->GetActiveCamera())) {
             dc->Update(input_.get());
         }
-
-        cameraMgr_->Update();
-    } else {
-        // 【GameView または SceneView があり、再生停止中 (isPaused / ポーズ中)】
-        // ユーザー要望: マップエディターが再生停止関係なく動くようにしたい（パーティクルエディターみたいな感じで）
-        // ルート手書き描画・敵配置パレット（DrawRouteフェーズ中）は、再生ボタンを押していなくても常に完全動作するよう更新！
-        auto* phaseCtrl = GamePhaseControllerScript::GetInstance();
-        bool isDrawRouteMode = (phaseCtrl && phaseCtrl->GetCurrentPhase() == GamePhaseControllerScript::Phase::DrawRoute);
-        if (isDrawRouteMode
-            || cameraMgr_->GetActiveCameraName() == CameraManager::kZoomCameraName
-            || sCurrentGameCamera == CameraManager::kZoomCameraName) {
-            SceneManager::GetInstance()->Update();
-        }
-
-        // もしアクティブカメラが DebugCamera であれば、ポーズ中も入力操作で飛び回れるように更新する
-        BaseCamera* activeCam = cameraMgr_->GetActiveCamera();
-        if (auto* dc = dynamic_cast<DebugCamera*>(activeCam)) {
-            dc->Update(input_.get());
-        }
-
         cameraMgr_->Update();
         lightMgr_->Update();
-
-        // シーン内のすべてのオブジェクトを更新して行列再計算（位置・色変更）を即座に反映させる（アニメーションは停止）
-        const auto& objects = SceneHierarchy::GetInstance()->GetObjects();
-        for (auto* obj : objects) {
-            if (obj) {
-                obj->UpdateEditor();
-            }
-        }
-
-        // エフェクトの更新と行列再計算を行い、エディタ停止中もエフェクトのリアルタイムプレビューを可能にする
-        EffectManager::GetInstance()->Update();
-        EffectManager::GetInstance()->UpdateMatrices();
+        return;
     }
 
-    // --- 描画 ---
+    // ポーズ中であっても DrawRoute フェーズおよびマップ編集モードは入力・操作を継続更新
+    auto* phaseCtrl = GamePhaseControllerScript::GetInstance();
+    const bool isDrawRouteMode =
+        (phaseCtrl && phaseCtrl->GetCurrentPhase() == GamePhaseControllerScript::Phase::DrawRoute);
+    if (isDrawRouteMode
+        || cameraMgr_->GetActiveCameraName() == CameraManager::kZoomCameraName
+        || currentGameCamera_ == CameraManager::kZoomCameraName) {
+        SceneManager::GetInstance()->Update();
+    }
+
+    if (auto* dc = dynamic_cast<DebugCamera*>(cameraMgr_->GetActiveCamera())) {
+        dc->Update(input_.get());
+    }
+
+    cameraMgr_->Update();
+    lightMgr_->Update();
+
+    // ポーズ中のプロパティ編集を即座に反映するため、全オブジェクトの行列を再計算
+    const auto& objects = SceneHierarchy::GetInstance()->GetObjects();
+    for (auto* obj : objects) {
+        if (obj) {
+            obj->UpdateEditor();
+        }
+    }
+
+    // エディタ停止中もエフェクトのプレビューを継続更新
+    EffectManager::GetInstance()->Update();
+    EffectManager::GetInstance()->UpdateMatrices();
+}
+
+void App::RenderFrame(bool shouldDraw, bool isGameViewVisible) {
     engine_->BeginFrame();
 
-    // 描画判定:
-    // GameView または SceneView が存在し、かつ (再生中 または ポーズ中エディタ表示) の場合にメインシーン描画を実行
-    bool shouldDraw = hasMainViewport && (!isPaused || isGameViewVisibleNow || isSceneViewVisibleNow);
-
     if (shouldDraw) {
-        // 1. 3Dシーン描画パス（RenderTextureへの描画）
+        // 1. 3D シーン描画パス（RenderTexture への描画）
         postProcess_->PreDraw();
-
         SceneManager::GetInstance()->Draw();
-
         postProcess_->PostDraw();
 
-        // 2. ポストエフェクト処理（3D結果に対して深度輪郭線等のエフェクトを適用し、最終テクスチャを確定）
+        // 2. ポストエフェクト適用
         postProcess_->ProcessEffects();
 
-        // 3. 2D / UI描画パス（ポストエフェクト適用後の最終テクスチャに対するオーバーレイ描画）
+        // 3. 2D / UI 描画パス（ポストエフェクト適用後のオーバーレイ描画）
         postProcess_->PreDraw2D();
-
         SceneManager::GetInstance()->Draw2D();
-
+        SceneTransitionManager::GetInstance()->DrawOverlay2D();
         postProcess_->PostDraw2D();
 
-        // 4. Game Viewが表示されていない場合、通常どおりスワップチェーン全体への描画コピーを行う
+        // 4. GameView 非表示時はスワップチェーン全体へコピー
         if (!isGameViewVisible) {
             postProcess_->CopyToSwapChain();
         }
     }
 
     engine_->EndFrame();
+}
+
+void App::Run() {
+    engine_->GetDxCommon()->FrameStart();
+
+    HandleWindowResize();
+    const float deltaTime = UpdatePerformanceMetrics();
+
+    // 入力とログは再生状態・ワークスペースに関わらず毎フレーム更新
+    input_->Update();
+    Log::Update(deltaTime);
+
+    bool isPaused = false;
+    bool isGameViewVisible = false;
+
+#ifdef _USEIMGUI
+    engine_->ImGuiBegin();
+    SceneManager::GetInstance()->ImGuiControl();
+    engine_->ImGuiEnd();
+    if (auto* debugEditor = engine_->GetDebugEditor()) {
+        isGameViewVisible = debugEditor->IsGameViewVisible();
+        isPaused = debugEditor->IsPaused();
+    }
+    const bool isGameViewVisibleNow = GameViewWindow::IsGameViewVisible();
+    const bool isSceneViewVisibleNow = SceneViewWindow::IsSceneViewVisible();
+    const bool hasMainViewport = isGameViewVisibleNow || isSceneViewVisibleNow;
+#else
+    const bool isGameViewVisibleNow = true;
+    const bool isSceneViewVisibleNow = false;
+    const bool hasMainViewport = true;
+#endif
+
+    // メインビューポート非表示時またはポーズ中は音声を自動一時停止
+    UpdateAudioPauseState(isPaused || !hasMainViewport);
+
+    const EditorTab determinedTab = UpdateEditorCameraTab(isGameViewVisibleNow, isSceneViewVisibleNow);
+    HandlePendingSceneChange(determinedTab);
+    UpdateWorld(hasMainViewport, isPaused);
+
+    const bool shouldDraw = hasMainViewport && (!isPaused || isGameViewVisibleNow || isSceneViewVisibleNow);
+    RenderFrame(shouldDraw, isGameViewVisible);
 }
 
 void App::Finalize() {
@@ -416,7 +419,8 @@ void App::Finalize() {
     // 3. シーン階層（ヒエラルキー）の選択・登録情報クリア
     SceneHierarchy::GetInstance()->Clear();
 
-    // 4. エフェクトシステムの破棄
+    // 4. エフェクトシステム・画面遷移オーバーレイの破棄
+    SceneTransitionManager::GetInstance()->Finalize();
     EffectManager::GetInstance()->Finalize();
     GPUParticleComponent::ClearPool();
     GPUParticleObject::DestroyPipelines();

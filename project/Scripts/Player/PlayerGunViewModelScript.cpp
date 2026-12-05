@@ -52,9 +52,11 @@ PlayerGunViewModelScript::PlayerGunViewModelScript()
 }
 
 PlayerGunViewModelScript::~PlayerGunViewModelScript() {
-    if (auto engine = EngineResource::GetEngine()) {
-        if (auto dxCommon = engine->GetDxCommon()) {
-            dxCommon->FlushGPU();
+    if (!GameObject::IsBatchGpuFlushed()) {
+        if (auto engine = EngineResource::GetEngine()) {
+            if (auto dxCommon = engine->GetDxCommon()) {
+                dxCommon->FlushGPU();
+            }
         }
     }
     muzzleFlameOuter_.reset();
@@ -344,116 +346,117 @@ void PlayerGunViewModelScript::UpdateGunTransform() {
     gunModel_->SetColor(gunColor_);
     gunModel_->Update();
 
-    // 3Dマガジン交換アニメーションの更新
-    if (magazineModel_) {
-        if (reloadTimer > 0 && reloadDuration > 0 && isGunVisible_) {
-            float t = kUnitSize - static_cast<float>(reloadTimer) / static_cast<float>(reloadDuration);
+    UpdateMagazineTransform(gunWorldPos, gunWorldRot, reloadTimer, reloadDuration);
+    UpdateMuzzleFlashTransform(gunWorldRot);
+}
 
-            Matrix4x4 gunRotM = Math::MakeRotateMatrix(gunWorldRot.x, gunWorldRot.y, gunWorldRot.z);
-            Vector3 gunR = { gunRotM.m[0][0], gunRotM.m[0][1], gunRotM.m[0][2] };
-            Vector3 gunU = { gunRotM.m[1][0], gunRotM.m[1][1], gunRotM.m[1][2] };
-            Vector3 gunF = { gunRotM.m[2][0], gunRotM.m[2][1], gunRotM.m[2][2] };
+void PlayerGunViewModelScript::UpdateMagazineTransform(
+    const Vector3& gunWorldPos,
+    const Vector3& gunWorldRot,
+    int reloadTimer,
+    int reloadDuration) {
+    if (!magazineModel_) return;
 
-            Vector3 baseMagPos = {
-                gunWorldPos.x + gunR.x * kMagRelativeOffset.x + gunU.x * kMagRelativeOffset.y + gunF.x * kMagRelativeOffset.z,
-                gunWorldPos.y + gunR.y * kMagRelativeOffset.x + gunU.y * kMagRelativeOffset.y + gunF.y * kMagRelativeOffset.z,
-                gunWorldPos.z + gunR.z * kMagRelativeOffset.x + gunU.z * kMagRelativeOffset.y + gunF.z * kMagRelativeOffset.z
-            };
-
-            if (t < kMagDropEndT) {
-                float dropT = t / kMagDropEndT;
-                float dropDist = dropT * dropT * kMagDropDist;
-                Vector3 magPos = {
-                    baseMagPos.x - gunU.x * dropDist,
-                    baseMagPos.y - gunU.y * dropDist,
-                    baseMagPos.z - gunU.z * dropDist
-                };
-                magazineModel_->SetPosition(magPos);
-                magazineModel_->SetRotate(gunWorldRot);
-                magazineModel_->SetScale({ kUnitSize, kUnitSize, kUnitSize });
-                magazineModel_->SetColor(kMagazineColor);
-                magazineModel_->Update();
-            } else if (t >= kMagInsertStartT && t < kMagInsertEndT) {
-                float insertSpan = kMagInsertEndT - kMagInsertStartT;
-                float insertT = (t - kMagInsertStartT) / insertSpan;
-                float easeInsert = insertT * insertT;
-                float remainDist = (kUnitSize - easeInsert) * kMagInsertStartDist;
-                Vector3 magPos = {
-                    baseMagPos.x - gunU.x * remainDist,
-                    baseMagPos.y - gunU.y * remainDist,
-                    baseMagPos.z - gunU.z * remainDist
-                };
-                magazineModel_->SetPosition(magPos);
-                magazineModel_->SetRotate(gunWorldRot);
-                magazineModel_->SetScale({ kUnitSize, kUnitSize, kUnitSize });
-                magazineModel_->SetColor(kMagazineColor);
-                magazineModel_->Update();
-            } else {
-                magazineModel_->SetScale({ kZeroSize, kZeroSize, kZeroSize });
-                magazineModel_->Update();
-            }
-        } else {
-            magazineModel_->SetScale({ kZeroSize, kZeroSize, kZeroSize });
-            magazineModel_->Update();
-        }
+    if (reloadTimer <= 0 || reloadDuration <= 0 || !isGunVisible_) {
+        magazineModel_->SetScale({ kZeroSize, kZeroSize, kZeroSize });
+        magazineModel_->Update();
+        return;
     }
 
-    // 3Dジェット火炎マズルフラッシュのTransform更新
-    if (muzzleFlashTimer_ > 0 && isGunVisible_) {
-        Vector3 muzzleWorldPos = GetMuzzleWorldPosition();
+    const float t = kUnitSize - static_cast<float>(reloadTimer) / static_cast<float>(reloadDuration);
+    const Matrix4x4 gunRotM = Math::MakeRotateMatrix(gunWorldRot.x, gunWorldRot.y, gunWorldRot.z);
+    const Vector3 gunR = { gunRotM.m[0][0], gunRotM.m[0][1], gunRotM.m[0][2] };
+    const Vector3 gunU = { gunRotM.m[1][0], gunRotM.m[1][1], gunRotM.m[1][2] };
+    const Vector3 gunF = { gunRotM.m[2][0], gunRotM.m[2][1], gunRotM.m[2][2] };
 
-        Matrix4x4 gunRotMat = Math::MakeRotateMatrix(gunWorldRot.x, gunWorldRot.y, gunWorldRot.z);
-        Vector3 gunForward = { gunRotMat.m[2][0], gunRotMat.m[2][1], gunRotMat.m[2][2] };
+    const Vector3 baseMagPos = {
+        gunWorldPos.x + gunR.x * kMagRelativeOffset.x + gunU.x * kMagRelativeOffset.y + gunF.x * kMagRelativeOffset.z,
+        gunWorldPos.y + gunR.y * kMagRelativeOffset.x + gunU.y * kMagRelativeOffset.y + gunF.y * kMagRelativeOffset.z,
+        gunWorldPos.z + gunR.z * kMagRelativeOffset.x + gunU.z * kMagRelativeOffset.y + gunF.z * kMagRelativeOffset.z
+    };
 
-        Vector3 flashPos = {
-            muzzleWorldPos.x + gunForward.x * muzzleFlashForwardOffset_,
-            muzzleWorldPos.y + gunForward.y * muzzleFlashForwardOffset_,
-            muzzleWorldPos.z + gunForward.z * muzzleFlashForwardOffset_
-        };
+    float verticalOffset = kZeroSize;
+    bool visible = false;
+    if (t < kMagDropEndT) {
+        const float dropT = t / kMagDropEndT;
+        verticalOffset = dropT * dropT * kMagDropDist;
+        visible = true;
+    } else if (t >= kMagInsertStartT && t < kMagInsertEndT) {
+        const float insertT = (t - kMagInsertStartT) / (kMagInsertEndT - kMagInsertStartT);
+        verticalOffset = (kUnitSize - insertT * insertT) * kMagInsertStartDist;
+        visible = true;
+    }
 
-        float progress = static_cast<float>(muzzleFlashTimer_) / static_cast<float>(kMuzzleFlashDuration);
+    if (!visible) {
+        magazineModel_->SetScale({ kZeroSize, kZeroSize, kZeroSize });
+        magazineModel_->Update();
+        return;
+    }
 
-        // 1. アウター円錐火炎コーン
-        float outerLen = muzzleFlameLength_ * progress;
-        float outerRad = muzzleFlameRadius_ * progress;
-        Vector3 outerCenter = {
+    const Vector3 magPos = {
+        baseMagPos.x - gunU.x * verticalOffset,
+        baseMagPos.y - gunU.y * verticalOffset,
+        baseMagPos.z - gunU.z * verticalOffset
+    };
+    magazineModel_->SetPosition(magPos);
+    magazineModel_->SetRotate(gunWorldRot);
+    magazineModel_->SetScale({ kUnitSize, kUnitSize, kUnitSize });
+    magazineModel_->SetColor(kMagazineColor);
+    magazineModel_->Update();
+}
+
+void PlayerGunViewModelScript::UpdateMuzzleFlashTransform(const Vector3& gunWorldRot) {
+    if (muzzleFlashTimer_ <= 0 || !isGunVisible_) return;
+
+    const Vector3 muzzleWorldPos = GetMuzzleWorldPosition();
+    const Matrix4x4 gunRotMat = Math::MakeRotateMatrix(gunWorldRot.x, gunWorldRot.y, gunWorldRot.z);
+    const Vector3 gunForward = { gunRotMat.m[2][0], gunRotMat.m[2][1], gunRotMat.m[2][2] };
+
+    const Vector3 flashPos = {
+        muzzleWorldPos.x + gunForward.x * muzzleFlashForwardOffset_,
+        muzzleWorldPos.y + gunForward.y * muzzleFlashForwardOffset_,
+        muzzleWorldPos.z + gunForward.z * muzzleFlashForwardOffset_
+    };
+
+    const float progress = static_cast<float>(muzzleFlashTimer_) / static_cast<float>(kMuzzleFlashDuration);
+    const float outerLen = muzzleFlameLength_ * progress;
+    const float outerRad = muzzleFlameRadius_ * progress;
+
+    if (muzzleFlameOuter_) {
+        const Vector3 outerCenter = {
             flashPos.x + gunForward.x * (outerLen * kHalf),
             flashPos.y + gunForward.y * (outerLen * kHalf),
             flashPos.z + gunForward.z * (outerLen * kHalf)
         };
-        if (muzzleFlameOuter_) {
-            muzzleFlameOuter_->SetPosition(outerCenter);
-            muzzleFlameOuter_->SetScale({ outerRad, outerLen, outerRad });
-            muzzleFlameOuter_->SetRotate({ gunWorldRot.x + kHalfPi, gunWorldRot.y, gunWorldRot.z + muzzleFlashRotation_ });
-            muzzleFlameOuter_->SetColor(flameOuterColor_);
-            muzzleFlameOuter_->Update();
-        }
+        muzzleFlameOuter_->SetPosition(outerCenter);
+        muzzleFlameOuter_->SetScale({ outerRad, outerLen, outerRad });
+        muzzleFlameOuter_->SetRotate({ gunWorldRot.x + kHalfPi, gunWorldRot.y, gunWorldRot.z + muzzleFlashRotation_ });
+        muzzleFlameOuter_->SetColor(flameOuterColor_);
+        muzzleFlameOuter_->Update();
+    }
 
-        // 2. インナー高温コアコーン
-        float coreLen = outerLen * muzzleCoreRatio_;
-        float coreRad = outerRad * muzzleCoreRatio_;
-        Vector3 coreCenter = {
+    if (muzzleFlameCore_) {
+        const float coreLen = outerLen * muzzleCoreRatio_;
+        const float coreRad = outerRad * muzzleCoreRatio_;
+        const Vector3 coreCenter = {
             flashPos.x + gunForward.x * (coreLen * kHalf),
             flashPos.y + gunForward.y * (coreLen * kHalf),
             flashPos.z + gunForward.z * (coreLen * kHalf)
         };
-        if (muzzleFlameCore_) {
-            muzzleFlameCore_->SetPosition(coreCenter);
-            muzzleFlameCore_->SetScale({ coreRad, coreLen, coreRad });
-            muzzleFlameCore_->SetRotate({ gunWorldRot.x + kHalfPi, gunWorldRot.y, gunWorldRot.z + muzzleFlashRotation_ });
-            muzzleFlameCore_->SetColor(flameCoreColor_);
-            muzzleFlameCore_->Update();
-        }
+        muzzleFlameCore_->SetPosition(coreCenter);
+        muzzleFlameCore_->SetScale({ coreRad, coreLen, coreRad });
+        muzzleFlameCore_->SetRotate({ gunWorldRot.x + kHalfPi, gunWorldRot.y, gunWorldRot.z + muzzleFlashRotation_ });
+        muzzleFlameCore_->SetColor(flameCoreColor_);
+        muzzleFlameCore_->Update();
+    }
 
-        // 3. 銃口白熱発光ディスク
-        if (muzzleCoreDisc_) {
-            float discScale = outerRad * kMuzzleDiscScaleRatio;
-            muzzleCoreDisc_->SetPosition(flashPos);
-            muzzleCoreDisc_->SetScale({ discScale, discScale, kUnitSize });
-            muzzleCoreDisc_->SetRotate({ gunWorldRot.x, gunWorldRot.y, gunWorldRot.z + muzzleFlashRotation_ });
-            muzzleCoreDisc_->SetColor(coreDiscColor_);
-            muzzleCoreDisc_->Update();
-        }
+    if (muzzleCoreDisc_) {
+        const float discScale = outerRad * kMuzzleDiscScaleRatio;
+        muzzleCoreDisc_->SetPosition(flashPos);
+        muzzleCoreDisc_->SetScale({ discScale, discScale, kUnitSize });
+        muzzleCoreDisc_->SetRotate({ gunWorldRot.x, gunWorldRot.y, gunWorldRot.z + muzzleFlashRotation_ });
+        muzzleCoreDisc_->SetColor(coreDiscColor_);
+        muzzleCoreDisc_->Update();
     }
 }
 

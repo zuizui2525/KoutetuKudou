@@ -58,7 +58,27 @@ public:
     bool IsValid() const { return textureResource_ != nullptr && gpuHandle_.ptr != 0; }
 
 private:
-    // 定数定義 (マジックナンバー排除)
+    bool IsCacheMatched(
+        const std::string& text,
+        const std::string& fontName,
+        float fontSize,
+        int alignment,
+        bool isBold,
+        bool isItalic,
+        bool enableOutline,
+        const Vector4& outlineColor,
+        float outlineWidth,
+        const Vector4& textColor) const;
+
+    void UploadTextureAndUpdateSrv(
+        ID3D12Device* device,
+        ID3D12CommandQueue* commandQueue,
+        ID3D12DescriptorHeap* srvHeap,
+        const uint8_t* rgbaPixels,
+        uint32_t bmpWidth,
+        uint32_t bmpHeight);
+
+    // 定数定義
     static constexpr uint32_t kInvalidDescriptorIndex = 0xFFFFFFFF;
     static constexpr uint32_t kMinTextureDimension = 4;
     static constexpr uint32_t kPaddingPixels = 4;

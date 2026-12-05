@@ -6,15 +6,50 @@
 #include "Engine/Graphics/Objects/Light/Manager/LightManager.h"
 #include "Engine/Graphics/Texture/TextureManager.h"
 #include "Engine/Graphics/Objects/Effect/Manager/EffectManager.h"
+#include <cmath>
 #include <numbers>
 #include <queue>
 
 namespace {
+    constexpr float kZero = 0.0f;
+    constexpr float kOne = 1.0f;
+    constexpr float kSmoothstepMulA = 3.0f;
+    constexpr float kSmoothstepMulB = 2.0f;
+    constexpr float kMinDistanceFadeRange = 0.01f;
+    constexpr float kMinDistanceFadeStrength = 0.001f;
+    constexpr float kMinVisibleDistanceFade = 0.004f;
+
     void InitializeTransform(Transform& transform) {
         transform.scale = { 1.0f, 1.0f, 1.0f };
         transform.rotate = { 0.0f, 0.0f, 0.0f };
         transform.translate = { 0.0f, 0.0f, 0.0f };
     }
+
+    // カメラからの3D距離に応じて滑らかな視認性減衰係数 (1.0: 至近 〜 0.0: 完全消失) を算出
+    float ComputeDistanceVisibility(
+        const Matrix4x4& worldMatrix,
+        const Vector3& cameraPos,
+        float startDist,
+        float endDist,
+        float strength) {
+        if (strength <= kMinDistanceFadeStrength) {
+            return kOne;
+        }
+        const float dx = worldMatrix.m[3][0] - cameraPos.x;
+        const float dy = worldMatrix.m[3][1] - cameraPos.y;
+        const float dz = worldMatrix.m[3][2] - cameraPos.z;
+        const float dist = std::sqrt(dx * dx + dy * dy + dz * dz);
+        const float range = (std::max)(endDist - startDist, kMinDistanceFadeRange);
+        const float t = std::clamp((dist - startDist) / range, kZero, kOne);
+        const float smooth = t * t * (kSmoothstepMulA - kSmoothstepMulB * t);
+        return std::clamp(kOne - smooth * strength, kZero, kOne);
+    }
+}
+
+void BaseParticleObject::SetGlobalDistanceFade(float startDist, float endDist, float strength) {
+    sDistanceFadeStart_ = (std::max)(kZero, startDist);
+    sDistanceFadeEnd_ = (std::max)(sDistanceFadeStart_ + kMinDistanceFadeRange, endDist);
+    sDistanceFadeStrength_ = std::clamp(strength, kZero, kOne);
 }
 
 // デストラクタ：消滅時に使用していたSRVインデックスをプールへ戻して再利用可能にします。
@@ -103,12 +138,14 @@ void BaseParticleObject::Update() {
     Matrix4x4 managerWorldMatrix = Math::MakeAffineMatrix(
         emitter_.transform.scale, emitter_.transform.rotate, emitter_.transform.translate);
 
+    const Matrix4x4 invViewMatrix = Math::Inverse(cameraMgr->GetViewMatrix3D());
+    const Vector3 cameraWorldPos = { invViewMatrix.m[3][0], invViewMatrix.m[3][1], invViewMatrix.m[3][2] };
     Matrix4x4 billBoardMatrix = Math::MakeIdentity();
     if (setting_.isBillboard) {
-        billBoardMatrix = Math::Inverse(cameraMgr->GetViewMatrix3D());
-        billBoardMatrix.m[3][0] = 0.0f;
-        billBoardMatrix.m[3][1] = 0.0f;
-        billBoardMatrix.m[3][2] = 0.0f;
+        billBoardMatrix = invViewMatrix;
+        billBoardMatrix.m[3][0] = kZero;
+        billBoardMatrix.m[3][1] = kZero;
+        billBoardMatrix.m[3][2] = kZero;
     }
 
     // ビュープロジェクション行列をループ前に事前計算してオーバーヘッドを完全に排除
@@ -250,10 +287,20 @@ void BaseParticleObject::Update() {
         p.color.w = p.startColor.w + (p.endColor.w - p.startColor.w) * alphaProgress;
 
         if (numInstance_ < numMaxInstance_) {
-            instanceData_[numInstance_].world = particleWorldMatrix;
-            instanceData_[numInstance_].WVP = worldViewProjection;
-            instanceData_[numInstance_].color = p.color;
-            numInstance_++;
+            const float distVis = ComputeDistanceVisibility(
+                particleWorldMatrix, cameraWorldPos,
+                sDistanceFadeStart_, sDistanceFadeEnd_, sDistanceFadeStrength_);
+            if (distVis > kMinVisibleDistanceFade) {
+                instanceData_[numInstance_].world = particleWorldMatrix;
+                instanceData_[numInstance_].WVP = worldViewProjection;
+                instanceData_[numInstance_].color = {
+                    p.color.x * distVis,
+                    p.color.y * distVis,
+                    p.color.z * distVis,
+                    p.color.w * distVis
+                };
+                numInstance_++;
+            }
         }
         i++;
     }
@@ -268,6 +315,11 @@ void BaseParticleObject::EmitAt(uint32_t count, const EffectPlayParam& param) {
             particles_.push_back(MakeNewParticle(randomEngine_, param));
         }
     }
+}
+
+void BaseParticleObject::ClearParticles() {
+    particles_.clear();
+    numInstance_ = 0;
 }
 
 Particle BaseParticleObject::MakeNewParticle(std::mt19937& randomEngine, const EffectPlayParam& param) {
@@ -370,7 +422,7 @@ Particle BaseParticleObject::MakeNewParticle(std::mt19937& randomEngine, const E
 
     particle.color = particle.startColor;
 
-    particle.inheritColor = param.colorOverride; // 色を保存しておく
+    particle.inheritColor = param.colorOverride; // 引き継ぎ色を保持
     const float minLife = (std::min)(setting_.lifeTimeMin, setting_.lifeTimeMax);
     const float maxLife = (std::max)(setting_.lifeTimeMin, setting_.lifeTimeMax);
     particle.lifeTime = std::uniform_real_distribution<float>(minLife, maxLife)(randomEngine);
@@ -394,7 +446,7 @@ std::vector<Particle> BaseParticleObject::Emit(const Emitter& emitter, std::mt19
 }
 
 void BaseParticleObject::ImGuiControl(const std::string& name) {
-    // 省略 (必要に応じて後で実装)
+    // 必要に応じて派生クラスまたは将来拡張で実装
 }
 
 void BaseParticleObject::UpdateMatrices() {
@@ -404,12 +456,14 @@ void BaseParticleObject::UpdateMatrices() {
     Matrix4x4 managerWorldMatrix = Math::MakeAffineMatrix(
         emitter_.transform.scale, emitter_.transform.rotate, emitter_.transform.translate);
 
+    const Matrix4x4 invViewMatrix = Math::Inverse(cameraMgr->GetViewMatrix3D());
+    const Vector3 cameraWorldPos = { invViewMatrix.m[3][0], invViewMatrix.m[3][1], invViewMatrix.m[3][2] };
     Matrix4x4 billBoardMatrix = Math::MakeIdentity();
     if (setting_.isBillboard) {
-        billBoardMatrix = Math::Inverse(cameraMgr->GetViewMatrix3D());
-        billBoardMatrix.m[3][0] = 0.0f;
-        billBoardMatrix.m[3][1] = 0.0f;
-        billBoardMatrix.m[3][2] = 0.0f;
+        billBoardMatrix = invViewMatrix;
+        billBoardMatrix.m[3][0] = kZero;
+        billBoardMatrix.m[3][1] = kZero;
+        billBoardMatrix.m[3][2] = kZero;
     }
 
     // ビュープロジェクション行列をループ前に事前計算
@@ -439,10 +493,20 @@ void BaseParticleObject::UpdateMatrices() {
         Matrix4x4 worldViewProjection = Math::Multiply(particleWorldMatrix, viewProj);
 
         if (numInstance_ < numMaxInstance_) {
-            instanceData_[numInstance_].world = particleWorldMatrix;
-            instanceData_[numInstance_].WVP = worldViewProjection;
-            instanceData_[numInstance_].color = p.color;
-            numInstance_++;
+            const float distVis = ComputeDistanceVisibility(
+                particleWorldMatrix, cameraWorldPos,
+                sDistanceFadeStart_, sDistanceFadeEnd_, sDistanceFadeStrength_);
+            if (distVis > kMinVisibleDistanceFade) {
+                instanceData_[numInstance_].world = particleWorldMatrix;
+                instanceData_[numInstance_].WVP = worldViewProjection;
+                instanceData_[numInstance_].color = {
+                    p.color.x * distVis,
+                    p.color.y * distVis,
+                    p.color.z * distVis,
+                    p.color.w * distVis
+                };
+                numInstance_++;
+            }
         }
     }
 }

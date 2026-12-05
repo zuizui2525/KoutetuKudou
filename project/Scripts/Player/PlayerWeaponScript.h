@@ -101,7 +101,7 @@ private:
     PlayerGunViewModelScript* GetGunViewModelScript() const;
 
 private:
-    // 残弾・リロード・連射定数 (マジックナンバー排除)
+    // 残弾・リロード・連射定数
     static constexpr int kDefaultMaxAmmo = 50;             // 標準装弾数
     static constexpr int kDefaultReloadTime = 75;          // リロード待機（フレーム数: 約1.25秒）
     static constexpr int kDefaultShotInterval = 3;         // 連射間隔（フレーム数）

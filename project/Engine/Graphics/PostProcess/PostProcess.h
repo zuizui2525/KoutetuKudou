@@ -109,6 +109,11 @@ public:
     /// <summary>セピア調パスが有効かを返します。</summary>
     bool IsSepiaActive() const;
 
+    /// <summary>深度ベース遠景ぼかし＆フォグパスの有効・無効を設定します。</summary>
+    void SetDepthFogBlurActive(bool active);
+    /// <summary>深度ベース遠景ぼかし＆フォグパスが有効かを返します。</summary>
+    bool IsDepthFogBlurActive() const;
+
     /// <summary>ビネットパスの有効・無効を設定します。</summary>
     void SetVignetteActive(bool active);
     /// <summary>ビネットパスが有効かを返します。</summary>
@@ -153,6 +158,17 @@ public:
     void ClearEffects();
     /// <summary>オフスクリーンレンダーテクスチャを指定解像度へリサイズします。</summary>
     void Resize(uint32_t width, uint32_t height);
+
+    /// <summary>深度ベース遠景ぼかし＆フォグのパラメータを一括設定します。</summary>
+    void SetDepthFogBlurParams(
+        const Vector3& fogColor,
+        float fogDensity,
+        float fogStart,
+        float fogEnd,
+        float blurStart,
+        float blurEnd,
+        float maxBlurRadiusPx,
+        float strength);
 
     /// <summary>ビネットのスケール値を設定します。</summary>
     void SetVignetteScale(float scale);
@@ -227,7 +243,7 @@ private:
 
     std::unique_ptr<RenderTexture> renderTexture_;
     std::unique_ptr<RenderTexture> renderTextureTemp_; // ピンポン用の中間テクスチャ
-    PostClearColorMode clearColorMode_ = PostClearColorMode::Blue;
+    PostClearColorMode clearColorMode_ = PostClearColorMode::Black;
 
     // ポストプロセスの各パスをリストで保持します
     std::vector<std::unique_ptr<IPostProcessPass>> passes_;

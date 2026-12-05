@@ -14,7 +14,7 @@
 /// </summary>
 class GPUParticleComponent : public IComponent {
 public:
-    // マジックナンバー排除用定数
+    // GPU パーティクル既定定数
     static constexpr uint32_t kDefaultComponentMaxParticles = 2048;
     static constexpr float kDefaultLaunchDuration = 0.75f;
     static constexpr uint32_t kFireworkBurstCount = 1024;

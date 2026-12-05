@@ -70,7 +70,7 @@ private:
     std::filesystem::path itemToDelete_;
     bool showDeleteConfirmModal_ = false;
 
-    // マジックナンバー排除のためのUIレイアウト定数
+    // UI レイアウト定数
     static constexpr float kDefaultThumbnailSize = 64.0f;
     static constexpr float kThumbnailPadding = 16.0f;
     static constexpr float kNavButtonHeight = 24.0f;

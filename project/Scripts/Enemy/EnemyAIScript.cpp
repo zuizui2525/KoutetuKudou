@@ -61,7 +61,6 @@ namespace {
     constexpr Vector3 kDefaultFireDir = { 0.0f, 0.0f, -1.0f };
 
     constexpr const char* kPlayerObjectName = "Player";
-    constexpr const char* kBulletPrefabName = "Bullet";
 
     int RollRandomInt(int minVal, int maxVal) {
         if (maxVal <= minVal) {
@@ -110,7 +109,8 @@ bool EnemyAIScript::TryInterruptAttack() {
 }
 
 bool EnemyAIScript::ForceDown() {
-    if (IsDead() || IsGhost()) {
+    auto* health = ResolveHealthScript();
+    if (IsDead() || IsGhost() || (health != nullptr && health->IsDying())) {
         return false;
     }
 
@@ -322,8 +322,8 @@ void EnemyAIScript::UpdateAI() {
         return;
     }
 
-    // 幽霊化中は EnemyGhostScript 側で更新するためAI行動はスキップ
-    if (IsGhost()) {
+    // 撃破崩壊演出中および幽霊化中はAI行動をスキップ
+    if (IsGhost() || (health != nullptr && health->IsDying())) {
         return;
     }
 
@@ -336,24 +336,27 @@ void EnemyAIScript::UpdateAI() {
     const bool isBomber = (health != nullptr && health->IsBomber()) ||
                           (movement != nullptr && movement->GetEnemyType() == EnemyMovementScript::EnemyType::Bomber);
 
-    // 1. カリング判定（重装追跡敵は遠く後方からもしつこく追跡を継続する）
+    // 1. カリング判定（プレイヤー後方へ離脱した際も幽霊化・シェイク無しの共通撃破演出で消滅）
     const float cullDistanceBack = isHeavy ? kHeavyCullDistanceBack : kCullDistanceBack;
     if (playerPos.z - pos.z > cullDistanceBack) {
         if (health) {
-            health->MarkDead(true);
+            health->BeginDefeatSequence(EnemyHealthScript::DefeatCause::BackCull);
         } else {
             owner_->SetVisible(false);
         }
         return;
     }
 
-    // 2. プレイヤー方向への視線同期（スタン・ダウン中は中断時の向きを維持し姿勢演出に委ねる）
+    // 2. プレイヤー方向への視線同期（這い上がり中は前傾＋もがきロール補正、スタン中は姿勢演出に委ねる）
     Vector3 toPlayer = { playerPos.x - pos.x, playerPos.y - pos.y, playerPos.z - pos.z };
     float distXZ = std::sqrt(toPlayer.x * toPlayer.x + toPlayer.z * toPlayer.z);
     float yaw = std::atan2(toPlayer.x, toPlayer.z);
     float pitch = -std::atan2(toPlayer.y, distXZ > kEpsilon ? distXZ : kEpsilon);
+    const bool isSpawnIntroActive = (health != nullptr && health->IsSpawnIntroActive());
     if (aiState_ != AiState::Stun) {
-        owner_->SetRotate({ pitch, yaw, kZero });
+        const float crawlPitch = isSpawnIntroActive ? health->GetSpawnIntroPitchOffset() : kZero;
+        const float crawlRoll = isSpawnIntroActive ? health->GetSpawnIntroRollOffset() : kZero;
+        owner_->SetRotate({ pitch + crawlPitch, yaw, crawlRoll });
     }
 
     float distToPlayer = std::sqrt(toPlayer.x * toPlayer.x + toPlayer.y * toPlayer.y + toPlayer.z * toPlayer.z);
@@ -364,224 +367,260 @@ void EnemyAIScript::UpdateAI() {
         movement->UpdateMovement(pos, playerPos, pitch, yaw, static_cast<int>(aiState_), airbornePulseTimer_);
     }
 
+    // 這い上がり登場演出中は攻撃ステートの進行を待機し、地上へ出切ってから戦闘開始する
+    if (isSpawnIntroActive) {
+        owner_->SetPosition(pos);
+        return;
+    }
+
     // 4. 戦闘ステートマシン（Aiming → AttackCharge → PounceStrike → UnavoidableAttack → Cooldown）
-    auto enemyType = movement ? movement->GetEnemyType() : EnemyMovementScript::EnemyType::Ambush;
     switch (aiState_) {
-    case AiState::Aiming: {
-        // 個体別の初回攻撃待機ゆらぎを消費し、同時出現した同種敵の一斉攻撃を防ぐ
-        if (initialAttackJitterTimer_ > 0) {
-            initialAttackJitterTimer_--;
-            break;
-        }
-
-        bool readyToCharge = false;
-        if (enemyType == EnemyMovementScript::EnemyType::ParallelChaser) {
-            if (movement && movement->IsParallelCruiseReady()) {
-                readyToCharge = true;
-            }
-        } else if (enemyType == EnemyMovementScript::EnemyType::RushSurround) {
-            rushAimDelayTimer_++;
-            readyToCharge = (rushAimDelayTimer_ >= kRushSurroundAimDelayFrames);
-        } else if (enemyType == EnemyMovementScript::EnemyType::HeavyPursuer || isHeavy) {
-            heavyAimDelayTimer_++;
-            readyToCharge = (heavyAimDelayTimer_ >= heavyAimDelayFrames_);
-        } else {
-            readyToCharge = true;
-        }
-
-        const float perceptionRange = isBomber
-            ? kBomberPerceptionRange
-            : (isHeavy ? kHeavyPerceptionRange : (isShooter ? kShooterPerceptionRange : kAmbushPerceptionRange));
-        // ボマーは山なり放物線投擲のため、自機前方側の射程内であれば地上ビル遮蔽に縛られず投擲可能
-        const bool canEngageTarget = isBomber
-            ? (pos.z >= playerPos.z - kBomberFrontAllowedBackOffset)
-            : HasLineOfSightToPlayer();
-        if (readyToCharge && distToPlayer <= perceptionRange && canEngageTarget) {
-            aiState_ = AiState::AttackCharge;
-            attackGauge_ = kZero;
-            heavyAimDelayTimer_ = 0;
-            if (movement && enemyType == EnemyMovementScript::EnemyType::ParallelChaser) {
-                movement->ResetParallelCruiseTimer();
-            }
-        }
+    case AiState::Aiming:
+        UpdateAimingState(pos, playerPos, distToPlayer, movement, isHeavy, isShooter, isBomber);
         break;
-    }
-    case AiState::AttackCharge: {
-        if (!isBomber && !HasLineOfSightToPlayer()) {
-            attackGauge_ = (std::max)(kZero, attackGauge_ - attackGaugeSpeed_ * kChargeDecayMul);
-            if (attackGauge_ <= kZero) {
-                aiState_ = AiState::Aiming;
-            }
-            break;
-        }
-
-        attackGauge_ += attackGaugeSpeed_;
-
-        // 予備動作 1: 高周波震動
-        float shakeAngle = attackGauge_ * kChargeShakeFreqMul;
-        float shakeOffset = std::sin(shakeAngle) * (kChargeShakeIntensity * attackGauge_);
-        pos.x += shakeOffset;
-
-        // 予備動作 2: チャージ発光（黄 → 赤白点滅）
-        bool isHitFlashing = (health != nullptr && health->IsHitFlashing());
-        if (owner_ && !isHitFlashing) {
-            if (auto* mr = owner_->GetComponent<MeshRendererComponent>()) {
-                Vector4 chargeColor = health ? health->GetOriginalColor() : kDefaultEnemyColor;
-                if (attackGauge_ >= kChargeCriticalThreshold) {
-                    bool blink = (static_cast<int>(attackGauge_ * kChargeBlinkFreqMul) % kBlinkModulo) == 0;
-                    chargeColor = blink ? kMarkerWhiteFlash : kMarkerRedColor;
-                } else if (attackGauge_ >= kChargeWarningThreshold) {
-                    chargeColor = kMarkerYellowColor;
-                }
-                mr->SetColor(chargeColor);
-            }
-        }
-
-        if (attackGauge_ >= kOne) {
-            aiState_ = AiState::PounceStrike;
-            strikeVulnerableTimer_ = strikeDurationFrames_;
-        }
+    case AiState::AttackCharge:
+        UpdateAttackChargeState(pos, health, isBomber);
         break;
-    }
-    case AiState::PounceStrike: {
-        if (owner_) {
-            Vector3 baseScale = health
-                ? health->GetOriginalScale()
-                : Vector3{ EnemyHealthScript::kEnemyBaseScale, EnemyHealthScript::kEnemyBaseScale, EnemyHealthScript::kEnemyBaseScale };
-            float pulse = kHalf + kHalf * std::sin(airbornePulseTimer_ * kAirborneScalePulseFrequency);
-            float baseMul = isHeavy ? kHeavyPounceScaleMultiplier : kAirborneBaseScaleMultiplier;
-            float pulseDelta = isHeavy ? kHeavyPouncePulseDelta : kAirbornePulseScaleDelta;
-            float scaleMultiplier = baseMul + pulse * pulseDelta;
-            owner_->SetScale({
-                baseScale.x * scaleMultiplier,
-                baseScale.y * scaleMultiplier,
-                baseScale.z * scaleMultiplier
-            });
-        }
-
-        bool isHitFlashing = (health != nullptr && health->IsHitFlashing());
-        if (owner_ && !isHitFlashing) {
-            if (auto* mr = owner_->GetComponent<MeshRendererComponent>()) {
-                bool blink = (strikeVulnerableTimer_ % kPounceBlinkPeriod) < kPounceBlinkHalf;
-                mr->SetColor(blink ? kMarkerWhiteFlash : kMarkerRedColor);
-            }
-        }
-
-        if (strikeVulnerableTimer_ > 0) {
-            strikeVulnerableTimer_--;
-            if (strikeVulnerableTimer_ == 0) {
-                aiState_ = AiState::UnavoidableAttack;
-            }
-        }
+    case AiState::PounceStrike:
+        UpdatePounceStrikeState(health, isHeavy);
         break;
-    }
-    case AiState::UnavoidableAttack: {
-        if (health) {
-            health->RestoreOriginalScale();
-        }
-
-        if (isBomber) {
-            ThrowBomb();
-        } else {
-            FireBullet();
-        }
-        aiState_ = AiState::Cooldown;
-        cooldownTimer_ = ApplyCooldownRandomJitter(cooldownDuration_, kCooldownJitterRatio, kMinJitteredCooldownFrames);
-        if (health) {
-            health->RestoreOriginalColor();
-        }
+    case AiState::UnavoidableAttack:
+        UpdateUnavoidableAttackState(health, isBomber);
         break;
-    }
-    case AiState::Cooldown: {
-        if (health) {
-            health->RestoreOriginalScale();
-        }
-
-        if (cooldownTimer_ > 0) {
-            cooldownTimer_--;
-            if (cooldownTimer_ == 0) {
-                aiState_ = AiState::Aiming;
-                attackGauge_ = kZero;
-            }
-        }
+    case AiState::Cooldown:
+        UpdateCooldownState(health);
         break;
-    }
-    case AiState::Stun: {
-        if (health && !health->IsHitSquashing()) {
-            health->RestoreOriginalScale();
-        }
-
-        stunAnimTimer_ += kOne;
-        currentDownPoseRatio_ = (std::min)(kOne, currentDownPoseRatio_ + kDownPoseLerpSpeed);
-
-        bool isHitFlashing = (health != nullptr && health->IsHitFlashing());
-
-        if (stunPhase_ == StunPhase::Descending) {
-            if (downCollapseTimer_ > 0) {
-                downCollapseTimer_--;
-            }
-
-            float wobble = std::sin(stunAnimTimer_ * kDescendWobbleFreq) * kDescendWobbleRollAmp * (kOne - currentDownPoseRatio_ * kHalf);
-            float downPitch = kDownPitchRad * currentDownPoseRatio_;
-            float downRoll = downRollSign_ * kDownRollRad * currentDownPoseRatio_ + wobble;
-            owner_->SetRotate({ downPitch, downYawLock_, downRoll });
-
-            if (!isHitFlashing) {
-                if (auto* mr = owner_->GetComponent<MeshRendererComponent>()) {
-                    mr->SetColor(kDownedBodyColor);
-                }
-            }
-
-            bool reachedGround = (movement == nullptr) || movement->IsAtDownGroundHeight(pos.y);
-            if (reachedGround && downCollapseTimer_ <= 0) {
-                stunPhase_ = StunPhase::Downed;
-                stunTimer_ = kDownDurationFrames;
-                currentDownPoseRatio_ = kOne;
-            }
-        } else {
-            // 地上ダウン維持フェーズ（2.0秒間静止し、復帰直前に軽い点滅予兆）
-            owner_->SetRotate({ kDownPitchRad, downYawLock_, downRollSign_ * kDownRollRad });
-
-            if (!isHitFlashing) {
-                if (auto* mr = owner_->GetComponent<MeshRendererComponent>()) {
-                    Vector4 bodyColor = kDownedBodyColor;
-                    if (stunTimer_ <= kDownWakeupBlinkFrames) {
-                        bool blink = (stunTimer_ % kDownWakeupBlinkPeriod) < kDownWakeupBlinkHalf;
-                        bodyColor = blink ? kDownWakeupFlashColor : kDownedBodyColor;
-                    }
-                    mr->SetColor(bodyColor);
-                }
-            }
-
-            if (stunTimer_ > 0) {
-                stunTimer_--;
-                if (stunTimer_ == 0) {
-                    stunPhase_ = StunPhase::None;
-                    currentDownPoseRatio_ = kZero;
-                    attackGauge_ = kZero;
-                    rushAimDelayTimer_ = 0;
-                    heavyAimDelayTimer_ = 0;
-                    if (movement) {
-                        movement->ResetParallelCruiseTimer();
-                    }
-                    aiState_ = AiState::Cooldown;
-                    cooldownTimer_ = ApplyCooldownRandomJitter(postDownCooldownFrames_, kCooldownJitterRatio, kMinJitteredCooldownFrames);
-                    if (health) {
-                        health->RestoreOriginalColor();
-                        if (!health->IsHitSquashing()) {
-                            health->RestoreOriginalScale();
-                        }
-                    }
-                }
-            }
-        }
+    case AiState::Stun:
+        UpdateStunState(pos, health, movement);
         break;
-    }
     case AiState::Ghost:
         break;
     }
 
     owner_->SetPosition(pos);
+}
+
+void EnemyAIScript::UpdateAimingState(
+    const Vector3& pos,
+    const Vector3& playerPos,
+    float distToPlayer,
+    EnemyMovementScript* movement,
+    bool isHeavy,
+    bool isShooter,
+    bool isBomber) {
+    // 個体別の初回攻撃待機ゆらぎを消費し、同時出現した同種敵の一斉攻撃を防ぐ
+    if (initialAttackJitterTimer_ > 0) {
+        initialAttackJitterTimer_--;
+        return;
+    }
+
+    const auto enemyType = movement ? movement->GetEnemyType() : EnemyMovementScript::EnemyType::Ambush;
+    bool readyToCharge = false;
+    if (enemyType == EnemyMovementScript::EnemyType::ParallelChaser) {
+        readyToCharge = (movement != nullptr && movement->IsParallelCruiseReady());
+    } else if (enemyType == EnemyMovementScript::EnemyType::RushSurround) {
+        rushAimDelayTimer_++;
+        readyToCharge = (rushAimDelayTimer_ >= kRushSurroundAimDelayFrames);
+    } else if (enemyType == EnemyMovementScript::EnemyType::HeavyPursuer || isHeavy) {
+        heavyAimDelayTimer_++;
+        readyToCharge = (heavyAimDelayTimer_ >= heavyAimDelayFrames_);
+    } else {
+        readyToCharge = true;
+    }
+
+    const float perceptionRange = isBomber
+        ? kBomberPerceptionRange
+        : (isHeavy ? kHeavyPerceptionRange : (isShooter ? kShooterPerceptionRange : kAmbushPerceptionRange));
+    // ボマーは山なり放物線投擲のため、自機前方側の射程内であれば地上ビル遮蔽に縛られず投擲可能
+    const bool canEngageTarget = isBomber
+        ? (pos.z >= playerPos.z - kBomberFrontAllowedBackOffset)
+        : HasLineOfSightToPlayer();
+    if (readyToCharge && distToPlayer <= perceptionRange && canEngageTarget) {
+        aiState_ = AiState::AttackCharge;
+        attackGauge_ = kZero;
+        heavyAimDelayTimer_ = 0;
+        if (movement && enemyType == EnemyMovementScript::EnemyType::ParallelChaser) {
+            movement->ResetParallelCruiseTimer();
+        }
+    }
+}
+
+void EnemyAIScript::UpdateAttackChargeState(Vector3& pos, EnemyHealthScript* health, bool isBomber) {
+    if (!isBomber && !HasLineOfSightToPlayer()) {
+        attackGauge_ = (std::max)(kZero, attackGauge_ - attackGaugeSpeed_ * kChargeDecayMul);
+        if (attackGauge_ <= kZero) {
+            aiState_ = AiState::Aiming;
+        }
+        return;
+    }
+
+    attackGauge_ += attackGaugeSpeed_;
+
+    // 予備動作 1: 高周波震動
+    const float shakeAngle = attackGauge_ * kChargeShakeFreqMul;
+    pos.x += std::sin(shakeAngle) * (kChargeShakeIntensity * attackGauge_);
+
+    // 予備動作 2: チャージ発光（黄 → 赤白点滅）
+    const bool isHitFlashing = (health != nullptr && health->IsHitFlashing());
+    if (owner_ && !isHitFlashing) {
+        if (auto* mr = owner_->GetComponent<MeshRendererComponent>()) {
+            Vector4 chargeColor = health ? health->GetOriginalColor() : kDefaultEnemyColor;
+            if (attackGauge_ >= kChargeCriticalThreshold) {
+                const bool blink = (static_cast<int>(attackGauge_ * kChargeBlinkFreqMul) % kBlinkModulo) == 0;
+                chargeColor = blink ? kMarkerWhiteFlash : kMarkerRedColor;
+            } else if (attackGauge_ >= kChargeWarningThreshold) {
+                chargeColor = kMarkerYellowColor;
+            }
+            mr->SetColor(chargeColor);
+        }
+    }
+
+    if (attackGauge_ >= kOne) {
+        aiState_ = AiState::PounceStrike;
+        strikeVulnerableTimer_ = strikeDurationFrames_;
+    }
+}
+
+void EnemyAIScript::UpdatePounceStrikeState(EnemyHealthScript* health, bool isHeavy) {
+    if (owner_) {
+        const Vector3 baseScale = health
+            ? health->GetOriginalScale()
+            : Vector3{
+                EnemyHealthScript::kEnemyBaseScale,
+                EnemyHealthScript::kEnemyBaseScale,
+                EnemyHealthScript::kEnemyBaseScale
+            };
+        const float pulse = kHalf + kHalf * std::sin(airbornePulseTimer_ * kAirborneScalePulseFrequency);
+        const float baseMul = isHeavy ? kHeavyPounceScaleMultiplier : kAirborneBaseScaleMultiplier;
+        const float pulseDelta = isHeavy ? kHeavyPouncePulseDelta : kAirbornePulseScaleDelta;
+        const float scaleMultiplier = baseMul + pulse * pulseDelta;
+        owner_->SetScale({
+            baseScale.x * scaleMultiplier,
+            baseScale.y * scaleMultiplier,
+            baseScale.z * scaleMultiplier
+        });
+    }
+
+    const bool isHitFlashing = (health != nullptr && health->IsHitFlashing());
+    if (owner_ && !isHitFlashing) {
+        if (auto* mr = owner_->GetComponent<MeshRendererComponent>()) {
+            const bool blink = (strikeVulnerableTimer_ % kPounceBlinkPeriod) < kPounceBlinkHalf;
+            mr->SetColor(blink ? kMarkerWhiteFlash : kMarkerRedColor);
+        }
+    }
+
+    if (strikeVulnerableTimer_ > 0) {
+        strikeVulnerableTimer_--;
+        if (strikeVulnerableTimer_ == 0) {
+            aiState_ = AiState::UnavoidableAttack;
+        }
+    }
+}
+
+void EnemyAIScript::UpdateUnavoidableAttackState(EnemyHealthScript* health, bool isBomber) {
+    if (health) {
+        health->RestoreOriginalScale();
+    }
+
+    if (isBomber) {
+        ThrowBomb();
+    } else {
+        FireBullet();
+    }
+    aiState_ = AiState::Cooldown;
+    cooldownTimer_ = ApplyCooldownRandomJitter(cooldownDuration_, kCooldownJitterRatio, kMinJitteredCooldownFrames);
+    if (health) {
+        health->RestoreOriginalColor();
+    }
+}
+
+void EnemyAIScript::UpdateCooldownState(EnemyHealthScript* health) {
+    if (health) {
+        health->RestoreOriginalScale();
+    }
+
+    if (cooldownTimer_ > 0) {
+        cooldownTimer_--;
+        if (cooldownTimer_ == 0) {
+            aiState_ = AiState::Aiming;
+            attackGauge_ = kZero;
+        }
+    }
+}
+
+void EnemyAIScript::UpdateStunState(
+    const Vector3& pos,
+    EnemyHealthScript* health,
+    EnemyMovementScript* movement) {
+    if (health && !health->IsHitSquashing()) {
+        health->RestoreOriginalScale();
+    }
+
+    stunAnimTimer_ += kOne;
+    currentDownPoseRatio_ = (std::min)(kOne, currentDownPoseRatio_ + kDownPoseLerpSpeed);
+
+    const bool isHitFlashing = (health != nullptr && health->IsHitFlashing());
+
+    if (stunPhase_ == StunPhase::Descending) {
+        if (downCollapseTimer_ > 0) {
+            downCollapseTimer_--;
+        }
+
+        const float wobble =
+            std::sin(stunAnimTimer_ * kDescendWobbleFreq) * kDescendWobbleRollAmp * (kOne - currentDownPoseRatio_ * kHalf);
+        const float downPitch = kDownPitchRad * currentDownPoseRatio_;
+        const float downRoll = downRollSign_ * kDownRollRad * currentDownPoseRatio_ + wobble;
+        owner_->SetRotate({ downPitch, downYawLock_, downRoll });
+
+        if (!isHitFlashing) {
+            if (auto* mr = owner_->GetComponent<MeshRendererComponent>()) {
+                mr->SetColor(kDownedBodyColor);
+            }
+        }
+
+        const bool reachedGround = (movement == nullptr) || movement->IsAtDownGroundHeight(pos.y);
+        if (reachedGround && downCollapseTimer_ <= 0) {
+            stunPhase_ = StunPhase::Downed;
+            stunTimer_ = kDownDurationFrames;
+            currentDownPoseRatio_ = kOne;
+        }
+        return;
+    }
+
+    // 地上ダウン維持フェーズ（2.0 秒間静止し、復帰直前に点滅予兆）
+    owner_->SetRotate({ kDownPitchRad, downYawLock_, downRollSign_ * kDownRollRad });
+
+    if (!isHitFlashing) {
+        if (auto* mr = owner_->GetComponent<MeshRendererComponent>()) {
+            Vector4 bodyColor = kDownedBodyColor;
+            if (stunTimer_ <= kDownWakeupBlinkFrames) {
+                const bool blink = (stunTimer_ % kDownWakeupBlinkPeriod) < kDownWakeupBlinkHalf;
+                bodyColor = blink ? kDownWakeupFlashColor : kDownedBodyColor;
+            }
+            mr->SetColor(bodyColor);
+        }
+    }
+
+    if (stunTimer_ <= 0) return;
+    stunTimer_--;
+    if (stunTimer_ != 0) return;
+
+    stunPhase_ = StunPhase::None;
+    currentDownPoseRatio_ = kZero;
+    attackGauge_ = kZero;
+    rushAimDelayTimer_ = 0;
+    heavyAimDelayTimer_ = 0;
+    if (movement) {
+        movement->ResetParallelCruiseTimer();
+    }
+    aiState_ = AiState::Cooldown;
+    cooldownTimer_ = ApplyCooldownRandomJitter(postDownCooldownFrames_, kCooldownJitterRatio, kMinJitteredCooldownFrames);
+    if (health) {
+        health->RestoreOriginalColor();
+        if (!health->IsHitSquashing()) {
+            health->RestoreOriginalScale();
+        }
+    }
 }
 
 void EnemyAIScript::FireBullet() {
@@ -609,7 +648,7 @@ void EnemyAIScript::FireBullet() {
         }
         : Vector3{ pos.x, pos.y, pos.z + kBulletSpawnOffsetZ };
 
-    GameObject* bulletObj = ScriptComponent::Instantiate(kBulletPrefabName, spawnPos);
+    GameObject* bulletObj = BulletScript::AcquirePooledBullet(spawnPos, false);
     if (bulletObj) {
         if (auto* bulletScript = bulletObj->GetComponent<BulletScript>()) {
             bulletScript->SetDirection(dir);

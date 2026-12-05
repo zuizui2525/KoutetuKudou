@@ -6,7 +6,7 @@
 EditorNotification::ToastItem EditorNotification::sCurrentToast_{};
 
 namespace {
-    // 定数定義 (マジックナンバー排除)
+    // 通知表示定数
     constexpr float kFadeInDuration = 0.2f;       // フェードイン時間（秒）
     constexpr float kFadeOutDuration = 0.5f;      // フェードアウト時間（秒）
     constexpr float kToastOffsetY = 42.0f;        // 画面上部からのYオフセット

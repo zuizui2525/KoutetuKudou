@@ -67,7 +67,7 @@ bool WindowApp::ProcessMessage() {
 }
 
 LRESULT CALLBACK WindowApp::WindowProc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
-    // ImGui用の処理を先に通す（ここ重要！）
+    // ImGui のメッセージ処理をアプリケーション側より先に評価する
 #ifdef _USEIMGUI
     if (ImGui_ImplWin32_WndProcHandler(hwnd, msg, wparam, lparam)) {
         return true;

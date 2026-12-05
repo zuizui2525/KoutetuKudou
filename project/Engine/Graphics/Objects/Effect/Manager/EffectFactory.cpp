@@ -17,6 +17,7 @@
 #include "../Settings/CylinderAuraEffectSetting.h"
 #include "../Settings/RippleEffectSetting.h"
 #include "../Settings/BulletTrailEffectSetting.h"
+#include "../Settings/TacticalParticleEffectSettings.h"
 
 EffectFactory* EffectFactory::GetInstance() {
     static EffectFactory instance;
@@ -50,4 +51,9 @@ void EffectFactory::RegisterAllEffects() {
     effectMgr->RegisterEffect(SmallRippleEffectSetting());
     effectMgr->RegisterEffect(WaterDropEffectSetting());
     effectMgr->RegisterEffect(BulletTrailEffectSetting());
+    effectMgr->RegisterEffect(RoutePathEffectSetting());
+    effectMgr->RegisterEffect(RouteSparkEffectSetting());
+    effectMgr->RegisterEffect(ZonePerimeterEffectSetting());
+    effectMgr->RegisterEffect(ZoneWispEffectSetting());
+    effectMgr->RegisterEffect(ZoneBurstRingEffectSetting());
 }

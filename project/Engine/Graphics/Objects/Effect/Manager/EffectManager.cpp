@@ -13,6 +13,51 @@
 #include <imgui.h>
 #endif
 
+namespace {
+    const std::string kDefaultParticleTextureKey = "white";
+    constexpr float kFadeResetStartDist = 0.0f;
+    constexpr float kFadeResetEndDist = 1.0f;
+    constexpr float kFadeResetStrength = 0.0f;
+
+    // 共有 GPU パーティクル基準設定（視界を遮らない小粒・短寿命の丸火花）
+    constexpr const char* kDefaultGpuPresetName = "CompactSpark";
+    constexpr const char* kDefaultGpuTextureKey = "circle";
+    constexpr Vector3 kDefaultGpuStartScale = { 0.08f, 0.08f, 0.08f };
+    constexpr Vector3 kDefaultGpuEndScale = { 0.01f, 0.01f, 0.01f };
+    constexpr Vector4 kDefaultGpuStartColor = { 1.0f, 0.72f, 0.32f, 0.72f };
+    constexpr Vector4 kDefaultGpuEndColor = { 1.0f, 0.30f, 0.08f, 0.0f };
+    constexpr Vector3 kDefaultGpuMinVelocity = { -2.2f, 0.6f, -2.2f };
+    constexpr Vector3 kDefaultGpuMaxVelocity = { 2.2f, 3.2f, 2.2f };
+    constexpr float kDefaultGpuMinLifeTime = 0.16f;
+    constexpr float kDefaultGpuMaxLifeTime = 0.34f;
+    constexpr float kDefaultGpuGravity = 5.5f;
+    constexpr float kDefaultGpuKillAtY = -999.0f;
+    constexpr float kDefaultGpuSpawnRate = 0.0f;
+    constexpr uint32_t kDefaultGpuBurstCount = 12;
+    constexpr int kDefaultGpuBlendModeAdd = 1;
+
+    GPUParticleSetting CreateDefaultCompactSparkSetting() {
+        GPUParticleSetting setting{};
+        setting.name = kDefaultGpuPresetName;
+        setting.textureKey = kDefaultGpuTextureKey;
+        setting.startScale = kDefaultGpuStartScale;
+        setting.endScale = kDefaultGpuEndScale;
+        setting.startColor = kDefaultGpuStartColor;
+        setting.endColor = kDefaultGpuEndColor;
+        setting.minVelocity = kDefaultGpuMinVelocity;
+        setting.maxVelocity = kDefaultGpuMaxVelocity;
+        setting.minLifeTime = kDefaultGpuMinLifeTime;
+        setting.maxLifeTime = kDefaultGpuMaxLifeTime;
+        setting.gravity = kDefaultGpuGravity;
+        setting.killAtY = kDefaultGpuKillAtY;
+        setting.spawnRatePerSec = kDefaultGpuSpawnRate;
+        setting.isAutoSpawning = false;
+        setting.burstCount = kDefaultGpuBurstCount;
+        setting.blendMode = kDefaultGpuBlendModeAdd;
+        return setting;
+    }
+}
+
 EffectManager* EffectManager::GetInstance() {
     static EffectManager instance;
     return &instance;
@@ -21,8 +66,10 @@ EffectManager* EffectManager::GetInstance() {
 void EffectManager::Initialize() {
     effectMap_.clear();
     effectDrawOrder_.clear();
+    BaseParticleObject::SetGlobalDistanceFade(kFadeResetStartDist, kFadeResetEndDist, kFadeResetStrength);
     gpuParticle_ = std::make_unique<GPUParticleObject>();
     gpuParticle_->Initialize(GPUParticleObject::kDefaultMaxParticles);
+    gpuParticle_->ApplySetting(CreateDefaultCompactSparkSetting());
     gpuParticle_->Reset(); // 初期状態では粒子を一切放出せず待機
     Log::Write(L" ├─ 【エフェクトシステム初期化】 エフェクトマネージャおよびGPUパーティクルの初期化を完了しました。");
 }
@@ -35,6 +82,7 @@ void EffectManager::Finalize() {
     effectMap_.clear();
     effectDrawOrder_.clear();
     gpuParticle_.reset();
+    BaseParticleObject::SetGlobalDistanceFade(kFadeResetStartDist, kFadeResetEndDist, kFadeResetStrength);
     Log::Write(L" └─ 【エフェクトシステム終了処理完了】 すべてのエフェクトリソースの破棄が完了しました。");
 }
 
@@ -61,7 +109,8 @@ void EffectManager::Draw() {
     for (const auto& effectName : effectDrawOrder_) {
         auto it = effectMap_.find(effectName);
         if (it != effectMap_.end() && it->second) {
-            it->second->Draw();
+            const std::string& texKey = it->second->GetSetting().textureName;
+            it->second->Draw(texKey.empty() ? kDefaultParticleTextureKey : texKey);
         }
     }
     if (gpuParticle_) {
@@ -166,6 +215,17 @@ void EffectManager::StopEffect(const std::string& name) {
     }
 }
 
+void EffectManager::ClearEffect(const std::string& name) {
+    auto it = effectMap_.find(name);
+    if (it != effectMap_.end() && it->second) {
+        it->second->ClearParticles();
+    }
+}
+
+void EffectManager::SetDistanceFade(float startDist, float endDist, float strength) {
+    BaseParticleObject::SetGlobalDistanceFade(startDist, endDist, strength);
+}
+
 void EffectManager::ImGuiControl(const std::string& name) {
 #ifdef _USEIMGUI
     (void)name;
@@ -185,7 +245,7 @@ void EffectManager::ImGuiControl(const std::string& name) {
     // 2. エフェクト詳細設定ウィンドウ（個別コントロール）
     if (isWindowOpen_) {
         if (ImGui::Begin("エフェクト詳細設定###Effects Control", &isWindowOpen_)) {
-            // スライダー調整用定数（マジックナンバー排除）
+            // スライダー調整用定数
             constexpr float kFloatDragSpeed = 0.1f;
             constexpr float kScaleDragSpeed = 0.05f;
             constexpr float kLifeTimeMinLimit = 0.1f;

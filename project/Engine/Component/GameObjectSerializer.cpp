@@ -33,6 +33,7 @@ namespace {
     constexpr size_t kVector4Dimension = 4;
     constexpr int kIndentStep = 2;
     constexpr Vector2 kZeroVec2 = { 0.0f, 0.0f };
+    constexpr Vector2 kOneVec2 = { 1.0f, 1.0f };
     constexpr Vector3 kZeroVec3 = { 0.0f, 0.0f, 0.0f };
     constexpr Vector3 kOneVec3 = { 1.0f, 1.0f, 1.0f };
     constexpr Vector4 kWhiteColor = { 1.0f, 1.0f, 1.0f, 1.0f };
@@ -235,10 +236,7 @@ namespace {
         oss << ind << "\"offset_scale\": "; WriteVec3(oss, off.scale);
     }
 
-    void SerializeComponentBody(std::ostringstream& oss, IComponent* comp, const std::string& ind) {
-        const std::string typeName = comp->GetComponentTypeName();
-        oss << ind << "\"type\": \"" << typeName << "\"";
-
+    bool TrySerializeVisualComponent(std::ostringstream& oss, IComponent* comp, const std::string& ind) {
         if (auto* mr = dynamic_cast<MeshRendererComponent*>(comp)) {
             oss << ",\n";
             oss << ind << "\"mesh_type\": " << static_cast<int>(mr->GetMeshType()) << ",\n";
@@ -252,8 +250,11 @@ namespace {
             oss << ind << "\"lighting_mode\": " << mr->GetLightingMode() << ",\n";
             oss << ind << "\"shininess\": " << mr->GetShininess() << ",\n";
             oss << ind << "\"environment_coefficient\": " << mr->GetEnvironmentCoefficient() << ",\n";
+            oss << ind << "\"uv_scale\": "; WriteVec2(oss, mr->GetUvScale()); oss << ",\n";
             WriteOffsetTransform(oss, ind, mr->GetOffset());
-        } else if (auto* sr = dynamic_cast<SpriteRendererComponent*>(comp)) {
+            return true;
+        }
+        if (auto* sr = dynamic_cast<SpriteRendererComponent*>(comp)) {
             oss << ",\n";
             oss << ind << "\"shape_type\": " << static_cast<int>(sr->GetShapeType()) << ",\n";
             oss << ind << "\"texture_key\": \"" << sr->GetTextureKey() << "\",\n";
@@ -265,33 +266,85 @@ namespace {
             oss << ind << "\"thickness\": " << sr->GetLineThickness() << ",\n";
             oss << ind << "\"color\": "; WriteVec4(oss, sr->GetColor()); oss << ",\n";
             WriteOffsetTransform(oss, ind, sr->GetOffset());
-        } else if (auto* bc = dynamic_cast<BoxColliderComponent*>(comp)) {
+            return true;
+        }
+        if (auto* tr2 = dynamic_cast<TextRenderer2DComponent*>(comp)) {
+            oss << ",\n";
+            oss << ind << "\"text\": \"" << tr2->GetText() << "\",\n";
+            oss << ind << "\"font_name\": \"" << tr2->GetFontName() << "\",\n";
+            oss << ind << "\"font_size\": " << tr2->GetFontSize() << ",\n";
+            oss << ind << "\"color\": "; WriteVec4(oss, tr2->GetColor()); oss << ",\n";
+            oss << ind << "\"alignment\": " << tr2->GetAlignment() << ",\n";
+            oss << ind << "\"is_bold\": " << (tr2->IsBold() ? "true" : "false") << ",\n";
+            oss << ind << "\"is_italic\": " << (tr2->IsItalic() ? "true" : "false") << ",\n";
+            oss << ind << "\"enable_outline\": " << (tr2->IsOutlineEnabled() ? "true" : "false") << ",\n";
+            oss << ind << "\"outline_color\": "; WriteVec4(oss, tr2->GetOutlineColor()); oss << ",\n";
+            oss << ind << "\"outline_width\": " << tr2->GetOutlineWidth() << ",\n";
+            oss << ind << "\"is_screen_space\": " << (tr2->IsScreenSpace() ? "true" : "false") << ",\n";
+            WriteOffsetTransform(oss, ind, tr2->GetOffset());
+            return true;
+        }
+        if (auto* tr3 = dynamic_cast<TextRenderer3DComponent*>(comp)) {
+            oss << ",\n";
+            oss << ind << "\"text\": \"" << tr3->GetText() << "\",\n";
+            oss << ind << "\"font_name\": \"" << tr3->GetFontName() << "\",\n";
+            oss << ind << "\"font_size\": " << tr3->GetFontSize() << ",\n";
+            oss << ind << "\"color\": "; WriteVec4(oss, tr3->GetColor()); oss << ",\n";
+            oss << ind << "\"alignment\": " << tr3->GetAlignment() << ",\n";
+            oss << ind << "\"billboard_mode\": " << static_cast<int>(tr3->GetBillboardMode()) << ",\n";
+            oss << ind << "\"world_scale\": " << tr3->GetWorldScale() << ",\n";
+            oss << ind << "\"lighting_mode\": " << tr3->GetLightingMode() << ",\n";
+            oss << ind << "\"is_bold\": " << (tr3->IsBold() ? "true" : "false") << ",\n";
+            oss << ind << "\"is_italic\": " << (tr3->IsItalic() ? "true" : "false") << ",\n";
+            oss << ind << "\"enable_outline\": " << (tr3->IsOutlineEnabled() ? "true" : "false") << ",\n";
+            oss << ind << "\"outline_color\": "; WriteVec4(oss, tr3->GetOutlineColor()); oss << ",\n";
+            oss << ind << "\"outline_width\": " << tr3->GetOutlineWidth() << ",\n";
+            WriteOffsetTransform(oss, ind, tr3->GetOffset());
+            return true;
+        }
+        return false;
+    }
+
+    bool TrySerializePhysicsAndAudioComponent(std::ostringstream& oss, IComponent* comp, const std::string& ind) {
+        if (auto* bc = dynamic_cast<BoxColliderComponent*>(comp)) {
             oss << ",\n";
             oss << ind << "\"center\": "; WriteVec3(oss, bc->GetCenterOffset()); oss << ",\n";
             oss << ind << "\"size\": "; WriteVec3(oss, bc->GetSize()); oss << ",\n";
             oss << ind << "\"is_trigger\": " << (bc->IsTrigger() ? "true" : "false") << ",\n";
             oss << ind << "\"show_gizmo\": " << (bc->IsShowDebugGizmo() ? "true" : "false") << ",\n";
             oss << ind << "\"wire_thickness\": " << bc->GetGizmoWireThickness();
-        } else if (auto* sc = dynamic_cast<SphereColliderComponent*>(comp)) {
+            return true;
+        }
+        if (auto* sc = dynamic_cast<SphereColliderComponent*>(comp)) {
             oss << ",\n";
             oss << ind << "\"center\": "; WriteVec3(oss, sc->GetCenterOffset()); oss << ",\n";
             oss << ind << "\"radius\": " << sc->GetRadius() << ",\n";
             oss << ind << "\"is_trigger\": " << (sc->IsTrigger() ? "true" : "false") << ",\n";
             oss << ind << "\"show_gizmo\": " << (sc->IsShowDebugGizmo() ? "true" : "false") << ",\n";
             oss << ind << "\"wire_thickness\": " << sc->GetGizmoWireThickness();
-        } else if (auto* as = dynamic_cast<AudioSourceComponent*>(comp)) {
+            return true;
+        }
+        if (auto* as = dynamic_cast<AudioSourceComponent*>(comp)) {
             oss << ",\n";
             oss << ind << "\"file_path\": \"" << as->GetFilePath() << "\",\n";
             oss << ind << "\"volume\": " << as->GetVolume() << ",\n";
             oss << ind << "\"loop\": " << (as->IsLoop() ? "true" : "false") << ",\n";
             oss << ind << "\"auto_play\": " << (as->IsAutoPlay() ? "true" : "false");
-        } else if (auto* pe = dynamic_cast<ParticleEffectComponent*>(comp)) {
+            return true;
+        }
+        return false;
+    }
+
+    bool TrySerializeEffectAndCameraComponent(std::ostringstream& oss, IComponent* comp, const std::string& ind) {
+        if (auto* pe = dynamic_cast<ParticleEffectComponent*>(comp)) {
             oss << ",\n";
             oss << ind << "\"effect_name\": \"" << pe->GetEffectName() << "\",\n";
             oss << ind << "\"offset\": "; WriteVec3(oss, pe->GetOffset()); oss << ",\n";
             oss << ind << "\"loop\": " << (pe->IsLoop() ? "true" : "false") << ",\n";
             oss << ind << "\"auto_play\": " << (pe->IsAutoPlay() ? "true" : "false");
-        } else if (auto* gpuComp = dynamic_cast<GPUParticleComponent*>(comp)) {
+            return true;
+        }
+        if (auto* gpuComp = dynamic_cast<GPUParticleComponent*>(comp)) {
             oss << ",\n";
             oss << ind << "\"preset_name\": \"" << gpuComp->GetPresetName() << "\",\n";
             oss << ind << "\"texture_key\": \"" << gpuComp->GetTextureKey() << "\",\n";
@@ -310,7 +363,9 @@ namespace {
             oss << ind << "\"firework_text\": \"" << gpuComp->GetFireworkText() << "\",\n";
             oss << ind << "\"launch_height\": " << gpuComp->GetLaunchHeight() << ",\n";
             oss << ind << "\"text_scale\": " << gpuComp->GetTextScale();
-        } else if (auto* cam = dynamic_cast<CameraComponent*>(comp)) {
+            return true;
+        }
+        if (auto* cam = dynamic_cast<CameraComponent*>(comp)) {
             oss << ",\n";
             oss << ind << "\"fov\": " << cam->GetFov() << ",\n";
             oss << ind << "\"near_z\": " << cam->GetNearZ() << ",\n";
@@ -318,7 +373,9 @@ namespace {
             oss << ind << "\"is_main_camera\": " << (cam->IsMainCamera() ? "true" : "false") << ",\n";
             oss << ind << "\"use_target\": " << (cam->IsUseTarget() ? "true" : "false") << ",\n";
             oss << ind << "\"target\": "; WriteVec3(oss, cam->GetTarget());
-        } else if (auto* light = dynamic_cast<LightComponent*>(comp)) {
+            return true;
+        }
+        if (auto* light = dynamic_cast<LightComponent*>(comp)) {
             oss << ",\n";
             std::string lightTypeStr = "Directional";
             if (light->GetLightType() == LightComponent::LightType::Point) {
@@ -333,37 +390,13 @@ namespace {
             oss << ind << "\"decay\": " << light->GetDecay() << ",\n";
             oss << ind << "\"spot_angle\": " << light->GetSpotAngle() << ",\n";
             oss << ind << "\"spot_falloff_start\": " << light->GetSpotFalloffStart();
-        } else if (auto* tr2 = dynamic_cast<TextRenderer2DComponent*>(comp)) {
-            oss << ",\n";
-            oss << ind << "\"text\": \"" << tr2->GetText() << "\",\n";
-            oss << ind << "\"font_name\": \"" << tr2->GetFontName() << "\",\n";
-            oss << ind << "\"font_size\": " << tr2->GetFontSize() << ",\n";
-            oss << ind << "\"color\": "; WriteVec4(oss, tr2->GetColor()); oss << ",\n";
-            oss << ind << "\"alignment\": " << tr2->GetAlignment() << ",\n";
-            oss << ind << "\"is_bold\": " << (tr2->IsBold() ? "true" : "false") << ",\n";
-            oss << ind << "\"is_italic\": " << (tr2->IsItalic() ? "true" : "false") << ",\n";
-            oss << ind << "\"enable_outline\": " << (tr2->IsOutlineEnabled() ? "true" : "false") << ",\n";
-            oss << ind << "\"outline_color\": "; WriteVec4(oss, tr2->GetOutlineColor()); oss << ",\n";
-            oss << ind << "\"outline_width\": " << tr2->GetOutlineWidth() << ",\n";
-            oss << ind << "\"is_screen_space\": " << (tr2->IsScreenSpace() ? "true" : "false") << ",\n";
-            WriteOffsetTransform(oss, ind, tr2->GetOffset());
-        } else if (auto* tr3 = dynamic_cast<TextRenderer3DComponent*>(comp)) {
-            oss << ",\n";
-            oss << ind << "\"text\": \"" << tr3->GetText() << "\",\n";
-            oss << ind << "\"font_name\": \"" << tr3->GetFontName() << "\",\n";
-            oss << ind << "\"font_size\": " << tr3->GetFontSize() << ",\n";
-            oss << ind << "\"color\": "; WriteVec4(oss, tr3->GetColor()); oss << ",\n";
-            oss << ind << "\"alignment\": " << tr3->GetAlignment() << ",\n";
-            oss << ind << "\"billboard_mode\": " << static_cast<int>(tr3->GetBillboardMode()) << ",\n";
-            oss << ind << "\"world_scale\": " << tr3->GetWorldScale() << ",\n";
-            oss << ind << "\"lighting_mode\": " << tr3->GetLightingMode() << ",\n";
-            oss << ind << "\"is_bold\": " << (tr3->IsBold() ? "true" : "false") << ",\n";
-            oss << ind << "\"is_italic\": " << (tr3->IsItalic() ? "true" : "false") << ",\n";
-            oss << ind << "\"enable_outline\": " << (tr3->IsOutlineEnabled() ? "true" : "false") << ",\n";
-            oss << ind << "\"outline_color\": "; WriteVec4(oss, tr3->GetOutlineColor()); oss << ",\n";
-            oss << ind << "\"outline_width\": " << tr3->GetOutlineWidth() << ",\n";
-            WriteOffsetTransform(oss, ind, tr3->GetOffset());
-        } else if (auto* rot = dynamic_cast<RotatorComponent*>(comp)) {
+            return true;
+        }
+        return false;
+    }
+
+    void SerializeBehaviorOrScriptComponent(std::ostringstream& oss, IComponent* comp, const std::string& ind) {
+        if (auto* rot = dynamic_cast<RotatorComponent*>(comp)) {
             oss << ",\n";
             oss << ind << "\"rotation_speed\": "; WriteVec3(oss, rot->GetRotationSpeed());
         } else if (auto* osc = dynamic_cast<SinOscillatorComponent*>(comp)) {
@@ -403,13 +436,17 @@ namespace {
         }
     }
 
-    void DeserializeComponent(
-        GameObject* go,
-        const std::string& compBlock,
-        const GameObjectSerializer::DeserializeOptions& options
-    ) {
-        const std::string type = GameObjectSerializer::ExtractString(compBlock, "type");
+    void SerializeComponentBody(std::ostringstream& oss, IComponent* comp, const std::string& ind) {
+        const std::string typeName = comp->GetComponentTypeName();
+        oss << ind << "\"type\": \"" << typeName << "\"";
 
+        if (TrySerializeVisualComponent(oss, comp, ind)) return;
+        if (TrySerializePhysicsAndAudioComponent(oss, comp, ind)) return;
+        if (TrySerializeEffectAndCameraComponent(oss, comp, ind)) return;
+        SerializeBehaviorOrScriptComponent(oss, comp, ind);
+    }
+
+    bool TryDeserializeVisualComponent(GameObject* go, const std::string& type, const std::string& compBlock) {
         if (type == "MeshRenderer") {
             auto* mr = go->AddComponent<MeshRendererComponent>();
             mr->SetMeshType(static_cast<MeshRendererComponent::MeshType>(ExtractInt(compBlock, "mesh_type", kDefaultMeshType)));
@@ -417,7 +454,7 @@ namespace {
             mr->SetModelKey(GameObjectSerializer::ExtractString(compBlock, "model_key", "cube"));
             mr->SetAnimationKey(GameObjectSerializer::ExtractString(compBlock, "animation_key", ""));
             mr->SetAnimationPlaying(ExtractBool(compBlock, "is_animation_playing", false));
-            mr->SetShowSkeleton(ExtractBool(compBlock, "show_skeleton", true));
+            mr->SetShowSkeleton(ExtractBool(compBlock, "show_skeleton", false));
             const std::string envKey = HasJsonKey(compBlock, "env_map_key")
                 ? GameObjectSerializer::ExtractString(compBlock, "env_map_key", "")
                 : GameObjectSerializer::ExtractString(compBlock, "envmap_key", "");
@@ -429,10 +466,14 @@ namespace {
                 ? ExtractFloat(compBlock, "environment_coefficient", kDefaultEnvCoefficient)
                 : ExtractFloat(compBlock, "env_coefficient", kDefaultEnvCoefficient);
             mr->SetEnvironmentCoefficient(envCoeff);
+            mr->SetUvScale(ExtractVector2(compBlock, "uv_scale", kOneVec2));
             mr->SetOffset(ExtractOffsetTransform(compBlock));
-        } else if (type == "SpriteRenderer") {
+            return true;
+        }
+        if (type == "SpriteRenderer") {
             auto* sr = go->AddComponent<SpriteRendererComponent>();
-            sr->SetShapeType(static_cast<SpriteRendererComponent::ShapeType>(ExtractInt(compBlock, "shape_type", kDefaultSpriteShapeType)));
+            sr->SetShapeType(static_cast<SpriteRendererComponent::ShapeType>(
+                ExtractInt(compBlock, "shape_type", kDefaultSpriteShapeType)));
             sr->SetTextureKey(GameObjectSerializer::ExtractString(compBlock, "texture_key", "white"));
             sr->SetSize(ExtractVector2(compBlock, "size", kDefaultSpriteSize));
             sr->SetRadius(ExtractFloat(compBlock, "radius", kDefaultSpriteRadius));
@@ -442,7 +483,52 @@ namespace {
             sr->SetLineThickness(ExtractFloat(compBlock, "thickness", kDefaultLineThickness));
             sr->SetColor(ExtractVector4(compBlock, "color", kWhiteColor));
             sr->SetOffset(ExtractOffsetTransform(compBlock));
-        } else if (type == "BoxCollider") {
+            return true;
+        }
+        if (type == "TextRenderer2D") {
+            auto* tr = go->AddComponent<TextRenderer2DComponent>();
+            tr->SetText(GameObjectSerializer::ExtractString(compBlock, "text", "Text"));
+            tr->SetFontName(GameObjectSerializer::ExtractString(compBlock, "font_name", "Yu Gothic UI"));
+            tr->SetFontSize(ExtractFloat(compBlock, "font_size", kDefaultText2DFontSize));
+            tr->SetColor(ExtractVector4(compBlock, "color", kWhiteColor));
+            tr->SetAlignment(ExtractInt(compBlock, "alignment", kDefaultText2DAlignment));
+            tr->SetBold(ExtractBool(compBlock, "is_bold", false));
+            tr->SetItalic(ExtractBool(compBlock, "is_italic", false));
+            tr->SetOutlineEnabled(ExtractBool(compBlock, "enable_outline", false));
+            tr->SetOutlineColor(ExtractVector4(compBlock, "outline_color", kBlackColor));
+            tr->SetOutlineWidth(ExtractFloat(compBlock, "outline_width", kDefaultOutlineWidth));
+            tr->SetScreenSpace(ExtractBool(compBlock, "is_screen_space", false));
+            tr->SetOffset(ExtractOffsetTransform(compBlock));
+            return true;
+        }
+        if (type == "TextRenderer3D") {
+            auto* tr = go->AddComponent<TextRenderer3DComponent>();
+            tr->SetText(GameObjectSerializer::ExtractString(compBlock, "text", "3D Text"));
+            tr->SetFontName(GameObjectSerializer::ExtractString(compBlock, "font_name", "Yu Gothic UI"));
+            tr->SetFontSize(ExtractFloat(compBlock, "font_size", kDefaultText3DFontSize));
+            tr->SetColor(ExtractVector4(compBlock, "color", kWhiteColor));
+            tr->SetAlignment(ExtractInt(compBlock, "alignment", kDefaultText3DAlignment));
+            const int bmVal = ExtractInt(compBlock, "billboard_mode", static_cast<int>(TextObject3D::BillboardMode::AllAxis));
+            tr->SetBillboardMode(static_cast<TextObject3D::BillboardMode>(bmVal));
+            tr->SetWorldScale(ExtractFloat(compBlock, "world_scale", kDefaultText3DWorldScale));
+            tr->SetLightingMode(ExtractInt(compBlock, "lighting_mode", kDefaultText3DLightingMode));
+            tr->SetBold(ExtractBool(compBlock, "is_bold", false));
+            tr->SetItalic(ExtractBool(compBlock, "is_italic", false));
+            tr->SetOutlineEnabled(ExtractBool(compBlock, "enable_outline", false));
+            tr->SetOutlineColor(ExtractVector4(compBlock, "outline_color", kBlackColor));
+            tr->SetOutlineWidth(ExtractFloat(compBlock, "outline_width", kDefaultOutlineWidth));
+            tr->SetOffset(ExtractOffsetTransform(compBlock));
+            return true;
+        }
+        return false;
+    }
+
+    bool TryDeserializePhysicsAndAudioComponent(
+        GameObject* go,
+        const std::string& type,
+        const std::string& compBlock,
+        const GameObjectSerializer::DeserializeOptions& options) {
+        if (type == "BoxCollider") {
             auto* bc = go->AddComponent<BoxColliderComponent>();
             const Vector3 center = ExtractVector3(compBlock, "center_offset", ExtractVector3(compBlock, "center", kZeroVec3));
             bc->SetCenterOffset(center);
@@ -450,7 +536,9 @@ namespace {
             bc->SetTrigger(ExtractBool(compBlock, "is_trigger", false));
             bc->SetShowDebugGizmo(ExtractBool(compBlock, "show_gizmo", true));
             bc->SetGizmoWireThickness(ExtractFloat(compBlock, "wire_thickness", kDefaultWireThickness));
-        } else if (type == "SphereCollider") {
+            return true;
+        }
+        if (type == "SphereCollider") {
             auto* sc = go->AddComponent<SphereColliderComponent>();
             const Vector3 center = ExtractVector3(compBlock, "center_offset", ExtractVector3(compBlock, "center", kZeroVec3));
             sc->SetCenterOffset(center);
@@ -458,7 +546,9 @@ namespace {
             sc->SetTrigger(ExtractBool(compBlock, "is_trigger", false));
             sc->SetShowDebugGizmo(ExtractBool(compBlock, "show_gizmo", true));
             sc->SetGizmoWireThickness(ExtractFloat(compBlock, "wire_thickness", kDefaultWireThickness));
-        } else if (type == "AudioSource") {
+            return true;
+        }
+        if (type == "AudioSource") {
             auto* as = go->AddComponent<AudioSourceComponent>();
             const std::string soundPath = GameObjectSerializer::ExtractString(compBlock, "file_path", "");
             as->SetFilePath(soundPath);
@@ -472,13 +562,21 @@ namespace {
                     as->Play();
                 }
             }
-        } else if (type == "ParticleEffect") {
+            return true;
+        }
+        return false;
+    }
+
+    bool TryDeserializeEffectAndCameraComponent(GameObject* go, const std::string& type, const std::string& compBlock) {
+        if (type == "ParticleEffect") {
             auto* pe = go->AddComponent<GPUParticleComponent>();
             pe->SetEffectName(GameObjectSerializer::ExtractString(compBlock, "effect_name", "Hit"));
             pe->SetOffset(ExtractVector3(compBlock, "offset", kZeroVec3));
             pe->SetLoop(ExtractBool(compBlock, "loop", false));
             pe->SetAutoPlay(ExtractBool(compBlock, "auto_play", false));
-        } else if (type == "GPUParticle") {
+            return true;
+        }
+        if (type == "GPUParticle") {
             auto* gpuComp = go->AddComponent<GPUParticleComponent>();
             gpuComp->ApplyPreset(GameObjectSerializer::ExtractString(compBlock, "preset_name", "BulletTrail"));
             gpuComp->SetTextureKey(GameObjectSerializer::ExtractString(compBlock, "texture_key", "circle"));
@@ -497,7 +595,9 @@ namespace {
             gpuComp->SetFireworkText(GameObjectSerializer::ExtractString(compBlock, "firework_text", "祝"));
             gpuComp->SetLaunchHeight(ExtractFloat(compBlock, "launch_height", kDefaultGpuLaunchHeight));
             gpuComp->SetTextScale(ExtractFloat(compBlock, "text_scale", kDefaultGpuTextScale));
-        } else if (type == "Camera") {
+            return true;
+        }
+        if (type == "Camera") {
             auto* cam = go->AddComponent<CameraComponent>();
             cam->SetFov(ExtractFloat(compBlock, "fov", kDefaultCameraFov));
             cam->SetNearZ(ExtractFloat(compBlock, "near_z", kDefaultCameraNearZ));
@@ -505,7 +605,9 @@ namespace {
             cam->SetMainCamera(ExtractBool(compBlock, "is_main_camera", true));
             cam->SetUseTarget(ExtractBool(compBlock, "use_target", false));
             cam->SetTarget(ExtractVector3(compBlock, "target", kZeroVec3));
-        } else if (type == "Light") {
+            return true;
+        }
+        if (type == "Light") {
             auto* light = go->AddComponent<LightComponent>();
             const std::string ltStr = GameObjectSerializer::ExtractString(compBlock, "light_type", "Directional");
             if (ltStr == "Point") {
@@ -521,38 +623,13 @@ namespace {
             light->SetDecay(ExtractFloat(compBlock, "decay", kDefaultLightDecay));
             light->SetSpotAngle(ExtractFloat(compBlock, "spot_angle", kDefaultLightSpotAngle));
             light->SetSpotFalloffStart(ExtractFloat(compBlock, "spot_falloff_start", kDefaultLightSpotFalloffStart));
-        } else if (type == "TextRenderer2D") {
-            auto* tr = go->AddComponent<TextRenderer2DComponent>();
-            tr->SetText(GameObjectSerializer::ExtractString(compBlock, "text", "Text"));
-            tr->SetFontName(GameObjectSerializer::ExtractString(compBlock, "font_name", "Yu Gothic UI"));
-            tr->SetFontSize(ExtractFloat(compBlock, "font_size", kDefaultText2DFontSize));
-            tr->SetColor(ExtractVector4(compBlock, "color", kWhiteColor));
-            tr->SetAlignment(ExtractInt(compBlock, "alignment", kDefaultText2DAlignment));
-            tr->SetBold(ExtractBool(compBlock, "is_bold", false));
-            tr->SetItalic(ExtractBool(compBlock, "is_italic", false));
-            tr->SetOutlineEnabled(ExtractBool(compBlock, "enable_outline", false));
-            tr->SetOutlineColor(ExtractVector4(compBlock, "outline_color", kBlackColor));
-            tr->SetOutlineWidth(ExtractFloat(compBlock, "outline_width", kDefaultOutlineWidth));
-            tr->SetScreenSpace(ExtractBool(compBlock, "is_screen_space", false));
-            tr->SetOffset(ExtractOffsetTransform(compBlock));
-        } else if (type == "TextRenderer3D") {
-            auto* tr = go->AddComponent<TextRenderer3DComponent>();
-            tr->SetText(GameObjectSerializer::ExtractString(compBlock, "text", "3D Text"));
-            tr->SetFontName(GameObjectSerializer::ExtractString(compBlock, "font_name", "Yu Gothic UI"));
-            tr->SetFontSize(ExtractFloat(compBlock, "font_size", kDefaultText3DFontSize));
-            tr->SetColor(ExtractVector4(compBlock, "color", kWhiteColor));
-            tr->SetAlignment(ExtractInt(compBlock, "alignment", kDefaultText3DAlignment));
-            const int bmVal = ExtractInt(compBlock, "billboard_mode", static_cast<int>(TextObject3D::BillboardMode::AllAxis));
-            tr->SetBillboardMode(static_cast<TextObject3D::BillboardMode>(bmVal));
-            tr->SetWorldScale(ExtractFloat(compBlock, "world_scale", kDefaultText3DWorldScale));
-            tr->SetLightingMode(ExtractInt(compBlock, "lighting_mode", kDefaultText3DLightingMode));
-            tr->SetBold(ExtractBool(compBlock, "is_bold", false));
-            tr->SetItalic(ExtractBool(compBlock, "is_italic", false));
-            tr->SetOutlineEnabled(ExtractBool(compBlock, "enable_outline", false));
-            tr->SetOutlineColor(ExtractVector4(compBlock, "outline_color", kBlackColor));
-            tr->SetOutlineWidth(ExtractFloat(compBlock, "outline_width", kDefaultOutlineWidth));
-            tr->SetOffset(ExtractOffsetTransform(compBlock));
-        } else if (type == "Rotator") {
+            return true;
+        }
+        return false;
+    }
+
+    void DeserializeBehaviorOrScriptComponent(GameObject* go, const std::string& type, const std::string& compBlock) {
+        if (type == "Rotator") {
             auto* rot = go->AddComponent<RotatorComponent>();
             rot->SetRotationSpeed(ExtractVector3(compBlock, "rotation_speed", kDefaultRotatorSpeed));
         } else if (type == "SinOscillator") {
@@ -594,6 +671,18 @@ namespace {
                 go->AddComponentInstance(std::move(script));
             }
         }
+    }
+
+    void DeserializeComponent(
+        GameObject* go,
+        const std::string& compBlock,
+        const GameObjectSerializer::DeserializeOptions& options
+    ) {
+        const std::string type = GameObjectSerializer::ExtractString(compBlock, "type");
+        if (TryDeserializeVisualComponent(go, type, compBlock)) return;
+        if (TryDeserializePhysicsAndAudioComponent(go, type, compBlock, options)) return;
+        if (TryDeserializeEffectAndCameraComponent(go, type, compBlock)) return;
+        DeserializeBehaviorOrScriptComponent(go, type, compBlock);
     }
 }
 

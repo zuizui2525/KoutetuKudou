@@ -19,6 +19,10 @@ namespace {
     constexpr int kLineLightingMode = 0;
 }
 
+ModelObject::~ModelObject() {
+    ClearSkeletonAndSkin();
+}
+
 void ModelObject::Initialize(int lightingMode) {
     Object3D::Initialize(lightingMode);
     animationLocalMatrix_ = Math::MakeIdentity();
@@ -51,6 +55,7 @@ void ModelObject::StopAnimation() {
 }
 
 void ModelObject::ClearSkeletonAndSkin() {
+    ReleaseSkinCluster(skinCluster_);
     hasSkeleton_ = false;
     hasSkinCluster_ = false;
     skeleton_ = Skeleton{};

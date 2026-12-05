@@ -1,0 +1,9 @@
+# Horror Biomechanical Enemy Material
+newmtl HorrorEnemyMat
+Ka 0.250 0.250 0.250
+Kd 1.000 1.000 1.000
+Ks 0.250 0.250 0.250
+Ns 28.0
+d 1.0
+illum 2
+map_Kd ../../../Textures/Horror/horror_enemy_armor.png

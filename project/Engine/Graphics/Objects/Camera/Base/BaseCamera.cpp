@@ -63,7 +63,7 @@ void BaseCamera::DrawInspector() {
 }
 
 void BaseCamera::CreateRay(const Vector2& screenPos, float windowWidth, float windowHeight, Vector3& rayStart, Vector3& rayDir) const {
-    // マジックナンバーを排除したローカル定数
+    // 投影・座標変換用定数
     const float kNDCMax = 1.0f;
     const float kTwo = 2.0f;
     const float kZero = 0.0f;

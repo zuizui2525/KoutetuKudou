@@ -66,7 +66,7 @@
           "rotation_speed": 0.0005,
           "color": [1, 1, 1, 1],
           "model_key": "skydome",
-          "texture_key": "skydome"
+          "texture_key": "resources/Textures/Horror/horror_night_sky.png"
         }
       ]
     },
@@ -150,16 +150,17 @@
         {
           "type": "MeshRenderer",
           "mesh_type": 0,
-          "texture_key": "white",
+          "texture_key": "resources/Textures/Horror/horror_road_asphalt.png",
           "model_key": "cube",
           "animation_key": "",
           "is_animation_playing": false,
-          "show_skeleton": true,
+          "show_skeleton": false,
           "env_map_key": "",
-          "color": [0.12, 0.12, 0.16, 1],
-          "lighting_mode": 1,
-          "shininess": 20,
+          "color": [0.78, 0.78, 0.82, 1],
+          "lighting_mode": 2,
+          "shininess": 0,
           "environment_coefficient": 0,
+          "uv_scale": [25, 125],
           "offset_position": [0, 0, 0],
           "offset_rotation": [0, 0, 0],
           "offset_scale": [1, 1, 1]

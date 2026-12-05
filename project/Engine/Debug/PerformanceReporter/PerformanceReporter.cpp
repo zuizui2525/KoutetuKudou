@@ -413,7 +413,7 @@ void PerformanceReporter::CaptureFrame(ID3D12GraphicsCommandList* cmdList, ID3D1
 
             cmdList->ResourceBarrier(2, barriers);
 
-            // VRAM間のコピー実行 (超高速、CPU同期待きなし)
+            // VRAM 間の高速コピーを実行（CPU 同期待ちなし）
             cmdList->CopyResource(targetFrame.gpuTexture.Get(), backBuffer);
 
             // バリアを戻す
@@ -691,7 +691,7 @@ void PerformanceReporter::ExecuteDumpThread(DumpData data) {
     // 4. prompt.md (LLM 解析依頼用プロンプト) の出力
     WriteAnalysisPromptMarkdown(data);
 
-    std::cout << "[PerformanceReporter] Async report output success to: " << data.folderName << std::endl;
+    Log::Write("[PerformanceReporter] Async report output success to: " + data.folderName);
 
     // 5. 外部ビューワーへ通知または自動起動
     NotifyOrLaunchViewer(data.folderName);
@@ -925,16 +925,16 @@ void PerformanceReporter::NotifyOrLaunchViewer(const std::string& folderName) {
                 recv(sock, recvBuf, sizeof(recvBuf), 0);
 
                 isServerNotified = true;
-                std::cout << "[PerformanceReporter] Successfully notified live viewer server." << std::endl;
+                Log::Write("[PerformanceReporter] Successfully notified live viewer server.");
             }
             closesocket(sock);
         }
         WSACleanup();
     }
 
-    // サーバーへ通知できなかった（未起動の）場合のみ、新しくツールをキックする
+    // サーバー未起動時は外部ビューワーを新規起動
     if (!isServerNotified) {
-        std::cout << "[PerformanceReporter] Viewer server not running. Launching new viewer instance..." << std::endl;
+        Log::Write("[PerformanceReporter] Viewer server not running. Launching new viewer instance...");
         LaunchViewerIfInstalled();
     }
 }
@@ -971,8 +971,9 @@ void PerformanceReporter::LaunchViewerIfInstalled() {
     if (!targetExe.empty()) {
         ShellExecuteA(NULL, "open", targetExe.c_str(), NULL, workDir.c_str(), SW_SHOW);
     } else {
-        std::cout << "[PerformanceReporter] PerformanceViewer.exe was not found. "
-                  << "Please build the PerformanceViewer project in Visual Studio." << std::endl;
+        Log::Write(
+            "[PerformanceReporter] PerformanceViewer.exe was not found. "
+            "Please build the PerformanceViewer project in Visual Studio.");
     }
 }
 

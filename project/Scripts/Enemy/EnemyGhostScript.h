@@ -77,7 +77,29 @@ private:
     /// </summary>
     void DrawGhostJamming2D();
 
+    /// <summary>
+    /// 爆散跡の小さな光コアから幽霊本体へ膨張覚醒する進行度（0.0 〜 1.0）を取得します。
+    /// </summary>
+    float GetGhostEmergeProgress() const;
+
+    /// <summary>
+    /// 光コア出現瞬間および膨張覚醒完了瞬間の霊気・波紋・火花パーティクルを放出します。
+    /// </summary>
+    void EmitGhostEmergeParticles(const Vector3& pos, bool isStartBurst) const;
+
 private:
+    // 爆散跡からの小さな光→幽霊膨張覚醒フェーズ定数
+    static constexpr int kGhostEmergeDurationFrames = 30;
+    static constexpr float kGhostEmergeStartScaleRatio = 0.12f;
+    static constexpr float kGhostEmergePeakScaleRatio = 1.20f;
+    static constexpr float kGhostEmergePeakProgress = 0.78f;
+    static constexpr float kGhostEmergeMinFollowMul = 0.14f;
+    static constexpr float kGhostEmergeRiseSpeed = 0.032f;
+    static constexpr float kGhostEmergeSpinBoost = 0.18f;
+    static constexpr float kGhostEmergeRingScale = 1.05f;
+    static constexpr int kGhostEmergeWispCount = 3;
+    static constexpr uint32_t kGhostEmergeCompleteSparkCount = 2;
+
     // 幽霊化＆カメラ前方8の字浮遊定数
     static constexpr int kGhostLifeDuration = 720;
     static constexpr int kGhostFadeOutFrames = 60;
@@ -93,7 +115,6 @@ private:
     static constexpr float kGhostBaseScaleRatio = 0.52f;
     static constexpr float kGhostWispStretchAmp = 0.14f;
     static constexpr float kGhostSpinSpeed = 0.055f;
-    static constexpr uint32_t kGhostSpawnSparkCount = 24;
     static constexpr float kGhostSeparationDistance = 0.85f;
     static constexpr float kGhostSeparationPushForce = 0.5f;
 
@@ -114,9 +135,9 @@ private:
     static constexpr float kGhostVacuumSwirlSpeed = 0.26f;
     static constexpr float kGhostVacuumShrinkRatio = 0.78f;
     static constexpr float kGhostVacuumSpinBoost = 0.28f;
-    static constexpr uint32_t kGhostExorciseBurstCount = 26;
-    static constexpr uint32_t kGhostVacuumStreamSparkCount = 2;
-    static constexpr int kGhostVacuumSparkInterval = 5;
+    static constexpr uint32_t kGhostExorciseBurstCount = 4;
+    static constexpr uint32_t kGhostVacuumStreamSparkCount = 1;
+    static constexpr int kGhostVacuumSparkInterval = 8;
     static constexpr int kVacuumStreamLineCount = 3;
     static constexpr float kVacuumStreamThickness = 2.6f;
     static constexpr float kVacuumGaugeRingStartRadius = 56.0f;
@@ -131,6 +152,7 @@ private:
     // 幽霊状態＆吸引状態
     bool isGhost_ = false;
     int ghostLifeTimer_ = 0;
+    int ghostEmergeTimer_ = 0;
     float ghostAnimTimer_ = 0.0f;
     float ghostPhaseOffset_ = 0.0f;
     int ghostSlotIndex_ = 0;

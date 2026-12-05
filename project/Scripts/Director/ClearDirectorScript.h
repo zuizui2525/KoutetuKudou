@@ -1,7 +1,7 @@
 #pragma once
 #include "Engine/Component/ScriptComponent.h"
-#include <string>
 #include <memory>
+#include <string>
 
 class SpriteObject;
 class TextObject2D;
@@ -9,8 +9,8 @@ class TextTextureGenerator;
 
 /// <summary>
 /// Clearシーン専用のディレクタースクリプト。
-/// ラジアルブラー有効化、GPU祝砲花火の連続自動打ち上げ、オービットシネマティックカメラ、
-/// DirectX 12 ビクトリーHUD描画、および SPACE／クリックによるタイトル遷移を管理します。
+/// 暗闇の廃墟を突破してゴールゲートへ生還した余韻を描く希望ライト・緩やかな夜明け靄・
+/// 上昇光粒＆控えめな祝砲スパーク・シネマティックカメラ・枠なし 2D クリア表示を管理します。
 /// </summary>
 class ClearDirectorScript : public ScriptComponent {
 public:
@@ -19,50 +19,61 @@ public:
 
     void Start() override;
     void OnUpdate() override;
+    void OnLateUpdate() override;
     void Draw() override;
     void Draw2D() override;
+    void OnDestroy() override;
     void OnInspectorGUI() override;
 
 private:
+    /// <summary>
+    /// シーン終了・破棄時に動的ライト・ポストプロセス・距離フェードを安全に解除します。
+    /// </summary>
+    void CleanupSceneEffects();
+
+    /// <summary>
+    /// ゴールゲートを仰ぎ見る穏やかなシネマティックカメラを更新します。
+    /// </summary>
+    void UpdateCameraMotion();
+
+    /// <summary>
+    /// ゴールゲート門柱・頂上鉄塔・敷居からの上昇光粒および夜空の控えめな祝砲スパークを放出します。
+    /// </summary>
+    void EmitVictoryParticles();
+
+    /// <summary>
+    /// ゴールゲートの解放ライト（エメラルド／ゴールド）および希望の蒼白スポットライトを登録します。
+    /// </summary>
+    void SubmitSceneLights();
+
+    /// <summary>
+    /// ミニマル 2D クリア表示用の描画オブジェクトを初回のみ初期化します。
+    /// </summary>
     void Init2DObjects();
+
+    /// <summary>
+    /// 枠組みのない空間直置きタイポグラフィでクリア見出し・操作案内およびフェード幕を描画します。
+    /// </summary>
     void RenderVictoryHUD();
 
-    // マジックナンバー排除のための定数
-    static constexpr uint32_t kGpuFireworkParticleCount = 3000; // 1発あたりのGPU祝砲花火粒子数
-    static constexpr int kDefaultFireworkInterval = 38;         // 自動打ち上げ基本間隔（約0.63秒ごと）
-    static constexpr float kCameraOrbitRadius = 14.0f;          // クリアシーンでのカメラ旋回半径 (m)
-    static constexpr float kCameraOrbitHeight = 4.5f;           // クリアシーンでのカメラ基準高さ (m)
-    static constexpr float kCameraOrbitSpeed = 0.005f;          // カメラの優雅な旋回速度 (rad/frame)
-    static constexpr float kCameraLookAtY = 8.0f;               // カメラ注視点（上空の花火を見上げる高さ）
-    static constexpr float kPressSpaceBlinkFreq = 4.5f;         // 「PRESS SPACE」テキストの点滅周波数
-    static constexpr float kBannerWidth = 760.0f;               // ビクトリーバナー横幅 (px)
-    static constexpr float kBannerHeight = 210.0f;              // ビクトリーバナー高さ (px)
-    static constexpr float kFadeInSpeed = 0.025f;               // シーン開始時の明転フェードイン速度 (/frame)
-
-    int fireworkTimer_ = 0;
-    int nextFireworkDelay_ = kDefaultFireworkInterval;
-    float cameraOrbitAngle_ = 0.0f;
-    float victoryTimer_ = 0.0f;
-    float sceneFadeInAlpha_ = 1.0f;                             // 開始時は100%真っ黒で準備前描画を完全隠蔽
-    std::string nextSceneName_ = "Title";
-
-    // 祝砲花火打ち上げ範囲パラメータ（インスペクター調整可能）
-    int minInterval_ = 25;
-    int maxIntervalRange_ = 45;
-    float rangeX_ = 45.0f;
-    float baseY_ = 14.0f;
-    float rangeY_ = 10.0f;
-    float baseZ_ = 25.0f;
-    float rangeZ_ = 25.0f;
-
-    // DirectX 12 ビクトリーHUD用パーツ
+private:
+    float elapsedSec_ = 0.0f;
+    float orbitPhase_ = 0.0f;
+    float sceneFadeInAlpha_ = 1.0f;
+    int emitFrameCounter_ = 0;
+    int nextSparkFrame_ = 0;
+    bool isSceneActive_ = false;
+    bool isTransitionRequested_ = false;
     bool is2DInitialized_ = false;
+    std::string nextSceneName_ = "Title";
+    std::string retrySceneName_ = "Game";
+
+    // DirectX 2D ミニマルクリア表示パーツ（枠・箱・装飾線なし）
     std::unique_ptr<SpriteObject> sceneFadeSprite_;
-    std::unique_ptr<SpriteObject> victoryBannerSprite_;
-    std::unique_ptr<TextObject2D> victoryTitleTextObj_;
-    std::unique_ptr<TextTextureGenerator> victoryTitleTextGen_;
-    std::unique_ptr<TextObject2D> victorySubTextObj_;
-    std::unique_ptr<TextTextureGenerator> victorySubTextGen_;
-    std::unique_ptr<TextObject2D> pressSpaceTextObj_;
-    std::unique_ptr<TextTextureGenerator> pressSpaceTextGen_;
+    std::unique_ptr<TextObject2D> titleShadowObj_;
+    std::unique_ptr<TextObject2D> titleTextObj_;
+    std::unique_ptr<TextTextureGenerator> titleTextGen_;
+    std::unique_ptr<TextObject2D> promptShadowObj_;
+    std::unique_ptr<TextObject2D> promptTextObj_;
+    std::unique_ptr<TextTextureGenerator> promptTextGen_;
 };

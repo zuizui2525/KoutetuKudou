@@ -16,9 +16,9 @@
         "model_key": "cube",
         "env_map_key": "",
         "color": [0.8, 0, 0.2, 1],
-        "lighting_mode": 1,
-        "shininess": 50,
-        "environment_coefficient": 0.2,
+        "lighting_mode": 2,
+        "shininess": 14,
+        "environment_coefficient": 0,
         "offset_position": [0, 0, 0],
         "offset_rotation": [0, 0, 0],
         "offset_scale": [1, 1, 1]

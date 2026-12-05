@@ -132,7 +132,8 @@ void Scene::Initialize() {
     if (director_->GetScripts().empty()) {
         auto addDirectorScript = [this](const char* scriptName) {
             if (auto script = ScriptRegistry::GetInstance().CreateScript(scriptName)) {
-                director_->AddScript(std::move(script));
+                // 全スクリプト登録完了後に director_->Initialize() で一括 Awake / Start する（2重初期化を防止）
+                director_->AddScript(std::move(script), false);
             }
         };
 
@@ -148,7 +149,8 @@ void Scene::Initialize() {
                 "CombatHudScript",
                 "RouteRendererScript",
                 "StageManagerScript",
-                "AreaClearCinematicScript"
+                "AreaClearCinematicScript",
+                "HorrorLightingControllerScript"
             };
             for (const char* scriptName : kGameDirectorScripts) {
                 addDirectorScript(scriptName);
@@ -238,6 +240,11 @@ void Scene::Update() {
             }
         }
         pendingDestroyObjects_.clear();
+    }
+
+    // 3. 全 GameObject 更新・生成・破棄完了後のディレクター遅延更新（カメラ・敵座標同期後のライト更新等）
+    if (director_) {
+        director_->LateUpdate();
     }
 }
 

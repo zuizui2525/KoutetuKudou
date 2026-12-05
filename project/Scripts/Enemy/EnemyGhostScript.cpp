@@ -10,6 +10,7 @@
 #include "Engine/Graphics/Objects/2d/Ring/Ring2DObject.h"
 #include "Engine/Graphics/Objects/2d/Line/Line2DObject.h"
 #include "Engine/Graphics/Objects/Effect/Manager/EffectManager.h"
+#include "Engine/Graphics/Objects/Effect/Settings/TacticalParticleEffectSettings.h"
 #include "Engine/Graphics/Objects/Camera/Manager/CameraManager.h"
 #include "Engine/Graphics/Objects/Camera/Base/BaseCamera.h"
 #include "Engine/Debug/SceneHierarchy.h"
@@ -21,6 +22,7 @@
 #include "App/Scene/Generic/GenericScene.h"
 #include <algorithm>
 #include <cmath>
+#include <numbers>
 #ifdef _USEIMGUI
 #include <imgui.h>
 #endif
@@ -32,6 +34,7 @@ namespace {
     constexpr float kHalf = 0.5f;
     constexpr float kOne = 1.0f;
     constexpr float kDouble = 2.0f;
+    constexpr float kTwoPi = std::numbers::pi_v<float> * 2.0f;
     constexpr float kEpsilon = 0.0001f;
     constexpr float kNearClipW = 0.05f;
     constexpr float kScreenCullMargin = 80.0f;
@@ -45,14 +48,28 @@ namespace {
     constexpr float kGhostRollAmp = 0.35f;
     constexpr float kColorWaveSpeed = 0.08f;
 
-    // 霊魂＆吸引カラー定数
+    // 霊魂＆吸引カラー・覚醒膨張演出定数（視界を遮らない控えめなシアン専用演出）
+    constexpr Vector4 kGhostCoreGlowColor = { 0.86f, 0.98f, 1.0f, 0.90f };
     constexpr Vector4 kGhostColorCyan = { 0.28f, 0.95f, 1.0f, 0.42f };
     constexpr Vector4 kGhostColorPurple = { 0.76f, 0.28f, 1.0f, 0.48f };
     constexpr Vector4 kVacuumGlowColor = { 0.65f, 1.0f, 1.0f, 0.78f };
+    constexpr Vector4 kGhostEmergeSparkColor = { 0.60f, 0.96f, 1.0f, 0.62f };
+    constexpr Vector4 kGhostVacuumSparkColor = { 0.48f, 0.96f, 1.0f, 0.55f };
+    constexpr Vector4 kGhostExorciseSparkColor = { 0.72f, 0.98f, 1.0f, 0.68f };
+    constexpr float kGhostEmergeRingOffsetY = 0.08f;
+    constexpr float kGhostEmergeRingAlpha = 0.55f;
+    constexpr float kGhostEmergeWispScale = 0.62f;
+    constexpr float kGhostEmergeWispRiseVel = 1.55f;
+    constexpr float kGhostEmergeWispSpread = 0.28f;
+    constexpr float kGhostEmergeSparkScale = 0.36f;
+    constexpr float kGhostVacuumSparkScale = 0.24f;
+    constexpr float kGhostExorciseSparkScale = 0.30f;
+    constexpr float kGhostEmergeJamMinRadiusRatio = 0.25f;
+    constexpr float kGhostEmergeColorDecayPow = 1.45f;
 
     // 2D視界ジャミング＆グリッチ定数
     constexpr float kMinProximityFactor = 0.25f;
-    constexpr float kVacuumJamClearRatio = 0.72f;
+    constexpr float kVacuumJamClearRatio = 1.0f;
     constexpr float kVacuumJamShrinkRatio = 0.55f;
     constexpr float kJamPulseFreq = 0.14f;
     constexpr float kJamPulseRadiusAmp = 8.0f;
@@ -102,9 +119,11 @@ EnemyGhostScript::~EnemyGhostScript() {
         sActiveGhosts_.erase(it);
     }
 
-    if (auto engine = EngineResource::GetEngine()) {
-        if (auto dxCommon = engine->GetDxCommon()) {
-            dxCommon->FlushGPU();
+    if (!GameObject::IsBatchGpuFlushed()) {
+        if (auto engine = EngineResource::GetEngine()) {
+            if (auto dxCommon = engine->GetDxCommon()) {
+                dxCommon->FlushGPU();
+            }
         }
     }
 }
@@ -112,6 +131,7 @@ EnemyGhostScript::~EnemyGhostScript() {
 void EnemyGhostScript::Awake() {
     isGhost_ = false;
     ghostLifeTimer_ = 0;
+    ghostEmergeTimer_ = 0;
     ghostAnimTimer_ = kZero;
     ghostPhaseOffset_ = kZero;
     ghostSlotIndex_ = 0;
@@ -167,6 +187,7 @@ void EnemyGhostScript::EnterGhostState() {
 
     isGhost_ = true;
     ghostLifeTimer_ = kGhostLifeDuration;
+    ghostEmergeTimer_ = kGhostEmergeDurationFrames;
     ghostAnimTimer_ = kZero;
     ghostSlotIndex_ = (sNextGhostSlot_++) % kGhostSlotCount;
     ghostPhaseOffset_ = static_cast<float>(ghostSlotIndex_) * kSlotPhaseStep;
@@ -182,17 +203,69 @@ void EnemyGhostScript::EnterGhostState() {
     }
 
     if (owner_) {
-        if (auto* effectMgr = EffectManager::GetInstance()) {
-            effectMgr->PlayGPUEffect(owner_->GetPosition(), kGhostSpawnSparkCount);
-        }
+        const Vector3 originPos = owner_->GetPosition();
+        EmitGhostEmergeParticles(originPos, true);
 
         if (auto* mr = owner_->GetComponent<MeshRendererComponent>()) {
             mr->SetLightingMode(kUnlitLightingMode);
-            mr->SetColor(kGhostColorCyan);
+            mr->SetColor(kGhostCoreGlowColor);
         }
 
-        float ghostScale = EnemyHealthScript::kEnemyBaseScale * kGhostBaseScaleRatio;
-        owner_->SetScale({ ghostScale, ghostScale, ghostScale });
+        const float coreScale = EnemyHealthScript::kEnemyBaseScale * kGhostBaseScaleRatio * kGhostEmergeStartScaleRatio;
+        owner_->SetScale({ coreScale, coreScale, coreScale });
+    }
+}
+
+float EnemyGhostScript::GetGhostEmergeProgress() const {
+    if (ghostEmergeTimer_ <= 0 || kGhostEmergeDurationFrames <= 0) {
+        return kOne;
+    }
+    return std::clamp(
+        kOne - static_cast<float>(ghostEmergeTimer_) / static_cast<float>(kGhostEmergeDurationFrames),
+        kZero, kOne);
+}
+
+void EnemyGhostScript::EmitGhostEmergeParticles(const Vector3& pos, bool isStartBurst) const {
+    auto* effectMgr = EffectManager::GetInstance();
+    if (!effectMgr) return;
+
+    if (isStartBurst) {
+        if (auto* ringPool = effectMgr->GetEffect(ZoneBurstRingEffectSetting::kEffectName)) {
+            EffectPlayParam ringParam;
+            ringParam.position = { pos.x, (std::max)(pos.y, kGhostEmergeRingOffsetY), pos.z };
+            ringParam.scale = { kGhostEmergeRingScale, kGhostEmergeRingScale, kOne };
+            ringParam.colorOverride = {
+                kGhostColorCyan.x, kGhostColorCyan.y, kGhostColorCyan.z, kGhostEmergeRingAlpha
+            };
+            ringPool->EmitAt(1, ringParam);
+        }
+
+        if (auto* wispPool = effectMgr->GetEffect(ZoneWispEffectSetting::kEffectName)) {
+            const float angleStep = kTwoPi / static_cast<float>((std::max)(1, kGhostEmergeWispCount));
+            for (int i = 0; i < kGhostEmergeWispCount; ++i) {
+                const float angle = angleStep * static_cast<float>(i);
+                EffectPlayParam wispParam;
+                wispParam.position = {
+                    pos.x + std::cos(angle) * kGhostEmergeWispSpread,
+                    pos.y,
+                    pos.z + std::sin(angle) * kGhostEmergeWispSpread
+                };
+                wispParam.scale = { kGhostEmergeWispScale, kGhostEmergeWispScale, kGhostEmergeWispScale };
+                wispParam.velocityOverride = { kZero, kGhostEmergeWispRiseVel, kZero };
+                wispParam.colorOverride = (i % kEvenParityModulo == 0) ? kGhostCoreGlowColor : Vector4{
+                    kGhostColorCyan.x, kGhostColorCyan.y, kGhostColorCyan.z, kGhostEmergeRingAlpha
+                };
+                wispPool->EmitAt(1, wispParam);
+            }
+        }
+    } else {
+        if (auto* sparkPool = effectMgr->GetEffect(RouteSparkEffectSetting::kEffectName)) {
+            EffectPlayParam sparkParam;
+            sparkParam.position = pos;
+            sparkParam.scale = { kGhostEmergeSparkScale, kGhostEmergeSparkScale, kGhostEmergeSparkScale };
+            sparkParam.colorOverride = kGhostEmergeSparkColor;
+            sparkPool->EmitAt(kGhostEmergeCompleteSparkCount, sparkParam);
+        }
     }
 }
 
@@ -209,13 +282,25 @@ bool EnemyGhostScript::ApplyVacuumPull(const Vector3& muzzlePos, float chargeAmo
 
     if (static_cast<int>(ghostAnimTimer_) % kGhostVacuumSparkInterval == 0) {
         if (auto* effectMgr = EffectManager::GetInstance()) {
-            effectMgr->PlayGPUEffect(owner_->GetPosition(), kGhostVacuumStreamSparkCount);
+            if (auto* sparkPool = effectMgr->GetEffect(RouteSparkEffectSetting::kEffectName)) {
+                EffectPlayParam sparkParam{};
+                sparkParam.position = owner_->GetPosition();
+                sparkParam.scale = { kGhostVacuumSparkScale, kGhostVacuumSparkScale, kGhostVacuumSparkScale };
+                sparkParam.colorOverride = kGhostVacuumSparkColor;
+                sparkPool->EmitAt(kGhostVacuumStreamSparkCount, sparkParam);
+            }
         }
     }
 
     if (vacuumProgress_ >= kOne) {
         if (auto* effectMgr = EffectManager::GetInstance()) {
-            effectMgr->PlayGPUEffect(muzzlePos, kGhostExorciseBurstCount);
+            if (auto* sparkPool = effectMgr->GetEffect(RouteSparkEffectSetting::kEffectName)) {
+                EffectPlayParam sparkParam{};
+                sparkParam.position = muzzlePos;
+                sparkParam.scale = { kGhostExorciseSparkScale, kGhostExorciseSparkScale, kGhostExorciseSparkScale };
+                sparkParam.colorOverride = kGhostExorciseSparkColor;
+                sparkPool->EmitAt(kGhostExorciseBurstCount, sparkParam);
+            }
         }
         isGhost_ = false;
         isBeingVacuumed_ = false;
@@ -298,6 +383,16 @@ void EnemyGhostScript::OnUpdate() {
 
     ghostAnimTimer_ += kOne;
 
+    // 爆散跡の小さな光コアから幽霊本体へ膨張覚醒するタイマーを更新
+    if (ghostEmergeTimer_ > 0) {
+        ghostEmergeTimer_--;
+        if (ghostEmergeTimer_ == 0) {
+            EmitGhostEmergeParticles(owner_->GetPosition(), false);
+        }
+    }
+    const float emergeT = GetGhostEmergeProgress();
+    const float emergeInv = kOne - emergeT;
+
     auto* camMgr = CameraResource::GetCameraManager();
     BaseCamera* camera = camMgr ? camMgr->GetActiveCamera() : nullptr;
     if (!camera) return;
@@ -339,30 +434,47 @@ void EnemyGhostScript::OnUpdate() {
         pos.y += (targetPos.y - pos.y) * pullLerp;
         pos.z += (targetPos.z - pos.z) * pullLerp;
     } else {
-        pos.x += (hauntPos.x - pos.x) * kGhostFollowLerpSpeed;
-        pos.y += (hauntPos.y - pos.y) * kGhostFollowLerpSpeed;
-        pos.z += (hauntPos.z - pos.z) * kGhostFollowLerpSpeed;
+        // 小さな光段階は爆散跡からふわりと浮上し、膨張するにつれてカメラ前方へ一気に迫る
+        const float followMul = kGhostEmergeMinFollowMul + (kOne - kGhostEmergeMinFollowMul) * (emergeT * emergeT);
+        const float effectiveFollowLerp = kGhostFollowLerpSpeed * followMul;
+        pos.x += (hauntPos.x - pos.x) * effectiveFollowLerp;
+        pos.y += (hauntPos.y - pos.y) * effectiveFollowLerp + kGhostEmergeRiseSpeed * emergeInv;
+        pos.z += (hauntPos.z - pos.z) * effectiveFollowLerp;
         ApplyGhostSeparation(pos);
     }
     owner_->SetPosition(pos);
 
-    // 自転＆吸引時の高速スピン・縮小変形
+    // 自転＆覚醒膨張・吸引時のスピンおよび極小光→オーバーシュート膨張変形
     Vector3 rot = owner_->GetRotate();
     float spinBoost = isBeingVacuumed_ ? (kGhostVacuumSpinBoost * (kVacuumSpinBaseRatio + vacuumProgress_)) : kZero;
+    spinBoost += kGhostEmergeSpinBoost * emergeInv;
     rot.y += kGhostSpinSpeed + spinBoost;
     rot.z = std::sin(ghostAnimTimer_ * kGhostSwayFreqX + ghostPhaseOffset_) * kGhostRollAmp;
     owner_->SetRotate(rot);
 
+    float emergeScaleMul = kOne;
+    if (emergeT < kOne) {
+        if (emergeT <= kGhostEmergePeakProgress) {
+            const float localT = emergeT / kGhostEmergePeakProgress;
+            const float easeOut = kOne - (kOne - localT) * (kOne - localT);
+            emergeScaleMul = kGhostEmergeStartScaleRatio
+                + (kGhostEmergePeakScaleRatio - kGhostEmergeStartScaleRatio) * easeOut;
+        } else {
+            const float localT = (emergeT - kGhostEmergePeakProgress) / (kOne - kGhostEmergePeakProgress);
+            emergeScaleMul = kGhostEmergePeakScaleRatio + (kOne - kGhostEmergePeakScaleRatio) * localT;
+        }
+    }
+
     float shrinkFactor = kOne - vacuumProgress_ * kGhostVacuumShrinkRatio;
-    float baseGhostScale = EnemyHealthScript::kEnemyBaseScale * kGhostBaseScaleRatio * shrinkFactor;
-    float stretch = std::sin(ghostAnimTimer_ * kGhostSwayFreqY + ghostPhaseOffset_) * kGhostWispStretchAmp;
+    float baseGhostScale = EnemyHealthScript::kEnemyBaseScale * kGhostBaseScaleRatio * shrinkFactor * emergeScaleMul;
+    float stretch = std::sin(ghostAnimTimer_ * kGhostSwayFreqY + ghostPhaseOffset_) * kGhostWispStretchAmp * emergeT;
     owner_->SetScale({
         baseGhostScale * (kOne - stretch * kHalf),
         baseGhostScale * (kOne + stretch),
         baseGhostScale * (kOne - stretch * kHalf)
     });
 
-    // シアン⇔パープル間の霊魂カラー明滅
+    // 白熱の光コア → シアン⇔パープル霊魂明滅カラーへ滑らかに遷移
     if (auto* mr = owner_->GetComponent<MeshRendererComponent>()) {
         float blend = kHalf + kHalf * std::sin(ghostAnimTimer_ * kColorWaveSpeed + ghostPhaseOffset_);
         Vector4 ghostColor = {
@@ -371,6 +483,13 @@ void EnemyGhostScript::OnUpdate() {
             kGhostColorCyan.z + (kGhostColorPurple.z - kGhostColorCyan.z) * blend,
             kGhostColorCyan.w + (kGhostColorPurple.w - kGhostColorCyan.w) * blend
         };
+        if (emergeInv > kEpsilon) {
+            const float coreWeight = std::pow(emergeInv, kGhostEmergeColorDecayPow);
+            ghostColor.x += (kGhostCoreGlowColor.x - ghostColor.x) * coreWeight;
+            ghostColor.y += (kGhostCoreGlowColor.y - ghostColor.y) * coreWeight;
+            ghostColor.z += (kGhostCoreGlowColor.z - ghostColor.z) * coreWeight;
+            ghostColor.w += (kGhostCoreGlowColor.w - ghostColor.w) * coreWeight;
+        }
         if (vacuumProgress_ > kVacuumProgressEpsilon) {
             ghostColor.x += (kVacuumGlowColor.x - ghostColor.x) * vacuumProgress_;
             ghostColor.y += (kVacuumGlowColor.y - ghostColor.y) * vacuumProgress_;
@@ -471,11 +590,16 @@ void EnemyGhostScript::DrawGhostJamming2D() {
     float fadeFactor = (ghostLifeTimer_ < kGhostFadeOutFrames)
         ? (static_cast<float>(ghostLifeTimer_) / static_cast<float>(kGhostFadeOutFrames))
         : kOne;
-    float vacuumClearRatio = kOne - vacuumProgress_ * kVacuumJamClearRatio;
-    float intensity = proximityFactor * fadeFactor * vacuumClearRatio;
+    float vacuumClearRatio = std::clamp(kOne - vacuumProgress_ * kVacuumJamClearRatio, kZero, kOne);
+    vacuumClearRatio *= vacuumClearRatio;
+    const float emergeT = GetGhostEmergeProgress();
+    const float emergeJamFactor = emergeT * emergeT;
+    float intensity = proximityFactor * fadeFactor * vacuumClearRatio * emergeJamFactor;
 
     float pulse = std::sin(ghostAnimTimer_ * kJamPulseFreq + ghostPhaseOffset_);
-    float jamRadius = (kGhostJamDiscRadius + pulse * kJamPulseRadiusAmp) * (kOne - vacuumProgress_ * kVacuumJamShrinkRatio);
+    const float emergeRadiusScale = kGhostEmergeJamMinRadiusRatio + (kOne - kGhostEmergeJamMinRadiusRatio) * emergeT;
+    float jamRadius = (kGhostJamDiscRadius + pulse * kJamPulseRadiusAmp)
+        * (kOne - vacuumProgress_ * kVacuumJamShrinkRatio) * emergeRadiusScale;
 
     // 1. 霊障ダークパープルシルエット円盤
     if (ghostJamDisc_) {

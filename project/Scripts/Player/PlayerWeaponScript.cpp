@@ -36,6 +36,7 @@ namespace {
     constexpr float kZero = 0.0f;
     constexpr float kOne = 1.0f;
     constexpr float kDefaultPlayerMuzzleHeight = 1.0f; // カメラ未初期化時のフォールバック高さ
+    constexpr float kStageFloorY = 0.0f;               // ステージ床面（StageFloor 上面）のワールド Y 座標
     constexpr int kReloadKey = DIK_R;
     constexpr Vector3 kDefaultForwardDir = { 0.0f, 0.0f, 1.0f };
     constexpr Vector3 kDefaultRightDir = { 1.0f, 0.0f, 0.0f };
@@ -46,7 +47,6 @@ namespace {
     const std::string kAimBossKeyword  = "Boss";
     const std::string kAimHeadKeyword  = "Head";
     const std::string kAimBodyKeyword  = "Body";
-    const std::string kBulletPrefabName = "Bullet";
 
     bool IntersectRayAABBInterval(const Vector3& origin, const Vector3& dir,
                                   const Vector3& boxMin, const Vector3& boxMax,
@@ -376,7 +376,7 @@ void PlayerWeaponScript::Fire() {
             kZero,
             camToSpawn.x * finalCollisionDir.x + camToSpawn.y * finalCollisionDir.y + camToSpawn.z * finalCollisionDir.z);
 
-        GameObject* bulletObj = ScriptComponent::Instantiate(kBulletPrefabName, bulletSpawnPos);
+        GameObject* bulletObj = BulletScript::AcquirePooledBullet(bulletSpawnPos, true);
         if (bulletObj) {
             auto* bulletScript = bulletObj->GetComponent<BulletScript>();
             if (bulletScript) {
@@ -528,6 +528,15 @@ Vector3 PlayerWeaponScript::GetAimTargetPosition() const {
             closestDist = d;
             hasRaycastHit = true;
             break;
+        }
+    }
+
+    // 3. ステージ床面 (Y = 0) との解析交差距離を計測（敵・壁より手前で床を狙った場合は床面へ収束）
+    if (rayStart.y > kStageFloorY && rayDir.y < -kEpsilon) {
+        const float floorDist = (kStageFloorY - rayStart.y) / rayDir.y;
+        if (floorDist >= kMinAimConvergenceDist && floorDist < closestDist) {
+            closestDist = floorDist;
+            hasRaycastHit = true;
         }
     }
 

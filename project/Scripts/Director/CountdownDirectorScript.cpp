@@ -1,5 +1,6 @@
 #include "Scripts/Director/CountdownDirectorScript.h"
 #include "Scripts/Director/CombatHudScript.h"
+#include "Engine/Component/GameObject.h"
 #include "Engine/Component/ScriptRegistry.h"
 #include "Engine/Base/BaseResource.h"
 #include "Engine/Base/WindowApp/WindowApp.h"
@@ -41,9 +42,11 @@ CountdownDirectorScript::~CountdownDirectorScript() {
     if (sInstance_ == this) {
         sInstance_ = nullptr;
     }
-    if (auto engine = EngineResource::GetEngine()) {
-        if (auto dxCommon = engine->GetDxCommon()) {
-            dxCommon->FlushGPU();
+    if (!GameObject::IsBatchGpuFlushed()) {
+        if (auto engine = EngineResource::GetEngine()) {
+            if (auto dxCommon = engine->GetDxCommon()) {
+                dxCommon->FlushGPU();
+            }
         }
     }
     subTextGen_.reset();

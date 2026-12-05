@@ -15,7 +15,7 @@ namespace {
     constexpr float kPi = std::numbers::pi_v<float>;
     constexpr float kDegToRad = kPi / 180.0f;
 
-    // デフォルト値定数 (マジックナンバー排除)
+    // デフォルト値定数
     constexpr float kDefaultIntensity = 1.0f;
     constexpr float kDefaultRange = 10.0f;
     constexpr float kDefaultDecay = 1.0f;

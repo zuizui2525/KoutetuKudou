@@ -146,6 +146,19 @@ private:
     /// カリング・視線同期・移動委譲・戦闘ステートマシン更新を実行します。
     /// </summary>
     void UpdateAI();
+    void UpdateAimingState(
+        const Vector3& pos,
+        const Vector3& playerPos,
+        float distToPlayer,
+        EnemyMovementScript* movement,
+        bool isHeavy,
+        bool isShooter,
+        bool isBomber);
+    void UpdateAttackChargeState(Vector3& pos, EnemyHealthScript* health, bool isBomber);
+    void UpdatePounceStrikeState(EnemyHealthScript* health, bool isHeavy);
+    void UpdateUnavoidableAttackState(EnemyHealthScript* health, bool isBomber);
+    void UpdateCooldownState(EnemyHealthScript* health);
+    void UpdateStunState(const Vector3& pos, EnemyHealthScript* health, EnemyMovementScript* movement);
 
     /// <summary>
     /// 自機座標へ向けて敵弾（Bulletプレハブ）を射出します。
@@ -202,8 +215,8 @@ private:
 
     static constexpr int kEnemyBulletDamage = 1;
     static constexpr int kHeavyBulletDamage = 5;               // 重装敵: 自機HPの半分を削る高威力一撃
-    static constexpr float kCullDistanceBack = 40.0f;
-    static constexpr float kHeavyCullDistanceBack = 100.0f;    // 重装敵: 遠距離からもしつこく追跡し続けるカリング距離
+    static constexpr float kCullDistanceBack = 28.0f;          // 後方カリング消滅距離（振り返り視認しやすい距離）
+    static constexpr float kHeavyCullDistanceBack = 45.0f;     // 重装敵: 後方追跡後に霧内で爆散消滅する距離
     static constexpr float kAmbushPerceptionRange = 40.0f;
     static constexpr float kShooterPerceptionRange = 42.0f;    // 狙撃敵: 自機が視認・反撃しやすい適正長射程
     static constexpr float kHeavyPerceptionRange = 65.0f;      // 重装敵: 遠距離からプレイヤーを捕捉

@@ -1,8 +1,17 @@
 #include "Engine/Graphics/Texture/RenderTexture.h"
+#include "Engine/Base/DeferredRelease/DeferredReleaseManager.h"
 #include "Engine/Base/Utils/DxUtils.h"
 #include "Engine/Base/Log/Log.h"
 #include <cassert>
 #include <format>
+#include <utility>
+
+RenderTexture::~RenderTexture() {
+    // GPU がまだ参照している可能性があるため、遅延解放マネージャへ安全に退避する
+    if (resource_) {
+        DeferredReleaseManager::GetInstance()->Enqueue(std::move(resource_));
+    }
+}
 
 void RenderTexture::Initialize(
     ID3D12Device* device,
@@ -53,8 +62,10 @@ void RenderTexture::Recreate(const Vector4& newClearColor) {
     assert(device_ != nullptr);
     clearColor_ = newClearColor;
 
-    // 古いリソースを解放
-    resource_.Reset();
+    // 古いリソースは GPU 使用中の可能性があるため遅延解放キューへ安全に退避する
+    if (resource_) {
+        DeferredReleaseManager::GetInstance()->Enqueue(std::move(resource_));
+    }
 
     // 新しいクリアカラーでテクスチャリソースを再作成
     resource_ = DxUtils::CreateRenderTextureResource(device_, width_, height_, format_, clearColor_);
@@ -104,7 +115,7 @@ void RenderTexture::PreDraw(ID3D12GraphicsCommandList* commandList, D3D12_CPU_DE
     commandList->ClearRenderTargetView(rtvHandleCPU_, clearColorRGBA, 0, nullptr);
 
     if (clearDepth && pDsv) {
-        // 深度バッファのクリア（マジックナンバーの排除ルールを適用）
+        // 深度バッファのクリア
         const float kClearDepthValue = 1.0f;
         const uint8_t kClearStencilValue = 0;
         commandList->ClearDepthStencilView(*pDsv, D3D12_CLEAR_FLAG_DEPTH, kClearDepthValue, kClearStencilValue, 0, nullptr);

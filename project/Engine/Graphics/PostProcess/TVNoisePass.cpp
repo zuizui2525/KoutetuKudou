@@ -13,7 +13,7 @@
 #endif
 
 namespace {
-    // デフォルトパラメータ (マジックナンバー排除)
+    // デフォルトパラメータ
     const float kDefaultNoiseStrength = 0.5f;
     const float kDefaultTime = 0.0f;
 

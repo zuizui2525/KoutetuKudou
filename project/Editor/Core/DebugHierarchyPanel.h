@@ -4,6 +4,7 @@
 #include <windows.h>
 
 class GameObject;
+class IGameObject;
 class SceneViewWindow;
 
 /// <summary>
@@ -49,5 +50,15 @@ public:
 
 private:
     static bool RenderEyeVisibilityButton(const char* strId, bool isVisible);
+    static void DrawSceneRootNode(bool& isSceneSelected, bool& showInternalObjects);
+    static void DrawHierarchyGameObjectRow(
+        size_t index,
+        GameObject* go,
+        IGameObject* selected,
+        SceneViewWindow* sceneViewWindow,
+        bool& isSceneSelected,
+        GameObject*& objToDelete);
+    static void DrawHierarchyGenericRow(IGameObject* obj, bool isSelected, SceneViewWindow* sceneViewWindow);
+    static void HandlePrefabDropTarget();
 };
 #endif

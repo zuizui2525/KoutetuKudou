@@ -16,7 +16,7 @@
 #endif
 
 namespace {
-    // インスペクター編集用定数 (マジックナンバー排除)
+    // インスペクター編集用定数
     constexpr size_t kTextBufferSize = 128;
     constexpr const char* kPayloadTexture = "CONTENT_BROWSER_ITEM_TEXTURE";
     constexpr float kSizeDragSpeed = 1.0f;
@@ -46,10 +46,12 @@ SpriteRendererComponent::SpriteRendererComponent() {
 }
 
 SpriteRendererComponent::~SpriteRendererComponent() {
-    // コンポーネント破棄時にGPU処理完了を待機（リソース破棄クラッシュを完全防止）
-    if (auto engine = EngineResource::GetEngine()) {
-        if (auto dxCommon = engine->GetDxCommon()) {
-            dxCommon->FlushGPU();
+    // コンポーネント破棄時にGPU処理完了を待機（バッチ破棄済みなら重複Flushを回避）
+    if (!GameObject::IsBatchGpuFlushed()) {
+        if (auto engine = EngineResource::GetEngine()) {
+            if (auto dxCommon = engine->GetDxCommon()) {
+                dxCommon->FlushGPU();
+            }
         }
     }
 }

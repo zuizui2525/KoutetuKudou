@@ -80,7 +80,7 @@ PSOPreset PSOPreset::CreateObject3DPreset(
         L"resources/Shader/Object3d/Object3d.VS.hlsl",
         dxcUtils, dxcCompiler, includeHandler
     );
-    // ★失敗したらここで止める
+    // コンパイル失敗時は即座にアサート停止
     assert(vsResult && "Vertex Shader Compile Failed! Check filepath or code.");
 
     // PS
@@ -88,7 +88,7 @@ PSOPreset PSOPreset::CreateObject3DPreset(
         L"resources/Shader/Object3d/Object3d.PS.hlsl",
         dxcUtils, dxcCompiler, includeHandler
     );
-    // ★失敗したらここで止める
+    // コンパイル失敗時は即座にアサート停止
     assert(psResult && "Pixel Shader Compile Failed! Check filepath or code.");
 
     return preset;
@@ -458,17 +458,17 @@ PSOPreset PSOPreset::CreateParticlePreset(
     preset.depthStencilDesc = dsb.GetDesc();
 
     // --------------------------------------------------------
-    // 6. Shader Compile (★ファイル名をParticle用に)
+    // 6. シェーダーコンパイル（Particle 用）
     // --------------------------------------------------------
     bool vsResult = preset.shaderProgram.CompileVS(
-        L"resources/Shader/Particle/Particle.VS.hlsl", // ★Particle用のVS
+        L"resources/Shader/Particle/Particle.VS.hlsl", // Particle 用 VS
         dxcUtils, dxcCompiler, includeHandler
     );
     // コンパイルエラーチェック
     assert(vsResult && "Particle VS Compile Failed!");
 
     bool psResult = preset.shaderProgram.CompilePS(
-        L"resources/Shader/Particle/Particle.PS.hlsl", // ★Particle用のPS
+        L"resources/Shader/Particle/Particle.PS.hlsl", // Particle 用 PS
         dxcUtils, dxcCompiler, includeHandler
     );
     assert(psResult && "Particle PS Compile Failed!");

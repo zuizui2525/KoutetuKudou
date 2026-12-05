@@ -9,7 +9,7 @@
 #include <span>
 #include <cstdint>
 
-// 頂点1つあたりの最大影響ボーン数 (マジックナンバー排除)
+// 頂点 1 つあたりの最大影響ボーン数
 constexpr uint32_t kNumMaxInfluence = 4;
 
 /// <summary>
@@ -39,6 +39,7 @@ struct SkinCluster {
     Microsoft::WRL::ComPtr<ID3D12Resource> paletteResource;
     std::span<WellForGPU> mappedPalette;
     uint32_t paletteDescriptorIndex = 0;
+    bool hasAllocatedDescriptor = false;
     D3D12_CPU_DESCRIPTOR_HANDLE paletteSrvHandleCPU{};
     D3D12_GPU_DESCRIPTOR_HANDLE paletteSrvHandleGPU{};
     bool isValid = false;
@@ -53,3 +54,6 @@ SkinCluster CreateSkinCluster(
 
 /// <summary>現在のスケルトン姿勢に基づいて SkinCluster のマトリックスパレットを毎フレーム更新します。</summary>
 void UpdateSkinCluster(SkinCluster& skinCluster, const Skeleton& skeleton);
+
+/// <summary>SkinCluster が保持する SRV デスクリプタおよび GPU バッファを安全に解放します。</summary>
+void ReleaseSkinCluster(SkinCluster& skinCluster);

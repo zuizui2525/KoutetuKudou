@@ -111,7 +111,7 @@ void EnemyMovementScript::ApplyEnemySeparation(Vector3& pos) const {
         if (!other || other == this || !other->owner_ || !other->owner_->IsVisible()) {
             continue;
         }
-        if (other->healthScript_ && other->healthScript_->IsDead()) {
+        if (other->healthScript_ && (other->healthScript_->IsDead() || other->healthScript_->IsDying())) {
             continue;
         }
         if (other->enemyAI_ && other->enemyAI_->IsGhost()) {
@@ -250,6 +250,336 @@ bool EnemyMovementScript::IsAtDownGroundHeight(float currentY) const {
     return currentY <= GetTargetDownGroundY() + kDownGroundEpsilon;
 }
 
+void EnemyMovementScript::FinalizeHorizontalMovement(
+    Vector3& inOutPos,
+    const Vector3& prevPos,
+    float expectedSpeed,
+    float bodyRadius,
+    bool applySpeedClamp) {
+    if (applySpeedClamp) {
+        ClampFrameSpeed(inOutPos, prevPos);
+    }
+    ApplyEnemySeparation(inOutPos);
+    const Vector3 pushout = MapRendererScript::GetBuildingPushout(inOutPos, bodyRadius);
+    inOutPos.x += pushout.x;
+    inOutPos.z += pushout.z;
+    UpdateWallStuckState(prevPos, inOutPos, expectedSpeed, bodyRadius);
+}
+
+void EnemyMovementScript::UpdateParallelChaser(
+    Vector3& inOutPos,
+    const Vector3& playerPos,
+    float basePitch,
+    float baseYaw,
+    int aiStateValue,
+    float airbornePulseTimer) {
+    const auto aiState = static_cast<EnemyAIScript::AiState>(aiStateValue);
+
+    // 1. 壁検知と頭上飛び越え（Overhead Vault Leap）判定
+    const Vector3 currentSidePos = { playerPos.x + sideSign_ * kSideDistanceX, playerPos.y, playerPos.z + kParallelLeadZ };
+    if (IsNearBuilding(currentSidePos, kWallCheckMargin)) {
+        const Vector3 oppositeSidePos = { playerPos.x - sideSign_ * kSideDistanceX, playerPos.y, playerPos.z + kParallelLeadZ };
+        if (!IsNearBuilding(oppositeSidePos, kWallCheckMargin) && !isVaulting_) {
+            StartVault(-sideSign_, playerPos);
+        }
+    }
+
+    // 2. ステート別の目標位置追従
+    const Vector3 prevPos = inOutPos;
+    if (aiState == EnemyAIScript::AiState::Aiming) {
+        if (isVaulting_) {
+            vaultTimer_--;
+            const float progress = kOne - static_cast<float>(vaultTimer_) / static_cast<float>(kVaultDuration);
+            const float smoothT = progress * progress * (kSmoothStepThree - kSmoothStepTwo * progress);
+            inOutPos.x = vaultStartX_ + (vaultTargetX_ - vaultStartX_) * smoothT;
+            inOutPos.y = kEnemyGroundYOffset + std::sin(progress * kPi) * kVaultApexHeight;
+            inOutPos.z += (playerPos.z + kParallelLeadZ - inOutPos.z) * kParallelLerpSpeed;
+
+            const float vaultRoll = -sideSign_ * std::sin(progress * kPi) * kVaultRollMaxRad;
+            owner_->SetRotate({ basePitch, baseYaw, vaultRoll });
+
+            if (vaultTimer_ <= 0) {
+                isVaulting_ = false;
+            }
+        } else {
+            const float sideOffset = (playerPos.z - inOutPos.z > kCatchUpDistanceThreshold)
+                ? (sideSign_ * kNarrowRoadSideOffset)
+                : (sideSign_ * kSideDistanceX);
+            const Vector3 targetPos = { playerPos.x + sideOffset, kEnemyGroundYOffset, playerPos.z + kParallelLeadZ };
+
+            const bool blockedToTarget = !MapRendererScript::HasLineOfSightXZ(
+                inOutPos, targetPos, kEnemyBodyRadius * kNavLosRadiusRatio);
+            if (blockedToTarget || wallStuckFrames_ >= kWallStuckForceDetourFrames) {
+                SteerTowardWithWallAvoidance(inOutPos, targetPos, kParallelDetourSpeed, kEnemyBodyRadius, blockedToTarget);
+                inOutPos.y += (kEnemyGroundYOffset - inOutPos.y) * kParallelLerpSpeed;
+            } else {
+                inOutPos.x += (targetPos.x - inOutPos.x) * kParallelLerpSpeed;
+                inOutPos.y += (targetPos.y - inOutPos.y) * kParallelLerpSpeed;
+                inOutPos.z += (targetPos.z - inOutPos.z) * kParallelLerpSpeed;
+            }
+
+            parallelCruiseTimer_++;
+        }
+    } else if (aiState == EnemyAIScript::AiState::AttackCharge) {
+        const Vector3 targetPos = {
+            playerPos.x + sideSign_ * kChargeSideOffsetX,
+            kEnemyGroundYOffset,
+            playerPos.z + kChargeLeadZ
+        };
+        const bool blockedToTarget = !MapRendererScript::HasLineOfSightXZ(
+            inOutPos, targetPos, kEnemyBodyRadius * kNavLosRadiusRatio);
+        if (blockedToTarget || wallStuckFrames_ >= kWallStuckForceDetourFrames) {
+            SteerTowardWithWallAvoidance(inOutPos, targetPos, kParallelDetourSpeed, kEnemyBodyRadius, blockedToTarget);
+            inOutPos.y += (kEnemyGroundYOffset - inOutPos.y) * kParallelLerpSpeed;
+        } else {
+            inOutPos.x += (targetPos.x - inOutPos.x) * kParallelLerpSpeed;
+            inOutPos.y += (targetPos.y - inOutPos.y) * kParallelLerpSpeed;
+            inOutPos.z += (targetPos.z - inOutPos.z) * kParallelLerpSpeed;
+        }
+    } else if (aiState == EnemyAIScript::AiState::PounceStrike) {
+        float offsetX = kZone1OffsetX;
+        float offsetY = kZone1OffsetY;
+        float offsetZ = kZone1OffsetZ;
+        if (attackZoneIndex_ == kZoneCenterAirIndex) {
+            offsetX = kZone2OffsetX;
+            offsetY = kZone2OffsetY;
+            offsetZ = kZone2OffsetZ;
+        } else if (attackZoneIndex_ == kZoneSideJumpIndex) {
+            offsetX = kZone3OffsetX;
+            offsetY = kZone3OffsetY;
+            offsetZ = kZone3OffsetZ;
+        }
+
+        Vector3 targetPos = { playerPos.x + sideSign_ * offsetX, kEnemyGroundYOffset + offsetY, playerPos.z + offsetZ };
+        if (IsNearBuilding(targetPos, kWallCheckMargin)) {
+            targetPos.x = playerPos.x + sideSign_ * kNarrowRoadSideOffset;
+        }
+
+        inOutPos.x += (targetPos.x - inOutPos.x) * kAirborneLeapSpeed;
+        inOutPos.y += (targetPos.y - inOutPos.y) * kAirborneLeapSpeed;
+        inOutPos.z += (targetPos.z - inOutPos.z) * kAirborneLeapSpeed;
+        inOutPos.y += std::sin(airbornePulseTimer * kAirborneHoverFrequency) * kAirborneHoverAmplitude;
+
+        const float roll = (attackZoneIndex_ == kZoneCenterAirIndex) ? kZero : (-sideSign_ * kAirborneRollTilt);
+        owner_->SetRotate({ basePitch + kAirbornePitchTilt, baseYaw, roll });
+    } else if (aiState == EnemyAIScript::AiState::Cooldown) {
+        const Vector3 targetPos = {
+            playerPos.x + sideSign_ * kRetreatSideDistanceX,
+            kEnemyGroundYOffset,
+            playerPos.z + kParallelLeadZ
+        };
+        inOutPos.x += (targetPos.x - inOutPos.x) * kRetreatLerpSpeed;
+        inOutPos.y += (targetPos.y - inOutPos.y) * kRetreatLerpSpeed;
+        inOutPos.z += (targetPos.z - inOutPos.z) * kRetreatLerpSpeed;
+    }
+
+    // 3. 速度キャップ・敵間分離・建物押し戻し＆スタック緊急脱出
+    FinalizeHorizontalMovement(inOutPos, prevPos, kParallelDetourSpeed, kEnemyBodyRadius, true);
+    if (wallStuckFrames_ >= kWallStuckEmergencyVaultFrames && !isVaulting_ && aiState == EnemyAIScript::AiState::Aiming) {
+        wallStuckFrames_ = 0;
+        StartVault(-sideSign_, playerPos);
+    }
+}
+
+void EnemyMovementScript::UpdateFlyBy(Vector3& inOutPos, const Vector3& playerPos, float bodyRadius) {
+    const Vector3 prevPos = inOutPos;
+    const bool isFast = (healthScript_ != nullptr && healthScript_->IsFast());
+    const float flySpeed = isFast ? kFastFlyBySpeed : kFlyBySpeed;
+    if (!flyByInitialized_) {
+        flyByDir_ = { kZero, kZero, -flySpeed };
+        flyByInitialized_ = true;
+    }
+
+    const Vector3 probeAhead = { inOutPos.x, GetTargetGroundY(), inOutPos.z - kFastFlyByProbeDist };
+    const bool wallAhead = IsNearBuilding(probeAhead, bodyRadius) || (wallStuckFrames_ >= kWallStuckForceDetourFrames);
+    if (wallAhead) {
+        const Vector3 bypassGoal = {
+            playerPos.x + sideSign_ * kFastFlyBySideOffset,
+            GetTargetGroundY(),
+            (std::min)(inOutPos.z - kFastFlyByLookaheadZ, playerPos.z - kFastFlyByLookaheadZ)
+        };
+        SteerTowardWithWallAvoidance(inOutPos, bypassGoal, flySpeed, bodyRadius, true);
+    } else {
+        inOutPos.x += flyByDir_.x;
+        inOutPos.y += flyByDir_.y;
+        inOutPos.z += flyByDir_.z;
+
+        if (isFast) {
+            fastWeaveTimer_ += kFastWeaveFreq;
+            inOutPos.x += std::sin(fastWeaveTimer_) * kFastWeaveSpeed * sideSign_;
+        }
+    }
+
+    const float targetY = GetTargetGroundY();
+    if (inOutPos.y < targetY) {
+        inOutPos.y = (std::min)(targetY, inOutPos.y + kWakeupRiseSpeed);
+    }
+
+    FinalizeHorizontalMovement(inOutPos, prevPos, flySpeed, bodyRadius, false);
+}
+
+void EnemyMovementScript::UpdateRushSurround(
+    Vector3& inOutPos,
+    const Vector3& playerPos,
+    float basePitch,
+    float baseYaw,
+    int aiStateValue,
+    float airbornePulseTimer) {
+    const auto aiState = static_cast<EnemyAIScript::AiState>(aiStateValue);
+    const Vector3 prevPos = inOutPos;
+
+    if (aiState == EnemyAIScript::AiState::Aiming ||
+        aiState == EnemyAIScript::AiState::AttackCharge ||
+        aiState == EnemyAIScript::AiState::Cooldown) {
+        const float nextAngle = surroundAngle_ + kRushSurroundStrafeSpeed * surroundStrafeDir_;
+        const Vector3 probePos = {
+            playerPos.x + std::sin(nextAngle) * kRushSurroundIdealDist,
+            kEnemyGroundYOffset,
+            playerPos.z + std::cos(nextAngle) * kRushSurroundIdealDist
+        };
+        if (IsNearBuilding(probePos, kWallCheckMargin)) {
+            surroundStrafeDir_ = -surroundStrafeDir_;
+        } else {
+            surroundAngle_ = nextAngle;
+        }
+    }
+
+    float targetY = kEnemyGroundYOffset;
+    float lerpSpeed = kRushSurroundLerpSpeed;
+    if (aiState == EnemyAIScript::AiState::PounceStrike) {
+        targetY = kEnemyGroundYOffset + kRushSurroundAirborneHeight;
+        lerpSpeed = kAirborneLeapSpeed;
+    }
+
+    const Vector3 targetPos = {
+        playerPos.x + std::sin(surroundAngle_) * kRushSurroundIdealDist,
+        targetY,
+        playerPos.z + std::cos(surroundAngle_) * kRushSurroundIdealDist
+    };
+
+    const bool blockedToTarget = !MapRendererScript::HasLineOfSightXZ(
+        inOutPos, targetPos, kEnemyBodyRadius * kNavLosRadiusRatio);
+    if (blockedToTarget || wallStuckFrames_ >= kWallStuckForceDetourFrames) {
+        SteerTowardWithWallAvoidance(inOutPos, targetPos, kRushDetourSpeed, kEnemyBodyRadius, blockedToTarget);
+        inOutPos.y += (targetY - inOutPos.y) * lerpSpeed;
+    } else {
+        inOutPos.x += (targetPos.x - inOutPos.x) * lerpSpeed;
+        inOutPos.y += (targetPos.y - inOutPos.y) * lerpSpeed;
+        inOutPos.z += (targetPos.z - inOutPos.z) * lerpSpeed;
+    }
+
+    if (aiState == EnemyAIScript::AiState::PounceStrike) {
+        inOutPos.y += std::sin(airbornePulseTimer * kAirborneHoverFrequency) * kAirborneHoverAmplitude;
+        owner_->SetRotate({ basePitch + kAirbornePitchTilt, baseYaw, kZero });
+    }
+
+    FinalizeHorizontalMovement(inOutPos, prevPos, kRushDetourSpeed, kEnemyBodyRadius, true);
+}
+
+void EnemyMovementScript::UpdateAmbush(Vector3& inOutPos, const Vector3& playerPos, float bodyRadius) {
+    // 定点狙撃型: 見通し＆適正距離内は静止狙撃し、壁遮蔽や離脱時は BFS 迂回で再展開
+    const Vector3 prevPos = inOutPos;
+    const float dx = playerPos.x - inOutPos.x;
+    const float dz = playerPos.z - inOutPos.z;
+    const float horizDist = std::sqrt(dx * dx + dz * dz);
+    const bool hasLos = MapRendererScript::HasLineOfSightXZ(inOutPos, playerPos, bodyRadius * kNavLosRadiusRatio);
+
+    if (!hasLos || horizDist > kAmbushMaxHoldDistance) {
+        ambushLostLosFrames_++;
+    } else if (horizDist <= kAmbushStopMoveDistance) {
+        ambushLostLosFrames_ = 0;
+    }
+
+    if (ambushLostLosFrames_ >= kAmbushRepositionDelayFrames) {
+        const Vector3 repositionGoal = {
+            playerPos.x + sideSign_ * kNarrowRoadSideOffset,
+            GetTargetGroundY(),
+            playerPos.z + kAmbushRepositionIdealDist
+        };
+        SteerTowardWithWallAvoidance(inOutPos, repositionGoal, kAmbushRepositionSpeed, bodyRadius, !hasLos);
+        FinalizeHorizontalMovement(inOutPos, prevPos, kAmbushRepositionSpeed, bodyRadius, true);
+    }
+
+    const float targetY = GetTargetGroundY();
+    if (inOutPos.y < targetY) {
+        inOutPos.y = (std::min)(targetY, inOutPos.y + kWakeupRiseSpeed);
+    }
+}
+
+void EnemyMovementScript::UpdateHeavyPursuer(
+    Vector3& inOutPos,
+    const Vector3& playerPos,
+    int aiStateValue,
+    float bodyRadius) {
+    // 重装追跡型: 壁を挟んでも BFS 経路でビルの角を回り込み、プレイヤーへ執拗に地上前進
+    const auto aiState = static_cast<EnemyAIScript::AiState>(aiStateValue);
+    const Vector3 prevPos = inOutPos;
+    const float dx = playerPos.x - inOutPos.x;
+    const float dz = playerPos.z - inOutPos.z;
+    const float horizDist = std::sqrt(dx * dx + dz * dz);
+
+    const bool isCharging = (aiState == EnemyAIScript::AiState::AttackCharge ||
+                             aiState == EnemyAIScript::AiState::PounceStrike);
+    const float moveSpeed = isCharging
+        ? (kHeavyPursuerSpeed * kHeavyChargeSpeedMultiplier)
+        : kHeavyPursuerSpeed;
+
+    const bool hasLosToPlayer = MapRendererScript::HasLineOfSightXZ(inOutPos, playerPos, bodyRadius * kNavLosRadiusRatio);
+    if (horizDist > kHeavyMinKeepDistance || !hasLosToPlayer) {
+        if (SteerTowardWithWallAvoidance(inOutPos, playerPos, moveSpeed, bodyRadius, !hasLosToPlayer)) {
+            heavyMarchTimer_ += kHeavyMarchBobFreq;
+        }
+    }
+
+    // 重装敵は空中へ飛ばず、足踏み上下揺れのみで地上を移動
+    const float desiredY = GetTargetGroundY() + std::abs(std::sin(heavyMarchTimer_)) * kHeavyMarchBobAmp;
+    if (inOutPos.y < desiredY) {
+        inOutPos.y = (std::min)(desiredY, inOutPos.y + kWakeupRiseSpeed);
+    } else {
+        inOutPos.y = (std::max)(desiredY, inOutPos.y - kWakeupRiseSpeed);
+    }
+
+    FinalizeHorizontalMovement(inOutPos, prevPos, moveSpeed, bodyRadius, true);
+}
+
+void EnemyMovementScript::UpdateBomber(Vector3& inOutPos, const Vector3& playerPos) {
+    // 遠距離爆弾投擲型: 壁を挟まず自機前方 18〜30m の射程内へ BFS 迂回しながら位置取り
+    const Vector3 prevPos = inOutPos;
+    const float dx = playerPos.x - inOutPos.x;
+    const float dz = playerPos.z - inOutPos.z;
+    const float horizDist = std::sqrt(dx * dx + dz * dz);
+    const float relZ = inOutPos.z - playerPos.z;
+    const bool hasLos = MapRendererScript::HasLineOfSightXZ(inOutPos, playerPos, kBomberBodyRadius * kNavLosRadiusRatio);
+
+    if (!hasLos || horizDist > kBomberMaxKeepDistZ || relZ < kBomberMinKeepDistZ) {
+        const Vector3 desiredPos = {
+            playerPos.x + sideSign_ * kFastFlyBySideOffset,
+            GetTargetGroundY(),
+            playerPos.z + kBomberIdealDistZ
+        };
+        const float speed = hasLos ? kBomberMoveSpeedZ : kBomberDetourSpeed;
+        SteerTowardWithWallAvoidance(inOutPos, desiredPos, speed, kBomberBodyRadius, !hasLos);
+    } else {
+        bomberStrafeTimer_ += kBomberStrafeFreq;
+        const float stepX = std::sin(bomberStrafeTimer_) * kBomberStrafeSpeed * sideSign_;
+        const Vector3 probePos = { inOutPos.x + stepX, GetTargetGroundY(), inOutPos.z };
+        if (!IsNearBuilding(probePos, kBomberBodyRadius)) {
+            inOutPos.x += stepX;
+        } else {
+            sideSign_ = -sideSign_;
+        }
+    }
+
+    const float targetY = GetTargetGroundY();
+    if (inOutPos.y < targetY) {
+        inOutPos.y = (std::min)(targetY, inOutPos.y + kWakeupRiseSpeed);
+    } else if (inOutPos.y > targetY) {
+        inOutPos.y = (std::max)(targetY, inOutPos.y - kWakeupRiseSpeed);
+    }
+
+    FinalizeHorizontalMovement(inOutPos, prevPos, kBomberMoveSpeedZ, kBomberBodyRadius, true);
+}
+
 void EnemyMovementScript::UpdateMovement(
     Vector3& inOutPos,
     const Vector3& playerPos,
@@ -261,11 +591,11 @@ void EnemyMovementScript::UpdateMovement(
     ResolveReferences();
     if (!owner_) return;
 
-    auto aiState = static_cast<EnemyAIScript::AiState>(aiStateValue);
+    const auto aiState = static_cast<EnemyAIScript::AiState>(aiStateValue);
     const bool isHeavy = (enemyType_ == EnemyType::HeavyPursuer) || (healthScript_ != nullptr && healthScript_->IsHeavy());
     const float bodyRadius = isHeavy ? kHeavyBodyRadius : kEnemyBodyRadius;
 
-    // 攻撃阻止スタン・ダウン中は全アーキタイプ共通で水平移動を停止し、地面ダウン高さへゆっくり降下させる
+    // 攻撃阻止スタン・ダウン中は全アーキタイプ共通で水平移動を停止し、地面ダウン高さへゆっくり降下
     if (aiState == EnemyAIScript::AiState::Stun) {
         const float targetDownY = GetTargetDownGroundY();
         const float descendSpeed = isHeavy ? kHeavyDownDescendSpeed : kDownDescendSpeed;
@@ -275,334 +605,40 @@ void EnemyMovementScript::UpdateMovement(
             inOutPos.y = (std::min)(targetDownY, inOutPos.y + descendSpeed);
         }
 
-        Vector3 pushout = MapRendererScript::GetBuildingPushout(inOutPos, bodyRadius);
+        const Vector3 pushout = MapRendererScript::GetBuildingPushout(inOutPos, bodyRadius);
         inOutPos.x += pushout.x;
         inOutPos.z += pushout.z;
         return;
     }
 
-    // 出現（登場）ドロップ着地演出中は垂直降下を優先し、ビル押し戻しのみ安全に適用
+    // 出現這い上がり演出中は地中からのせり上がり高さを優先し、ビル押し戻しのみ安全に適用
     if (healthScript_ && healthScript_->IsSpawnIntroActive()) {
         inOutPos.y = healthScript_->GetCurrentSpawnIntroY();
-        Vector3 pushout = MapRendererScript::GetBuildingPushout(inOutPos, bodyRadius);
+        const Vector3 pushout = MapRendererScript::GetBuildingPushout(inOutPos, bodyRadius);
         inOutPos.x += pushout.x;
         inOutPos.z += pushout.z;
         return;
     }
 
-    if (enemyType_ == EnemyType::ParallelChaser) {
-        // 1. 壁検知と頭上飛び越え（Overhead Vault Leap）判定
-        Vector3 currentSidePos = { playerPos.x + sideSign_ * kSideDistanceX, playerPos.y, playerPos.z + kParallelLeadZ };
-        if (IsNearBuilding(currentSidePos, kWallCheckMargin)) {
-            Vector3 oppositeSidePos = { playerPos.x - sideSign_ * kSideDistanceX, playerPos.y, playerPos.z + kParallelLeadZ };
-            if (!IsNearBuilding(oppositeSidePos, kWallCheckMargin) && !isVaulting_) {
-                StartVault(-sideSign_, playerPos);
-            }
-        }
-
-        // 2. ステート別の目標位置追従
-        Vector3 prevPos = inOutPos;
-        if (aiState == EnemyAIScript::AiState::Aiming) {
-            if (isVaulting_) {
-                vaultTimer_--;
-                float progress = kOne - static_cast<float>(vaultTimer_) / static_cast<float>(kVaultDuration);
-                float smoothT = progress * progress * (kSmoothStepThree - kSmoothStepTwo * progress);
-                inOutPos.x = vaultStartX_ + (vaultTargetX_ - vaultStartX_) * smoothT;
-                inOutPos.y = kEnemyGroundYOffset + std::sin(progress * kPi) * kVaultApexHeight;
-                inOutPos.z += (playerPos.z + kParallelLeadZ - inOutPos.z) * kParallelLerpSpeed;
-
-                float vaultRoll = -sideSign_ * std::sin(progress * kPi) * kVaultRollMaxRad;
-                owner_->SetRotate({ basePitch, baseYaw, vaultRoll });
-
-                if (vaultTimer_ <= 0) {
-                    isVaulting_ = false;
-                }
-            } else {
-                float sideOffset = (playerPos.z - inOutPos.z > kCatchUpDistanceThreshold)
-                    ? (sideSign_ * kNarrowRoadSideOffset)
-                    : (sideSign_ * kSideDistanceX);
-                Vector3 targetPos = { playerPos.x + sideOffset, kEnemyGroundYOffset, playerPos.z + kParallelLeadZ };
-
-                const bool blockedToTarget = !MapRendererScript::HasLineOfSightXZ(
-                    inOutPos, targetPos, kEnemyBodyRadius * kNavLosRadiusRatio);
-                if (blockedToTarget || wallStuckFrames_ >= kWallStuckForceDetourFrames) {
-                    SteerTowardWithWallAvoidance(inOutPos, targetPos, kParallelDetourSpeed, kEnemyBodyRadius, blockedToTarget);
-                    inOutPos.y += (kEnemyGroundYOffset - inOutPos.y) * kParallelLerpSpeed;
-                } else {
-                    inOutPos.x += (targetPos.x - inOutPos.x) * kParallelLerpSpeed;
-                    inOutPos.y += (targetPos.y - inOutPos.y) * kParallelLerpSpeed;
-                    inOutPos.z += (targetPos.z - inOutPos.z) * kParallelLerpSpeed;
-                }
-
-                parallelCruiseTimer_++;
-            }
-        } else if (aiState == EnemyAIScript::AiState::AttackCharge) {
-            float sideOffset = sideSign_ * kChargeSideOffsetX;
-            Vector3 targetPos = { playerPos.x + sideOffset, kEnemyGroundYOffset, playerPos.z + kChargeLeadZ };
-
-            const bool blockedToTarget = !MapRendererScript::HasLineOfSightXZ(inOutPos, targetPos, kEnemyBodyRadius * kNavLosRadiusRatio);
-            if (blockedToTarget || wallStuckFrames_ >= kWallStuckForceDetourFrames) {
-                SteerTowardWithWallAvoidance(inOutPos, targetPos, kParallelDetourSpeed, kEnemyBodyRadius, blockedToTarget);
-                inOutPos.y += (kEnemyGroundYOffset - inOutPos.y) * kParallelLerpSpeed;
-            } else {
-                inOutPos.x += (targetPos.x - inOutPos.x) * kParallelLerpSpeed;
-                inOutPos.y += (targetPos.y - inOutPos.y) * kParallelLerpSpeed;
-                inOutPos.z += (targetPos.z - inOutPos.z) * kParallelLerpSpeed;
-            }
-        } else if (aiState == EnemyAIScript::AiState::PounceStrike) {
-            float offsetX = kZone1OffsetX;
-            float offsetY = kZone1OffsetY;
-            float offsetZ = kZone1OffsetZ;
-
-            if (attackZoneIndex_ == kZoneCenterAirIndex) {
-                offsetX = kZone2OffsetX;
-                offsetY = kZone2OffsetY;
-                offsetZ = kZone2OffsetZ;
-            } else if (attackZoneIndex_ == kZoneSideJumpIndex) {
-                offsetX = kZone3OffsetX;
-                offsetY = kZone3OffsetY;
-                offsetZ = kZone3OffsetZ;
-            }
-
-            Vector3 targetPos = { playerPos.x + sideSign_ * offsetX, kEnemyGroundYOffset + offsetY, playerPos.z + offsetZ };
-            if (IsNearBuilding(targetPos, kWallCheckMargin)) {
-                targetPos.x = playerPos.x + sideSign_ * kNarrowRoadSideOffset;
-            }
-
-            inOutPos.x += (targetPos.x - inOutPos.x) * kAirborneLeapSpeed;
-            inOutPos.y += (targetPos.y - inOutPos.y) * kAirborneLeapSpeed;
-            inOutPos.z += (targetPos.z - inOutPos.z) * kAirborneLeapSpeed;
-
-            float hoverY = std::sin(airbornePulseTimer * kAirborneHoverFrequency) * kAirborneHoverAmplitude;
-            inOutPos.y += hoverY;
-
-            if (attackZoneIndex_ == kZoneCenterAirIndex) {
-                owner_->SetRotate({ basePitch + kAirbornePitchTilt, baseYaw, kZero });
-            } else {
-                owner_->SetRotate({ basePitch + kAirbornePitchTilt, baseYaw, -sideSign_ * kAirborneRollTilt });
-            }
-        } else if (aiState == EnemyAIScript::AiState::Cooldown) {
-            Vector3 targetPos = { playerPos.x + sideSign_ * kRetreatSideDistanceX, kEnemyGroundYOffset, playerPos.z + kParallelLeadZ };
-            inOutPos.x += (targetPos.x - inOutPos.x) * kRetreatLerpSpeed;
-            inOutPos.y += (targetPos.y - inOutPos.y) * kRetreatLerpSpeed;
-            inOutPos.z += (targetPos.z - inOutPos.z) * kRetreatLerpSpeed;
-        }
-
-        // 3. 速度キャップ・敵間分離・建物押し戻し＆スタック緊急脱出
-        ClampFrameSpeed(inOutPos, prevPos);
-        ApplyEnemySeparation(inOutPos);
-        Vector3 pushout = MapRendererScript::GetBuildingPushout(inOutPos, kEnemyBodyRadius);
-        inOutPos.x += pushout.x;
-        inOutPos.z += pushout.z;
-
-        UpdateWallStuckState(prevPos, inOutPos, kParallelDetourSpeed, kEnemyBodyRadius);
-        if (wallStuckFrames_ >= kWallStuckEmergencyVaultFrames && !isVaulting_ && aiState == EnemyAIScript::AiState::Aiming) {
-            wallStuckFrames_ = 0;
-            StartVault(-sideSign_, playerPos);
-        }
-    } else if (enemyType_ == EnemyType::FlyBy) {
-        Vector3 prevPos = inOutPos;
-        const bool isFast = (healthScript_ != nullptr && healthScript_->IsFast());
-        const float flySpeed = isFast ? kFastFlyBySpeed : kFlyBySpeed;
-        if (!flyByInitialized_) {
-            flyByDir_ = { kZero, kZero, -flySpeed };
-            flyByInitialized_ = true;
-        }
-
-        const Vector3 probeAhead = { inOutPos.x, GetTargetGroundY(), inOutPos.z - kFastFlyByProbeDist };
-        const bool wallAhead = IsNearBuilding(probeAhead, bodyRadius) || (wallStuckFrames_ >= kWallStuckForceDetourFrames);
-        if (wallAhead) {
-            const Vector3 bypassGoal = {
-                playerPos.x + sideSign_ * kFastFlyBySideOffset,
-                GetTargetGroundY(),
-                (std::min)(inOutPos.z - kFastFlyByLookaheadZ, playerPos.z - kFastFlyByLookaheadZ)
-            };
-            SteerTowardWithWallAvoidance(inOutPos, bypassGoal, flySpeed, bodyRadius, true);
-        } else {
-            inOutPos.x += flyByDir_.x;
-            inOutPos.y += flyByDir_.y;
-            inOutPos.z += flyByDir_.z;
-
-            if (isFast) {
-                fastWeaveTimer_ += kFastWeaveFreq;
-                inOutPos.x += std::sin(fastWeaveTimer_) * kFastWeaveSpeed * sideSign_;
-            }
-        }
-
-        const float targetY = GetTargetGroundY();
-        if (inOutPos.y < targetY) {
-            inOutPos.y = (std::min)(targetY, inOutPos.y + kWakeupRiseSpeed);
-        }
-
-        ApplyEnemySeparation(inOutPos);
-        Vector3 pushout = MapRendererScript::GetBuildingPushout(inOutPos, bodyRadius);
-        inOutPos.x += pushout.x;
-        inOutPos.z += pushout.z;
-        UpdateWallStuckState(prevPos, inOutPos, flySpeed, bodyRadius);
-    } else if (enemyType_ == EnemyType::RushSurround) {
-        Vector3 prevPos = inOutPos;
-
-        if (aiState == EnemyAIScript::AiState::Aiming ||
-            aiState == EnemyAIScript::AiState::AttackCharge ||
-            aiState == EnemyAIScript::AiState::Cooldown) {
-            float nextAngle = surroundAngle_ + kRushSurroundStrafeSpeed * surroundStrafeDir_;
-            Vector3 probePos = {
-                playerPos.x + std::sin(nextAngle) * kRushSurroundIdealDist,
-                kEnemyGroundYOffset,
-                playerPos.z + std::cos(nextAngle) * kRushSurroundIdealDist
-            };
-            if (IsNearBuilding(probePos, kWallCheckMargin)) {
-                surroundStrafeDir_ = -surroundStrafeDir_;
-            } else {
-                surroundAngle_ = nextAngle;
-            }
-        }
-
-        float targetY = kEnemyGroundYOffset;
-        float lerpSpeed = kRushSurroundLerpSpeed;
-        if (aiState == EnemyAIScript::AiState::PounceStrike) {
-            targetY = kEnemyGroundYOffset + kRushSurroundAirborneHeight;
-            lerpSpeed = kAirborneLeapSpeed;
-        }
-
-        Vector3 targetPos = {
-            playerPos.x + std::sin(surroundAngle_) * kRushSurroundIdealDist,
-            targetY,
-            playerPos.z + std::cos(surroundAngle_) * kRushSurroundIdealDist
-        };
-
-        const bool blockedToTarget = !MapRendererScript::HasLineOfSightXZ(inOutPos, targetPos, kEnemyBodyRadius * kNavLosRadiusRatio);
-        if (blockedToTarget || wallStuckFrames_ >= kWallStuckForceDetourFrames) {
-            SteerTowardWithWallAvoidance(inOutPos, targetPos, kRushDetourSpeed, kEnemyBodyRadius, blockedToTarget);
-            inOutPos.y += (targetY - inOutPos.y) * lerpSpeed;
-        } else {
-            inOutPos.x += (targetPos.x - inOutPos.x) * lerpSpeed;
-            inOutPos.y += (targetPos.y - inOutPos.y) * lerpSpeed;
-            inOutPos.z += (targetPos.z - inOutPos.z) * lerpSpeed;
-        }
-
-        if (aiState == EnemyAIScript::AiState::PounceStrike) {
-            float hoverY = std::sin(airbornePulseTimer * kAirborneHoverFrequency) * kAirborneHoverAmplitude;
-            inOutPos.y += hoverY;
-            owner_->SetRotate({ basePitch + kAirbornePitchTilt, baseYaw, kZero });
-        }
-
-        ClampFrameSpeed(inOutPos, prevPos);
-        ApplyEnemySeparation(inOutPos);
-        Vector3 pushout = MapRendererScript::GetBuildingPushout(inOutPos, kEnemyBodyRadius);
-        inOutPos.x += pushout.x;
-        inOutPos.z += pushout.z;
-        UpdateWallStuckState(prevPos, inOutPos, kRushDetourSpeed, kEnemyBodyRadius);
-    } else if (enemyType_ == EnemyType::Ambush) {
-        // Ambush型（スナイパー等）：見通し＆適正距離内は定点狙撃し、壁遮蔽や離れすぎ時はBFS迂回で顔を出す
-        Vector3 prevPos = inOutPos;
-        const float dx = playerPos.x - inOutPos.x;
-        const float dz = playerPos.z - inOutPos.z;
-        const float horizDist = std::sqrt(dx * dx + dz * dz);
-        const bool hasLos = MapRendererScript::HasLineOfSightXZ(inOutPos, playerPos, bodyRadius * kNavLosRadiusRatio);
-
-        if (!hasLos || horizDist > kAmbushMaxHoldDistance) {
-            ambushLostLosFrames_++;
-        } else if (horizDist <= kAmbushStopMoveDistance) {
-            ambushLostLosFrames_ = 0;
-        }
-
-        if (ambushLostLosFrames_ >= kAmbushRepositionDelayFrames) {
-            const Vector3 repositionGoal = {
-                playerPos.x + sideSign_ * kNarrowRoadSideOffset,
-                GetTargetGroundY(),
-                playerPos.z + kAmbushRepositionIdealDist
-            };
-            SteerTowardWithWallAvoidance(inOutPos, repositionGoal, kAmbushRepositionSpeed, bodyRadius, !hasLos);
-            ClampFrameSpeed(inOutPos, prevPos);
-            ApplyEnemySeparation(inOutPos);
-            Vector3 pushout = MapRendererScript::GetBuildingPushout(inOutPos, bodyRadius);
-            inOutPos.x += pushout.x;
-            inOutPos.z += pushout.z;
-            UpdateWallStuckState(prevPos, inOutPos, kAmbushRepositionSpeed, bodyRadius);
-        }
-
-        const float targetY = GetTargetGroundY();
-        if (inOutPos.y < targetY) {
-            inOutPos.y = (std::min)(targetY, inOutPos.y + kWakeupRiseSpeed);
-        }
-    } else if (enemyType_ == EnemyType::HeavyPursuer) {
-        // 重装追跡型：壁を挟んでもBFS経路でビルの角を回り込み、プレイヤーへ向かって執拗に地上前進する
-        Vector3 prevPos = inOutPos;
-        const float dx = playerPos.x - inOutPos.x;
-        const float dz = playerPos.z - inOutPos.z;
-        const float horizDist = std::sqrt(dx * dx + dz * dz);
-
-        const bool isCharging = (aiState == EnemyAIScript::AiState::AttackCharge ||
-                                 aiState == EnemyAIScript::AiState::PounceStrike);
-        const float moveSpeed = isCharging
-            ? (kHeavyPursuerSpeed * kHeavyChargeSpeedMultiplier)
-            : kHeavyPursuerSpeed;
-
-        const bool hasLosToPlayer = MapRendererScript::HasLineOfSightXZ(inOutPos, playerPos, bodyRadius * kNavLosRadiusRatio);
-        if (horizDist > kHeavyMinKeepDistance || !hasLosToPlayer) {
-            if (SteerTowardWithWallAvoidance(inOutPos, playerPos, moveSpeed, bodyRadius, !hasLosToPlayer)) {
-                heavyMarchTimer_ += kHeavyMarchBobFreq;
-            }
-        }
-
-        // 重装敵は空中へ飛ばず、重量感のある足踏み上下揺れのみで地上を這う
-        const float baseGroundY = GetTargetGroundY();
-        const float marchBob = std::abs(std::sin(heavyMarchTimer_)) * kHeavyMarchBobAmp;
-        const float desiredY = baseGroundY + marchBob;
-        if (inOutPos.y < desiredY) {
-            inOutPos.y = (std::min)(desiredY, inOutPos.y + kWakeupRiseSpeed);
-        } else {
-            inOutPos.y = (std::max)(desiredY, inOutPos.y - kWakeupRiseSpeed);
-        }
-
-        ClampFrameSpeed(inOutPos, prevPos);
-        ApplyEnemySeparation(inOutPos);
-        Vector3 pushout = MapRendererScript::GetBuildingPushout(inOutPos, bodyRadius);
-        inOutPos.x += pushout.x;
-        inOutPos.z += pushout.z;
-        UpdateWallStuckState(prevPos, inOutPos, moveSpeed, bodyRadius);
-    } else if (enemyType_ == EnemyType::Bomber) {
-        // 遠距離爆弾投擲型：壁を挟まず自機前方18〜30mの射程内ポジションへBFS迂回しながら位置取り
-        Vector3 prevPos = inOutPos;
-        const float dx = playerPos.x - inOutPos.x;
-        const float dz = playerPos.z - inOutPos.z;
-        const float horizDist = std::sqrt(dx * dx + dz * dz);
-        const float relZ = inOutPos.z - playerPos.z;
-        const bool hasLos = MapRendererScript::HasLineOfSightXZ(inOutPos, playerPos, kBomberBodyRadius * kNavLosRadiusRatio);
-
-        if (!hasLos || horizDist > kBomberMaxKeepDistZ || relZ < kBomberMinKeepDistZ) {
-            const Vector3 desiredPos = {
-                playerPos.x + sideSign_ * kFastFlyBySideOffset,
-                GetTargetGroundY(),
-                playerPos.z + kBomberIdealDistZ
-            };
-            const float speed = hasLos ? kBomberMoveSpeedZ : kBomberDetourSpeed;
-            SteerTowardWithWallAvoidance(inOutPos, desiredPos, speed, kBomberBodyRadius, !hasLos);
-        } else {
-            bomberStrafeTimer_ += kBomberStrafeFreq;
-            const float stepX = std::sin(bomberStrafeTimer_) * kBomberStrafeSpeed * sideSign_;
-            Vector3 probePos = { inOutPos.x + stepX, GetTargetGroundY(), inOutPos.z };
-            if (!IsNearBuilding(probePos, kBomberBodyRadius)) {
-                inOutPos.x += stepX;
-            } else {
-                sideSign_ = -sideSign_;
-            }
-        }
-
-        const float targetY = GetTargetGroundY();
-        if (inOutPos.y < targetY) {
-            inOutPos.y = (std::min)(targetY, inOutPos.y + kWakeupRiseSpeed);
-        } else if (inOutPos.y > targetY) {
-            inOutPos.y = (std::max)(targetY, inOutPos.y - kWakeupRiseSpeed);
-        }
-
-        ClampFrameSpeed(inOutPos, prevPos);
-        ApplyEnemySeparation(inOutPos);
-        Vector3 pushout = MapRendererScript::GetBuildingPushout(inOutPos, kBomberBodyRadius);
-        inOutPos.x += pushout.x;
-        inOutPos.z += pushout.z;
-        UpdateWallStuckState(prevPos, inOutPos, kBomberMoveSpeedZ, kBomberBodyRadius);
+    switch (enemyType_) {
+    case EnemyType::ParallelChaser:
+        UpdateParallelChaser(inOutPos, playerPos, basePitch, baseYaw, aiStateValue, airbornePulseTimer);
+        break;
+    case EnemyType::FlyBy:
+        UpdateFlyBy(inOutPos, playerPos, bodyRadius);
+        break;
+    case EnemyType::RushSurround:
+        UpdateRushSurround(inOutPos, playerPos, basePitch, baseYaw, aiStateValue, airbornePulseTimer);
+        break;
+    case EnemyType::Ambush:
+        UpdateAmbush(inOutPos, playerPos, bodyRadius);
+        break;
+    case EnemyType::HeavyPursuer:
+        UpdateHeavyPursuer(inOutPos, playerPos, aiStateValue, bodyRadius);
+        break;
+    case EnemyType::Bomber:
+        UpdateBomber(inOutPos, playerPos);
+        break;
     }
 }
 

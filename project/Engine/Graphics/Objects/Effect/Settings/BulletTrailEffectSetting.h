@@ -8,7 +8,7 @@
 class BulletTrailEffectSetting : public EffectSetting {
 public:
     BulletTrailEffectSetting() {
-        // 定数定義 (マジックナンバー排除)
+        // 定数定義
         constexpr float kEmitFrequency = 0.02f;
         constexpr uint32_t kEmitCountMin = 1;
         constexpr uint32_t kEmitCountMax = 1;

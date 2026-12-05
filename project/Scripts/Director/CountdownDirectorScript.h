@@ -73,7 +73,7 @@ private:
     void Ensure2DObjects();
 
 private:
-    // カウントダウン演出・タイミング定数 (マジックナンバー排除)
+    // カウントダウン演出・タイミング定数
     static constexpr float kCountdownDuration = 3.5f;         // カウントダウン総秒数
     static constexpr float kStartThreshold = 0.8f;            // 「START!!」表示区間秒数
     static constexpr float kFadeThreshold = 0.18f;            // 秒数終盤のフェードアウト区間秒数
